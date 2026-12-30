@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner || matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
@@ -15,6 +15,14 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ['3.8', '3.9', '3.10', '3.11', '3.12', 'pypy-3.8', 'pypy-3.9', 'pypy-3.10']
         experimental: [false]
+        # setup-python builds CPython 3.8 and 3.9 for no Ubuntu image past 24.04 (#133).
+        include:
+          - os: ubuntu-latest
+            python-version: '3.8'
+            runner: ubuntu-24.04
+          - os: ubuntu-latest
+            python-version: '3.9'
+            runner: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python ${{ matrix.python-version }} on ${{ matrix.os }}
