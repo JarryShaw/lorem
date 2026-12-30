@@ -1,0 +1,36 @@
+# The Python version tiers (#137). Every workflow matrix and every
+# single-interpreter job's version is read from here through
+# util/python_versions.py, and tests/project/test_ci_python_versions.py pins
+# the workflows to it. cron-python-versions.yml recomputes it weekly and
+# proposes each change, and the ruleset edits it needs, as a PR.
+#
+# Tiers, from PyPCAPKit `main`: supported (blocking) and ktlo (end-of-life,
+# never blocking). lorem keeps its `requires-python` floor of 3.5, so every
+# end-of-life version down to it stays as a KTLO leg (#132). `runner` is the
+# image a version needs when ubuntu-latest cannot provide it; `container` is
+# the image a version runs in where setup-python has no build for any hosted
+# image, which the weekly job keeps as written. `latest` is the newest
+# supported CPython, which the single-interpreter jobs run on. A change to the
+# supported tier edits the rulesets' `Compat Python` contexts too.
+
+latest = "3.15"
+
+[versions.cpython]
+"3.5" = { tier = "ktlo", container = "python:3.5" }
+"3.6" = { tier = "ktlo", container = "python:3.6" }
+"3.7" = { tier = "ktlo", runner = "ubuntu-22.04" }
+"3.8" = { tier = "ktlo", runner = "ubuntu-24.04" }
+"3.9" = { tier = "ktlo", runner = "ubuntu-24.04" }
+"3.10" = { tier = "ktlo" }
+"3.11" = { tier = "supported" }
+"3.12" = { tier = "supported" }
+"3.13" = { tier = "supported" }
+"3.14" = { tier = "supported" }
+"3.15" = { tier = "supported" }
+
+[versions.pypy]
+"pypy3.8" = { tier = "ktlo" }
+"pypy3.9" = { tier = "ktlo" }
+"pypy3.10" = { tier = "ktlo" }
+"pypy3.11" = { tier = "ktlo" }
+"pypy3.12" = { tier = "supported" }
