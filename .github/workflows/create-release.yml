@@ -65,7 +65,7 @@ jobs:
           echo "LOREM_PRERELEASE=$(python -c 'import lorem, pkg_resources; print(str(pkg_resources.parse_version(lorem.__version__).is_prerelease).lower())')" >> $GITHUB_OUTPUT
           echo "LOREM_CONDA_LABEL=$(python -c 'import lorem, pkg_resources; print("dev" if pkg_resources.parse_version(lorem.__version__).is_prerelease else "main")')" >> $GITHUB_OUTPUT
 
-      - uses: mukunku/tag-exists-action@v1.2.0
+      - uses: mukunku/tag-exists-action@v1.7.0
         id: check_tag
         with:
           tag: "v${{ steps.get_version.outputs.LOREM_VERSION }}"
