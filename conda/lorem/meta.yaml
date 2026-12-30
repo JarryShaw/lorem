@@ -1,6 +1,7 @@
 {% set name = "lorem" %}
 {% set version = environ['LOREM_VERSION'] %}
 {% set build_number = environ['LOREM_BUILD'] %}
+{% set python = environ['LOREM_PYTHON_VERSION'] %}
 
 package:
   name: "{{ name|lower }}"
@@ -8,40 +9,41 @@ package:
 
 source:
   path: ../..
-  #git_url: https://github.com/JarryShaw/lorem.git
-  #git_rev: "conda-{{ version }}+{{ build_number }}"
-  #git_depth: 1 # (Defaults to -1/not shallow)
 
+# One package for every platform and Python, as DictDumper's is.
 build:
   number: {{ build_number }}
+  noarch: python
   script: "{{ PYTHON }} -m pip install . -vv"
 
 requirements:
-  build:
-    - git
-    - python
-    - pip
-    - setuptools>=61.0.0
+  # The host Python, LOREM_PYTHON_VERSION, which Create Release sets to the
+  # newest supported CPython: a noarch build otherwise resolves any Python.
   host:
-    - python
+    - python {{ python }}.*
     - pip
-    - setuptools>=61.0.0
+    # pyproject.toml's build floor for that Python.
+    - setuptools>=84.1.0
+  # requires-python's floor, which a noarch package keeps as written, so the one
+  # build installs on every Python from it.
   run:
-    - python
+    - python >=3.5
 
 test:
  imports:
    - lorem
 
 about:
-  home: https://jarryshaw.github.io/lorem
-  license: BSD 3-Clause License
+  # home, doc_url and dev_url spell pyproject.toml's homepage, documentation and
+  # repository URLs exactly: a GitHub Pages path is case-sensitive.
+  home: https://jarryshaw.github.io/lorem/
+  license: BSD-3-Clause
   license_family: BSD
   license_file:
     - LICENSE
   summary: "Lorem ipsum generator."
-  doc_url: https://jarryshaw.github.io/lorem
-  dev_url: https://github.com/jarryshaw/lorem
+  doc_url: https://jarryshaw.github.io/lorem/
+  dev_url: https://github.com/JarryShaw/lorem
 
 extra:
   recipe-maintainers:

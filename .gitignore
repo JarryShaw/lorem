@@ -1,6 +1,15 @@
+temp
+_build
 
+# Agent worktrees
+.claude/
+.codex-worktrees/
+
+# Environments and the Makefile's caches
 .env
 .venv
+.pip-cache/
+.pipenv-cache/
 
 # Created by https://www.gitignore.io/api/python,macos,visualstudiocode
 # Edit at https://www.gitignore.io/?templates=python,macos,visualstudiocode
