@@ -5,7 +5,6 @@
         "amet",
         "aute",
         "cillum",
-        "cmdclass",
         "consectetur",
         "consequat",
         "deserunt",
@@ -32,11 +31,13 @@
         "ullamco",
         "velit",
         "veniam",
-        "voluptate",
-        "xenial"
+        "voluptate"
     ],
-    "python.pythonPath": "/Users/jarryshaw/GitHub/lorem/lorem.py/.venv/bin/python3.8",
-    "restructuredtext.confPath": "${workspaceFolder}/docs/conf.py",
-    "esbonio.sphinx.confDir": "${workspaceFolder}/docs/conf.py",
-    "restructuredtext.preview.name": "sphinx"
+    "esbonio.sphinx.confDir": "${workspaceFolder}/docs/source",
+    "restructuredtext.preview.name": "sphinx",
+    "esbonio.sphinx.forceFullBuild": false,
+    "esbonio.sphinx.numJobs": 0,
+    "restructuredtext.trace": "off",
+    "restructuredtext.linter.run": "off",
+    "python-envs.defaultEnvManager": "ms-python.python:pipenv"
 }
