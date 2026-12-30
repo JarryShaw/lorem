@@ -353,7 +353,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: dev-drprasad/delete-tag-and-release@v1.0
+      - uses: dev-drprasad/delete-tag-and-release@v1.1
         with:
           tag_name: ${{ github.ref }} #(required) tag name to delete
           github_token: ${{ secrets.GITHUB_TOKEN }} # (required) a GitHub token with write access to the repo that needs to be modified
