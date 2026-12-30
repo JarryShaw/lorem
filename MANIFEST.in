@@ -1,13 +1,15 @@
-global-exclude .DS_Store
+# The sdist ships the tests, util/, the changelog pages and CITATION.cff. A test
+# reading a file left out (the Makefile, the Pipfile, the conda recipe, a
+# workflow, the rest of docs/) skips, naming that file.
+graft tests
+graft util
+include CITATION.cff
+include CHANGELOG.md
+recursive-include docs/source/changelog *.rst
 
-global-include *.rst
-global-include *.py
+# After the grafts, which would otherwise add bytecode back.
+global-exclude .DS_Store *.py[cod]
 
-prune .eggs
-prune .github
-prune .venv
-prune docs
-prune temp
-
+# setuptools ships both by default; listed so the sdist does not rest on that.
 include README.md
 include LICENSE

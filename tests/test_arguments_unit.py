@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""What each :mod:`lorem` function makes of its arguments: count ranges, ``sep``, ``pool`` and bad input (#134)."""
+
+import itertools
+import random
+import unittest
+from typing import Iterator
+from unittest import mock
+
+import lorem
+
+#: Every :mod:`lorem` generator function, and every ``get_*`` function.
+GENERATORS = (lorem.word, lorem.sentence, lorem.paragraph)
+GETTERS = (lorem.get_word, lorem.get_sentence, lorem.get_paragraph)
+
+
+def upper(a: int, b: int) -> int:
+    """Mock :func:`random.randint`, but return the upper boundary."""
+    return b
+
+
+def two_words(self: lorem.LoremGenerator, dupe: int = 1) -> Iterator[str]:
+    """Mock :meth:`lorem.LoremGenerator._gen_pool`, cycling through two words."""
+    return itertools.cycle(['lorem', 'ipsum'])
+
+
+class TestCountRange(unittest.TestCase):
+    """A 2-element ``count`` gives the number :func:`random.randint` draws from it, not its lower boundary."""
+
+    def test_count_range(self) -> None:
+        with mock.patch('random.randint', side_effect=upper) as randint, \
+                mock.patch('lorem.LoremGenerator._gen_pool', two_words):
+            self.assertEqual(lorem.get_word(count=(2, 4)), 'lorem ipsum lorem ipsum')
+            randint.assert_called_once_with(2, 4)
+            self.assertEqual(lorem.get_sentence(count=(1, 2), comma=(0, 0), word_range=(1, 1)), 'Lorem. Ipsum.')
+            self.assertEqual(lorem.get_paragraph(count=(1, 2), sep='/', comma=(0, 0), word_range=(1, 1),
+                                                 sentence_range=(1, 1)), 'Lorem./Ipsum.')
+
+
+class TestSeparator(unittest.TestCase):
+    """``sep`` joins each item a ``get_*`` function returns."""
+
+    def test_sep(self) -> None:
+        with mock.patch('random.randint', side_effect=upper), \
+                mock.patch('lorem.LoremGenerator._gen_pool', two_words):
+            self.assertEqual(lorem.get_word(count=3, sep='-'), 'lorem-ipsum-lorem')
+            self.assertEqual(lorem.get_sentence(count=2, sep='|', comma=(0, 0), word_range=(2, 2)),
+                             'Lorem ipsum.|Lorem ipsum.')
+            self.assertEqual(lorem.get_paragraph(count=2, sep='\n\n', comma=(0, 0), word_range=(1, 1),
+                                                 sentence_range=(2, 2)), 'Lorem. Ipsum.\n\nLorem. Ipsum.')
+
+
+class TestPool(unittest.TestCase):
+    """Each module-level function draws from the ``pool`` it is given."""
+
+    def test_pool(self) -> None:
+        kwargs = {'comma': (0, 0), 'word_range': (2, 2)}
+        self.assertEqual(list(itertools.islice(lorem.word(count=2, pool=['x']), 3)), ['x', 'x', 'x'])
+        self.assertEqual(next(lorem.sentence(pool=('y',), **kwargs)), 'Y y.')
+        self.assertEqual(next(lorem.paragraph(pool=('z',), sentence_range=(2, 2), **kwargs)), 'Z z. Z z.')
+        self.assertEqual(lorem.get_word(count=2, pool=iter(['x'])), 'x x')
+        self.assertEqual(lorem.get_sentence(pool=('y',), **kwargs), 'Y y.')
+        self.assertEqual(lorem.get_paragraph(pool=('z',), sentence_range=(1, 1), **kwargs), 'Z z.')
+
+
+class TestBadInput(unittest.TestCase):
+    """Bad counts, empty pools and zero draws: :exc:`TypeError` for a type, :exc:`ValueError` for a value.
+
+    A tuple ``count`` goes to :func:`random.randint` as it is, so it raises what that raises (#132, #134).
+
+    """
+
+    def test_generator_count_below_one(self) -> None:
+        for func in GENERATORS[1:]:
+            for count in (0, -1):
+                with self.subTest(func=func.__name__, count=count):
+                    with self.assertRaisesRegex(ValueError, r'^count must be at least 1, not -?\d$'):
+                        func(count=count)
+
+    def test_count_not_an_integer(self) -> None:
+        for func in GENERATORS + GETTERS:
+            for count in (1.5, None, '3', [1, 2]):
+                with self.subTest(func=func.__name__, count=count):
+                    with self.assertRaisesRegex(TypeError, r'^count must be an integer, not '):
+                        func(count=count)
+
+    def test_getter_count_below_zero(self) -> None:
+        for func in GETTERS:
+            for count in (-1, (-3, -1)):
+                with self.subTest(func=func.__name__, count=count):
+                    with self.assertRaisesRegex(ValueError, r'^count must be at least 0, not -\d$'):
+                        func(count=count)
+
+    def test_getter_count_tuple(self) -> None:
+        """A tuple that is no pair, or holds a bound that is not an integer, raises as :func:`random.randint`."""
+        try:
+            random.randint(1.5, 3)  # type: ignore[arg-type]  # nosec B311
+        except (TypeError, ValueError) as error:
+            float_bound = type(error)
+        for func in GETTERS:
+            for count, error in (((), TypeError), ((1,), TypeError), ((1, 2, 3), TypeError), ((None, 3), TypeError),
+                                 (('1', '3'), TypeError), ((1.5, 3), float_bound)):
+                with self.subTest(func=func.__name__, count=count):
+                    with self.assertRaises(error):
+                        func(count=count)
+
+    def test_empty_pool(self) -> None:
+        """A sized pool is refused on the call, an unsized one once drawn from."""
+        for func in GENERATORS:
+            for pool in ([], (), ''):
+                with self.subTest(func=func.__name__, pool=pool):
+                    with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
+                        func(pool=pool)
+        for func in GETTERS:
+            with self.subTest(func=func.__name__):
+                with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
+                    func(pool=[])
+        with self.assertRaisesRegex(ValueError, r'^the word pool is empty$'):  # unsized, once drawn from
+            next(lorem.sentence(pool=iter(())))
+        generator = lorem.LoremGenerator(pool=[])
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, r'^the word pool is empty$'):
+                generator.gen_word()
+
+    def test_zero_draw(self) -> None:
+        """A paragraph's ``word_range`` or ``sentence_range`` that draws zero, or one of them below zero."""
+        message = r'^word_range drew {} and sentence_range drew {}, so the paragraphs have no words to draw from$'
+        for ranges, drawn in ((((0, 0), (5, 5)), (0, 5)), (((4, 4), (0, 0)), (4, 0)), (((-1, -1), (2, 2)), (-1, 2))):
+            kwargs = {'word_range': ranges[0], 'sentence_range': ranges[1]}
+            with self.subTest(**kwargs):
+                with self.assertRaisesRegex(ValueError, message.format(*drawn)):
+                    next(lorem.paragraph(**kwargs))
+                with self.assertRaisesRegex(ValueError, message.format(*drawn)):
+                    lorem.get_paragraph(**kwargs)
+
+    def test_accepted_input_unchanged(self) -> None:
+        """Input 1.3.0.post3 accepted gives what it gave there."""
+        self.assertEqual(list(lorem.word(count=0)), [])
+        self.assertEqual(list(lorem.word(count=-1, pool=[])), [])
+        self.assertEqual(lorem.get_word(count=0), '')
+        self.assertEqual(lorem.get_sentence(count=0, pool=[]), '')
+        self.assertEqual(lorem.get_paragraph(count=(0, 0)), '')
+        for func in GETTERS:
+            with self.subTest(func=func.__name__):
+                self.assertEqual(func(count=0, sep=b''), b'')
+        self.assertEqual(lorem.get_word(count=True, pool=['x']), 'x')
+        self.assertEqual(lorem.get_sentence(word_range=(0, 0), comma=(0, 0), pool=['x']), 'X.')
+        # Two ranges below zero still fill the word pool, so the paragraph draws as before.
+        self.assertEqual(lorem.get_paragraph(word_range=(-1, -1), sentence_range=(-1, -1), comma=(0, 0),
+                                             pool=['x']), 'X.')
+
+
+if __name__ == '__main__':
+    unittest.main()
