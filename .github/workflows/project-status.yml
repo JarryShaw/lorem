@@ -15,7 +15,7 @@ name: Project Status
 #   * never checks out the repository, at any ref, and has no `uses:` step at all;
 #   * fetches util/project_status.py, and util/_actions.py, which it imports,
 #     through the API at `github.sha`, which under `pull_request_target` is the
-#     tip of the pull request's *base* branch, never its head -- so editing either in a
+#     tip of the *default* branch, never the PR head -- so editing either in a
 #     pull request changes nothing about its own run;
 #   * takes nothing from the event payload but the item number, passed through
 #     `env:` rather than interpolated into the script, and re-reads labels and
@@ -103,7 +103,7 @@ jobs:
           fi
 
           # The script, and util/_actions.py, which it imports from beside it, at
-          # the base branch's tip or a dispatch's ref -- see the security note
+          # the default branch's tip or a dispatch's ref -- see the security note
           # above.
           for script in project_status.py _actions.py; do
             gh api -H 'Accept: application/vnd.github.raw' \
