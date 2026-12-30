@@ -184,10 +184,6 @@ jobs:
       # rhysd/actionlint#654 proposes a fix). project-status.yml listens for the
       # `status_changed` type of `issues` (#137); the pinned actionlint does not
       # know the type. Drop each once a pinned release knows it.
-      #
-      # create-release.yml, the release pipeline the release work rewrites
-      # (#138), is left out until then: its unpinned, older actions and
-      # unquoted expansions predate this lint.
       - name: actionlint
         id: actionlint
         if: ${{ !cancelled() }}
@@ -203,16 +199,10 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -version
 
-          set --
-          for file in .github/workflows/*.yml; do
-            if [ "$file" != .github/workflows/create-release.yml ]; then
-              set -- "$@" "$file"
-            fi
-          done
           set +e
           "$RUNNER_TEMP/actionlint" -oneline -no-color \
             -ignore '^unexpected key "queue" for "concurrency" section\.' \
-            -ignore '^invalid activity type "status_changed" for "issues" Webhook event\.' "$@" 2>&1 | tee actionlint.log
+            -ignore '^invalid activity type "status_changed" for "issues" Webhook event\.' .github/workflows/*.yml 2>&1 | tee actionlint.log
           status=${PIPESTATUS[0]}
           set -e
 

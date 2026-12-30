@@ -2,9 +2,8 @@
 """The workflows of #137: their pins, the test command, the gate, the KTLO legs, and the jobs holding a token.
 
 The pins on the text run on every leg; the rest read the workflows with PyYAML,
-and ``Required checks passed``'s step runs under ``bash``. create-release.yml,
-the release pipeline, is the release work's (#138) and is left out. An sdist
-ships no ``.github/``, so every test here skips there.
+and ``Required checks passed``'s step runs under ``bash``. An sdist ships no
+``.github/``, so every test here skips there.
 
 """
 
@@ -22,8 +21,6 @@ except ImportError:  # the test legs install nothing
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
-#: Left to the release work (#138).
-RELEASE = 'create-release.yml'
 TEST = 'python -m unittest discover -s tests -t . -v'
 COVERAGE = 'python -m coverage run --parallel-mode -m unittest discover -s tests -t .'
 USES = re.compile(r'^\s*(?:-\s+)?uses:\s*(?P<ref>\S+)(?P<rest>.*)$')
@@ -49,7 +46,7 @@ needs_yaml = unittest.skipUnless(yaml is not None, 'reading the workflows needs 
 
 
 def names():
-    return sorted(name for name in os.listdir(WORKFLOWS) if name.endswith('.yml') and name != RELEASE)
+    return sorted(name for name in os.listdir(WORKFLOWS) if name.endswith('.yml'))
 
 
 def text(name):
@@ -286,6 +283,11 @@ class LintTest(unittest.TestCase):
             self.assertNotIn('continue-on-error', found[name], name)
         for name in ('bandit', 'mypy', 'vermin', 'pylint'):
             self.assertIs(found[name]['continue-on-error'], True, name)
+        # actionlint lints every workflow, create-release.yml and conda-dry-run.yml included (#138).
+        run = found['actionlint']['run']
+        self.assertIn(" .github/workflows/*.yml 2>&1 | tee actionlint.log\n", run)
+        self.assertNotIn('"$@"', run)
+        self.assertNotIn('create-release', run)
 
 
 @needs_tree
