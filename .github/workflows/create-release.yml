@@ -1,361 +1,771 @@
-on:
-  push:
-    # Sequence of patterns matched against refs/tags
-    tags:
-      - 'v*' # Push events to matching v*, i.e. v1.0, v20.15.10
-  #release:
-  #  types: ['published']
-
 name: Create Release
 
+# The gated release pipeline (#138), on the release App. Three starts:
+# a pushed `v*` tag; Unit Tests passing on a push to `main`; and a dispatch on
+# `main`. The last two start untagged, so `github` creates the `v*` tag at the
+# run's commit once approved.
+#
+# * A `workflow_run` goes ahead only for a green push run of `main` that tested
+#   `github.sha`, main's tip when the event was raised; any other skips at once.
+#   Where `main` has moved on, the newer commit's own Unit Tests run starts
+#   this workflow again.
+# * On a `workflow_run`, a `v<version>` tagged at any commit is a release done,
+#   so the gate and every job after it skip, and a push leaving `__version__`
+#   alone asks for no approval.
+# * `version_check` refuses a dispatch on any other ref, and one whose tag names
+#   another commit. A dispatch whose tag names its own commit runs as that
+#   tag's push would.
+# * The release App's token, which `github` spends, starts a run with the tag
+#   it creates. The run that created it releases that commit, so on that push
+#   the gate and every job after it skip.
+# * `github`'s approval in `github-release`, the one environment with a
+#   reviewer, gates the release: `tag`, `pypi` and the conda jobs need it, and
+#   none calls a status-check function in its `if:`, so each runs only once the
+#   gate and the approval have both succeeded.
+# * A `.devN` version skips the gate and every publisher.
+# * Every job but `conda-test`, which installs `conda-build`'s package, checks
+#   out `github.sha`, and each publisher first checks that the tags it
+#   publishes under name that commit, so a tag moved while the run waited is
+#   refused rather than published from.
+# * Nothing here pushes a branch. `tag` pushes `conda-<version>+0` alone,
+#   through the maintenance deploy key, and never moves an existing tag.
+# * A failed run is recovered by re-running its failed jobs, each safe to
+#   re-run; no job deletes a tag or a release.
+#
+# Each publisher names the environment holding its credential: `github`
+# `github-release`, `tag` `conda-tag`, `pypi` `pypi`, whose name PyPI's trusted
+# publisher matches, and `conda` `anaconda`. Repository settings no test can
+# check:
+#
+# * An `environment:` naming one that does not exist creates it with no
+#   protection rules, and its job runs unapproved, so create each before the
+#   first tag, `github-release` with its required reviewer.
+# * Leave each one's "Deployment branches and tags" at "No restriction": these
+#   jobs run on the `v*` tag, and on `main` off a tag push, and a policy not
+#   listing it fails the job rather than holding it for approval. `conda-tag`
+#   runs on `main` too, for Sync Develop's `merge`.
+# * The "release tags" ruleset leaves creating a `v*` tag to its bypass actors,
+#   so off a tag push `github` creates the tag only where the release App is one.
+on:
+  push:
+    tags:
+      - 'v*'
+  # Read from `main`, as every `workflow_run` is. It fires for any completion, a
+  # pull request's included, so `python-versions` filters on the run itself.
+  workflow_run:
+    workflows: ["Unit Tests"]
+    types: [completed]
+  workflow_dispatch:
+
+# No scopes for a job without `permissions:` of its own. Each job has one.
+permissions: {}
+
+# One run per tag at a time, or on `main` for a dispatch or a `workflow_run`
+# that passes `python-versions`'s filter, a tagged version's included, never
+# cancelled in progress, since a run part-way through its uploads has to finish
+# them. Two such runs on one tip would both read the tag missing before either
+# created it, so they share `main`'s group. A group holds one pending run and
+# cancels it when another joins, so a dispatch on another ref or a
+# `workflow_run` that fails that filter, which release nothing, is keyed on its
+# own run id and cannot displace one pending there.
+concurrency:
+  group: >-
+    create-release-${{ (github.event_name == 'push' ||
+    github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+    github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
+    github.event.workflow_run.head_sha == github.sha) && github.ref || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ['3.8', '3.9', '3.10', '3.11', '3.12', 'pypy-3.8', 'pypy-3.9', 'pypy-3.10']
-        experimental: [false]
+  # `latest`, and `conda-test`'s CPython axis, the supported CPython versions
+  # `compatibility-supported` lists, from .github/python-versions.toml.
+  #
+  # Its `if:` skips the run at once for a `workflow_run` but a green push run of
+  # `main` that tested `github.sha`, which every job checks out: each job needs
+  # this one, and `release_status` repeats the `if:`.
+  python-versions:
+    name: Read the Python versions
+    if: >-
+      ${{ github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_sha == github.sha) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      latest: ${{ steps.read.outputs.latest }}
+      compatibility-supported: ${{ steps.read.outputs.compatibility-supported }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python ${{ matrix.python-version }} on ${{ matrix.os }}
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
         with:
-          python-version: ${{ matrix.python-version }}
+          sparse-checkout: |
+            .github/python-versions.toml
+            util/_actions.py
+            util/python_versions.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          pip install coverage
-          pip install .
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/python-versions.toml
+            util/_actions.py
+            util/python_versions.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
-      - name: Test with coverage
-        run: |
-          coverage run test_lorem.py
+      - name: Read .github/python-versions.toml
+        id: read
+        run: python3 util/python_versions.py --github-output
 
+  # Read-only. On a tag push, the tag check refuses a tag not named after
+  # `__version__`, as `github` would otherwise create `v<version>` at the
+  # default branch. On a dispatch it refuses a ref but `main`, and a
+  # `v<version>` naming another commit; a missing one `github` creates. On a
+  # `workflow_run` a `v<version>` at any commit sets LOREM_TAG_EXISTS, which
+  # skips the gate and `github`; a missing one `github` creates.
   version_check:
     name: Check Version
     runs-on: ubuntu-latest
-    needs: [ test ]
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      - name: Install and Setup
-        run: |
-          python -m pip install -U pip setuptools wheel
-
-      - name: Get Version
-        id: get_version
-        run: |
-          set -x
-
-          python -m pip install -e .
-
-          echo "LOREM_VERSION=$(python -c 'import lorem; print(lorem.__version__)')" >> $GITHUB_OUTPUT
-          echo "LOREM_PRERELEASE=$(python -c 'import lorem, pkg_resources; print(str(pkg_resources.parse_version(lorem.__version__).is_prerelease).lower())')" >> $GITHUB_OUTPUT
-          echo "LOREM_CONDA_LABEL=$(python -c 'import lorem, pkg_resources; print("dev" if pkg_resources.parse_version(lorem.__version__).is_prerelease else "main")')" >> $GITHUB_OUTPUT
-
-      - uses: mukunku/tag-exists-action@v1.7.0
-        id: check_tag
-        with:
-          tag: "v${{ steps.get_version.outputs.LOREM_VERSION }}"
-
+    timeout-minutes: 10
+    needs: [ python-versions ]
+    permissions:
+      contents: read
     outputs:
       LOREM_VERSION: ${{ steps.get_version.outputs.LOREM_VERSION }}
       LOREM_PRERELEASE: ${{ steps.get_version.outputs.LOREM_PRERELEASE }}
-      LOREM_TAG_EXISTS: ${{ steps.check_tag.outputs.exists }}
+      LOREM_DEV_RELEASE: ${{ steps.get_version.outputs.LOREM_DEV_RELEASE }}
       LOREM_CONDA_LABEL: ${{ steps.get_version.outputs.LOREM_CONDA_LABEL }}
+      LOREM_TAG_EXISTS: ${{ steps.tags.outputs.LOREM_TAG_EXISTS }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.python-versions.outputs.latest }}
+
+      - name: Install and Setup
+        run: python -m pip install -U pip packaging
+
+      # `__version__` read as text, through util/bump_version.py's `ast` reader.
+      # A dev release is `is_devrelease`, not `is_prerelease`, which an rc
+      # shipped for real sets too.
+      - name: Get Version
+        id: get_version
+        run: |
+          set -euo pipefail
+
+          version="$(python util/bump_version.py --print-version)"
+          python - "$version" >> "$GITHUB_OUTPUT" <<'EOF'
+          import sys
+          from packaging.version import Version
+          version = Version(sys.argv[1])
+          print(f'LOREM_VERSION={sys.argv[1]}')
+          print(f'LOREM_PRERELEASE={str(version.is_prerelease).lower()}')
+          print(f'LOREM_DEV_RELEASE={str(version.is_devrelease).lower()}')
+          print(f"LOREM_CONDA_LABEL={'dev' if version.is_prerelease else 'main'}")
+          EOF
+          cat "$GITHUB_OUTPUT"
+
+      - name: Check the release tags name this run's commit
+        id: tags
+        env:
+          LOREM_TAGS: v${{ steps.get_version.outputs.LOREM_VERSION }}
+          LOREM_RUN_SHA: ${{ github.sha }}
+          LOREM_EVENT_NAME: ${{ github.event_name }}
+          LOREM_REF: ${{ github.ref }}
+          LOREM_SKIP_TAGGED: 'true'
+        run: python3 util/release_tags.py check
+
+  # The full suite on `latest`. No `environment:`: a job calling a reusable
+  # workflow may not declare one. It and `github` skip the release App's push
+  # of the tag `github` created, which the run that created it releases, and a
+  # `workflow_run` whose version is tagged already, at any commit. An unset
+  # LOREM_TAG_EXISTS skips them too, which `release_status` fails.
+  unit-tests:
+    name: Release test gate
+    needs: [ version_check ]
+    if: >-
+      ${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' &&
+      !(github.event_name == 'push' && github.actor_id == vars.RELEASE_APP_BOT_ID) &&
+      (github.event_name != 'workflow_run' || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-tests.yml
+    with:
+      gate-only: true
+
+  # The release's one approval. The release App's key is a `github-release`
+  # secret, so no job reads it before that approval.
   github:
     name: GitHub Release
     runs-on: ubuntu-latest
-    needs: [ version_check ]
-    if: ${{ startsWith(github.ref_name, 'v') || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false' }}
+    timeout-minutes: 10
+    environment: github-release
+    permissions:
+      contents: write
+    needs: [ unit-tests, version_check ]
+    if: >-
+      ${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' &&
+      !(github.event_name == 'push' && github.actor_id == vars.RELEASE_APP_BOT_ID) &&
+      (github.event_name != 'workflow_run' || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false') }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # ref: v${{ needs.version_check.outputs.LOREM_VERSION }}
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - name: Changelog
-        uses: Bullrich/generate-release-changelog@master
-        id: changelog
+      # Before the release exists: `action-gh-release` reuses a tag wherever it
+      # names, so a tag moved since `version_check` is refused here, and off a
+      # tag push one pushed elsewhere since.
+      - name: Check the release tags name this run's commit
         env:
-          REPO: ${{ github.repository }}
+          LOREM_TAGS: v${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_RUN_SHA: ${{ github.sha }}
+          LOREM_EVENT_NAME: ${{ github.event_name }}
+          LOREM_REF: ${{ github.ref }}
+        run: python3 util/release_tags.py check
 
+      # CHANGELOG.md, util/changelog_md.py's render of the newest entry, leads
+      # the body when its heading names this version; otherwise the generated
+      # notes, by .github/release.yml's categories, are the whole body.
+      - name: Select release body
+        id: release_body
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+        run: |
+          set -euo pipefail
+
+          heading="$(sed -n '1s/^## \([^[:space:]]*\).*/\1/p' CHANGELOG.md 2>/dev/null || true)"
+          if [ "$heading" != "$LOREM_VERSION" ]; then
+            echo "::warning title=Release body generated::CHANGELOG.md holds the entry for '${heading:-no parseable heading}', not ${LOREM_VERSION}, so this release carries the generated notes alone."
+            exit 0
+          fi
+          echo 'path=CHANGELOG.md' >> "$GITHUB_OUTPUT"
+          if sed -n '1p' CHANGELOG.md | grep -qi 'unreleased'; then
+            echo "::warning title=Changelog entry is undated::The entry for ${LOREM_VERSION} still reads 'unreleased'. Date docs/source/changelog/${LOREM_VERSION}.rst, regenerate CHANGELOG.md, and edit the release body to match."
+          fi
+
+      # The App's release fires `release`, which Project Status on Release
+      # listens for and which GITHUB_TOKEN's would not, and its Workflows
+      # permission covers GitHub's workflow-file rule for Create a release.
+      # Scoped to this repository and revoked when the job ends. Skipped while
+      # `vars.RELEASE_APP_CLIENT_ID` is unset, leaving GITHUB_TOKEN.
+      - name: Mint the release App's token
+        id: app_token
+        if: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      # An empty `body_path` is skipped, and the action joins the body and the
+      # generated notes, the entry first.
       - name: Create Release
         id: create_release
-        uses: ncipollo/release-action@v1.14.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # This token is provided by Actions, you do not need to create your own token
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
-          allowUpdates: true
-          # artifacts: |
-          #   dist/*
-          # body: ${{ env.LOREM_CHANGELOG }}
-          body: |
-            ${{ steps.changelog.outputs.changelog }}
-          # generateReleaseNotes: true
-          # makeLatest: true
+          body_path: ${{ steps.release_body.outputs.path }}
+          generate_release_notes: true
           name: python-lorem v${{ needs.version_check.outputs.LOREM_VERSION }}
           prerelease: ${{ needs.version_check.outputs.LOREM_PRERELEASE }}
-          tag: "v${{ needs.version_check.outputs.LOREM_VERSION }}"
-          token: "${{ secrets.GITHUB_TOKEN }}"
+          tag_name: v${{ needs.version_check.outputs.LOREM_VERSION }}
+          # Off a tag push this creates a missing tag, at the run's commit, not
+          # at whatever `main` is by approval. On a tag push it is `''`, unset:
+          # the tag exists, and GitHub's workflow-file rule checks a given target.
+          target_commitish: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run') && github.sha || '' }}
+          token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      # The tag this run's release created, off a tag push, before any job
+      # publishes under it.
+      - name: Check the created tag names this run's commit
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}
+        env:
+          LOREM_TAGS: v${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_RUN_SHA: ${{ github.sha }}
+        run: python3 util/release_tags.py check
+
+      # A final release is created as a draft and published in the same step,
+      # and a re-run reuses a leftover draft, so the fix names it. Off a tag
+      # push the release also creates the tag, which the "release tags" ruleset
+      # can refuse.
+      - name: Explain a refused release
+        if: ${{ failure() && steps.create_release.outcome == 'failure' }}
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_APP_TOKEN_OUTCOME: ${{ steps.app_token.outcome }}
+          LOREM_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$LOREM_APP_TOKEN_OUTCOME" = success ]; then
+            fix="This spent the release App's token: check the App still has Contents and Workflows read and write and is installed on this repository."
+          else
+            fix="This spent GITHUB_TOKEN, as vars.RELEASE_APP_CLIENT_ID is unset: set it to the release App's Client ID, and store the App's key as the github-release environment's RELEASE_APP_PRIVATE_KEY secret (#131)."
+          fi
+          ruleset=""
+          if [ "$LOREM_EVENT_NAME" != push ]; then
+            ruleset=" Off a tag push this creates v${LOREM_VERSION} too, so a refusal citing repository rules is the release tags ruleset, which needs the release App as a bypass actor."
+          fi
+          echo "::error title=Could not create v${LOREM_VERSION}::A 404 or a 403 'Resource not accessible by integration' is most likely GitHub's workflow-file rule for Create a release. ${fix}${ruleset} Delete any draft v${LOREM_VERSION} this left, then re-run this job."
 
   tag:
     name: Conda Tag
     runs-on: ubuntu-latest
-    needs: [ version_check ]
-    if: ${{ startsWith(github.ref_name, 'v') || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false' }}
+    timeout-minutes: 10
+    # The deploy key writes; the run's token only checks out.
+    environment: conda-tag
+    permissions:
+      contents: read
+    needs: [ github, unit-tests, version_check ]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Load maintenance deploy key
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
         with:
-          token: ${{ secrets.LOREM }}
-          # ref: v${{ needs.version_check.outputs.LOREM_VERSION }}
-          fetch-depth: 0
+          ssh-private-key: ${{ secrets.LOREM_ACTIONS_DEPLOY_KEY }}
 
-      - name: Reset Build Number
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # The identity Sync Develop's `merge` pushes with, for the annotated tag.
+      - name: Configure git for the deploy key
         run: |
-          set -x
-
-          printf 0 > conda/build
-
-      - name: Commit Changes
-        run: |
-          set -x
-
+          git remote set-url origin git@github.com:JarryShaw/lorem.git
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-
-          git add conda/build
-          git commit -m"Reset conda build number" || true
-
-      - name: Push Changes
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.LOREM }}
 
       - name: Create Tag
-        run: |
-          set -x
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_RUN_SHA: ${{ github.sha }}
+        run: python3 util/release_tags.py conda
 
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-
-          git tag -d v${{ needs.version_check.outputs.LOREM_VERSION }} || true
-          git tag "conda-${{ needs.version_check.outputs.LOREM_VERSION }}+0" -m"Conda Build"
-
-      - name: Push Tag
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.LOREM }}
-          atomic: false
-          tags: true
-
+  # One `py3-none-any` wheel and the source distribution, for every Python
+  # (#132), built once on `latest`.
   pypi:
-    name: PyPI distribution for Python ${{ matrix.python-version }}
+    name: PyPI distribution
     runs-on: ubuntu-latest
-    needs: [ github, version_check ]
-    if: ${{ startsWith(github.ref_name, 'v') || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false' }}
-    strategy:
-      matrix:
-        python-version:
-          - "3.8"
-          - "3.9"
-          - "3.10"
-          - "3.11"
-          - "3.12"
-          - "pypy3.8"
-          - "pypy3.9"
-          - "pypy3.10"
+    # The TestPyPI upload's cap, a minute, and the two listing checks', 4
+    # minutes each, leave 6 for the other steps, which take under one.
+    timeout-minutes: 15
+    environment: pypi
     permissions:
+      # gh release upload
       contents: write
-      id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
+      # trusted publishing
+      id-token: write
+    needs: [ github, python-versions, unit-tests, version_check ]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v${{ needs.version_check.outputs.LOREM_VERSION }}
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - uses: actions/setup-python@v7
+      - name: Check the release tags name this run's commit
+        env:
+          LOREM_TAGS: v${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_RUN_SHA: ${{ github.sha }}
+        run: python3 util/release_tags.py check
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ needs.python-versions.outputs.latest }}
 
       - name: Install and Setup
-        run: |
-          set -x
-
-          python -m pip install -U pip setuptools wheel
-          python -m pip install -U build
+        run: python -m pip install -U pip build
 
       - name: Build Package
-        env:
-          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
-        run: |
-          python -m build
+        run: python -m build
 
-          # rename wheel's python tag
-          python util/wheel_rename.py dist/*.whl
-
-      - name: No Source Distribution for Python ${{ matrix.python-version }}
-        if: ${{ matrix.python-version != '3.12' }}
+      # The two files the release ships, before any upload: the one
+      # `py3-none-any` wheel and the source distribution.
+      - name: Check the distributions
         run: |
-          rm dist/*.tar.gz
+          set -euo pipefail
+
+          files=(dist/*)
+          wheels=(dist/*.whl)
+          sdists=(dist/*.tar.gz)
+          printf '%s\n' "${files[@]}"
+          if [ "${#files[@]}" -ne 2 ] || [ ! -f "${wheels[0]}" ] || [ ! -f "${sdists[0]}" ] \
+              || [[ "${wheels[0]}" != *-py3-none-any.whl ]]; then
+            echo "::error title=Unexpected distributions::dist/ holds ${files[*]}, not one py3-none-any wheel and one source distribution."
+            exit 1
+          fi
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          # password: ${{ secrets.PYPI_API_TOKEN }}
           skip-existing: true
+          attestations: false
 
+      # A secondary target, which must not hold back the GitHub upload, so a
+      # stall fails this step at its cap rather than cancelling the job at its
+      # own. The cap is near 10 times the slowest upload.
       - name: Publish package to TestPyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        id: testpypi
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          # password: ${{ secrets.TEST_PYPI_API_TOKEN }}
           repository-url: https://test.pypi.org/legacy/
           skip-existing: true
+          attestations: false
 
+      # `gh release upload`, which leaves an uploaded file alone, since a
+      # rebuild is not byte-identical, and never updates the release.
       - name: Upload package to GitHub Release
-        uses: ncipollo/release-action@v1.14.0
-        with:
-          allowUpdates: true
-          artifacts: |
-            dist/*
-          tag: "v${{ needs.version_check.outputs.LOREM_VERSION }}"
-          token: "${{ secrets.GITHUB_TOKEN }}"
-
-  conda:
-    name: Conda deployment of package for platform ${{ matrix.os }} with Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
-    needs: [ tag, github, version_check ]
-    if: ${{ startsWith(github.ref_name, 'v') || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false' }}
-    strategy:
-      matrix:
-        os:
-          - macos-latest
-          - ubuntu-latest
-          # - windows-latest  # skip for now
-        python-version:
-          - "3.8"
-          - "3.9"
-          - "3.10"
-          - "3.11"
-          - "3.12"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: conda-${{ needs.version_check.outputs.LOREM_VERSION }}+0
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install and Setup
-        if: ${{ matrix.os != 'windows-latest' }}
-        run: |
-          set -x
-
-          python -m pip install -U pip setuptools wheel
-          python -m pip install -e .
-
-      - name: Install and Setup (Windows)
-        if: ${{ matrix.os == 'windows-latest' }}
-        run: |
-          python -m pip install -U pip setuptools wheel
-          python -m pip install -e .
-
-      - name: Conda environment creation and activation
-        uses: conda-incubator/setup-miniconda@v3
         env:
-          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
-          LOREM_BUILD: "0"
-        with:
-          python-version: ${{ matrix.python-version }}
-          environment-file: conda/conda-build.yaml    # Path to the build conda environment
-          auto-update-conda: false
-          auto-activate-base: false
-          show-channel-urls: true
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LOREM_RELEASE_TAG: v${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_ASSETS: dist/*
+        run: python3 util/release_upload.py
 
-      - name: Build and upload the conda packages (macOS)
-        uses: uibcdf/action-build-and-upload-conda-packages@v2.3.0
-        if: ${{ matrix.os == 'macos-latest' }}
+      # `skip-existing` passes a refused upload, so the index has to list each
+      # file by name. A re-run's files, already there, pass. After the GitHub
+      # upload, which an index the job cannot read must not hold back. The
+      # script stops at its 3-minute DEADLINE; the cap is a backstop, failing
+      # the step rather than cancelling the job.
+      - name: Check PyPI lists the files
+        timeout-minutes: 4
         env:
-          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
-          LOREM_BUILD: "0"
-        with:
-          meta_yaml_dir: conda/lorem
-          python-version: ${{ matrix.python-version }} # Values previously defined in `matrix`
-          platform_osx-64: true
-          user: jarryshaw
-          label: ${{ needs.version_check.outputs.LOREM_CONDA_LABEL }}
-          token: ${{ secrets.ANACONDA_TOKEN }} # Replace with the right name of your secret
+          LOREM_INDEX_URL: https://pypi.org/simple/
+          LOREM_FILES: dist/*
+          ANNOTATION_LEVEL: error
+        run: python3 util/index_listed.py
 
-      - name: Build and upload the conda packages (Ubuntu)
-        uses: uibcdf/action-build-and-upload-conda-packages@v2.3.0
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+      # Non-blocking, as the upload is, and only after an upload that passed,
+      # so it warns rather than posting errors on a green run. After the GitHub
+      # upload too, which an index the job cannot read must not hold back.
+      # Capped as the PyPI check is.
+      - name: Check TestPyPI lists the files
+        if: ${{ steps.testpypi.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         env:
-          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
-          LOREM_BUILD: "0"
-        with:
-          meta_yaml_dir: conda/lorem
-          python-version: ${{ matrix.python-version }} # Values previously defined in `matrix`
-          platform_linux-64: true
-          user: jarryshaw
-          label: ${{ needs.version_check.outputs.LOREM_CONDA_LABEL }}
-          token: ${{ secrets.ANACONDA_TOKEN }} # Replace with the right name of your secret
+          LOREM_INDEX_URL: https://test.pypi.org/simple/
+          LOREM_FILES: dist/*
+          ANNOTATION_LEVEL: warning
+        run: python3 util/index_listed.py
 
-      - name: Build and upload the conda packages (Windows)
-        uses: uibcdf/action-build-and-upload-conda-packages@v2.3.0
-        if: ${{ matrix.os == 'windows-latest' }}
-        env:
-          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
-          LOREM_BUILD: "0"
-        with:
-          meta_yaml_dir: conda/lorem
-          python-version: ${{ matrix.python-version }} # Values previously defined in `matrix`
-          platform_win-64: true
-          user: jarryshaw
-          label: ${{ needs.version_check.outputs.LOREM_CONDA_LABEL }}
-          token: ${{ secrets.ANACONDA_TOKEN }} # Replace with the right name of your secret
-
-      - name: Upload package to GitHub Release
-        if: ${{ matrix.os == 'ubuntu-latest' }}
-        uses: ncipollo/release-action@v1.14.0
-        with:
-          allowUpdates: true
-          artifacts: |
-            /tmp/compilation-*/**/*.tar.bz2
-          tag: "v${{ needs.version_check.outputs.LOREM_VERSION }}"
-          token: "${{ secrets.GITHUB_TOKEN }}"
-
-  cleanup:
-    name: Delete tag
+  # The one `noarch: python` package, for every platform and Python, which
+  # `conda-test` installs and `conda` publishes. No `environment:`: it
+  # publishes nothing.
+  conda-build:
+    name: Conda build
     runs-on: ubuntu-latest
-    if: ${{ failure() || cancelled() }}
-    needs: [ test ]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    needs: [ github, python-versions, tag, unit-tests, version_check ]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - uses: dev-drprasad/delete-tag-and-release@v1.1
+      - name: Check the release tags name this run's commit
+        env:
+          LOREM_TAGS: v${{ needs.version_check.outputs.LOREM_VERSION }} conda-${{ needs.version_check.outputs.LOREM_VERSION }}+0
+          LOREM_RUN_SHA: ${{ github.sha }}
+        run: python3 util/release_tags.py check
+
+      - name: Conda environment creation and activation
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
-          tag_name: ${{ github.ref }} #(required) tag name to delete
-          github_token: ${{ secrets.GITHUB_TOKEN }} # (required) a GitHub token with write access to the repo that needs to be modified
-          delete_release: true #(optional) default: true
-          repo: JarryShaw/lorem #(optional) target repository. default: repo running this action
+          activate-environment: base
+          auto-update-conda: false
+          auto-activate: true
+          channels: conda-forge,defaults
+          conda-remove-defaults: false
+          show-channel-urls: true
+
+      # A login shell, which activates base.
+      - name: Install conda build tools
+        shell: bash -el {0}
+        run: |
+          conda install -n base --override-channels -c conda-forge -y conda-build
+          conda build --version
+
+      # Build 0, the build `conda-<version>+0` names. The recipe's host Python
+      # is `latest`, whatever base runs.
+      - name: Build the conda package
+        id: conda_build
+        shell: bash -el {0}
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_BUILD: '0'
+          LOREM_CONDA_OS: ubuntu-latest
+          LOREM_PYTHON_VERSION: ${{ needs.python-versions.outputs.latest }}
+        run: python util/release_conda.py build
+
+      # The file `conda-test` installs and `conda` publishes. The default
+      # retention, so that a re-run of `conda` still finds it. Named by attempt:
+      # a re-run's upload lands beside the earlier attempt's, and a download by
+      # name takes the higher artifact id, which need not be the newer upload.
+      - name: Upload the conda package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conda-package-${{ github.run_attempt }}
+          path: ${{ steps.conda_build.outputs.packages }}
+          if-no-files-found: error
+
+  # `conda-build`'s package, installed from a local channel beside conda-forge
+  # on each platform and supported CPython, every leg of which `conda` needs.
+  conda-test:
+    name: Conda install on ${{ matrix.os }} with Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    needs: [ conda-build, python-versions, version_check ]
+    strategy:
+      fail-fast: false
+      matrix:
+        # linux-64, linux-aarch64, osx-64, osx-arm64 and win-64. The arm64
+        # Ubuntu is 24.04, which lint.yml's pinned actionlint knows.
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-26-intel
+          - macos-latest
+          - windows-latest
+        python-version: ${{ fromJSON(needs.python-versions.outputs.compatibility-supported).python-version }}
+    steps:
+      # Every attempt's package the run holds, for the next step to pick from.
+      # Under the workspace, so that the glob holds no Windows drive.
+      - name: Download the conda package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: conda-package-*
+          path: conda-download
+
+      # The highest attempt's up to this run's, whether this attempt re-ran
+      # `conda-build` or kept an earlier one, as the local channel's package.
+      # download-artifact writes a lone match into `path` itself, and each of
+      # several into `path/<name>`.
+      - name: Pick the latest attempt's package
+        shell: bash
+        run: |
+          dir=conda-download
+          attempt=0
+          for part in conda-download/conda-package-*/; do
+            n=${part%/}
+            n=${n##*/conda-package-}
+            case "$n" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            if [ "$n" -le "$GITHUB_RUN_ATTEMPT" ] && [ "$n" -gt "$attempt" ]; then
+              attempt=$n
+              dir=${part%/}
+            fi
+          done
+          echo "Installing from $dir"
+          mkdir -p "$RUNNER_TEMP/conda-channel/noarch"
+          cp "$dir"/* "$RUNNER_TEMP/conda-channel/noarch/"
+
+      - name: Conda environment creation and activation
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          # The Intel runner's Miniconda is too old for conda-forge's
+          # conda-content-trust (PyPCAPKit#2044), so that leg installs
+          # Miniforge. An empty string names no installer, so the others keep
+          # Miniconda.
+          miniforge-version: ${{ matrix.os == 'macos-26-intel' && 'latest' || '' }}
+          activate-environment: base
+          auto-update-conda: false
+          auto-activate: true
+          channels: conda-forge
+          conda-remove-defaults: true
+          show-channel-urls: true
+
+      # A login shell, which activates base, and on Windows defines `conda`.
+      - name: Index the local channel
+        shell: bash -el {0}
+        run: |
+          conda install -n base --override-channels -c conda-forge -y conda-index
+          python -m conda_index "$RUNNER_TEMP/conda-channel"
+
+      - name: Install the conda package
+        shell: bash -el {0}
+        env:
+          LOREM_PYTHON_VERSION: ${{ matrix.python-version }}
+        run: |
+          conda create -y -p "$RUNNER_TEMP/conda-test" --override-channels \
+            -c "$RUNNER_TEMP/conda-channel" -c conda-forge "python=$LOREM_PYTHON_VERSION" lorem
+
+      # The installed package, as this job checks nothing out, at the version
+      # being released.
+      - name: Test the conda package
+        shell: bash -el {0}
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+        run: |
+          conda activate "$RUNNER_TEMP/conda-test"
+          python - "$LOREM_VERSION" <<'EOF'
+          import sys
+          import lorem
+          print(f'lorem {lorem.__version__} from {lorem.__file__}')
+          if lorem.__version__ != sys.argv[1]:
+              sys.exit(f'lorem {lorem.__version__} is installed, not {sys.argv[1]}')
+          EOF
+
+  # Publishes `conda-build`'s package once every `conda-test` leg installed it.
+  conda:
+    name: Conda deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: anaconda
+    permissions:
+      # gh release upload
+      contents: write
+    needs: [ conda-build, conda-test, github, tag, unit-tests, version_check ]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check the release tags name this run's commit
+        env:
+          LOREM_TAGS: v${{ needs.version_check.outputs.LOREM_VERSION }} conda-${{ needs.version_check.outputs.LOREM_VERSION }}+0
+          LOREM_RUN_SHA: ${{ github.sha }}
+        run: python3 util/release_tags.py check
+
+      # The upload has no `skip-existing` and is never forced, so a re-run
+      # skips the upload of a package Anaconda already has.
+      - name: Check whether this leg is already on Anaconda
+        id: check_leg
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_CONDA_OS: ubuntu-latest
+        run: python3 util/release_conda.py leg
+
+      # Every attempt's package the run holds.
+      - name: Download the conda package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: conda-package-*
+          path: ${{ runner.temp }}/conda-package
+
+      # As `conda-test` picks it: the highest attempt's up to this run's.
+      - name: Pick the latest attempt's package
+        id: package_dir
+        run: |
+          dir="$RUNNER_TEMP/conda-package"
+          attempt=0
+          for part in "$RUNNER_TEMP"/conda-package/conda-package-*/; do
+            n=${part%/}
+            n=${n##*/conda-package-}
+            case "$n" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            if [ "$n" -le "$GITHUB_RUN_ATTEMPT" ] && [ "$n" -gt "$attempt" ]; then
+              attempt=$n
+              dir=${part%/}
+            fi
+          done
+          echo "Reading $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Find the conda package
+        id: conda_package
+        env:
+          LOREM_PACKAGE_DIR: ${{ steps.package_dir.outputs.dir }}
+        run: python3 util/release_conda.py downloaded
+
+      - name: Upload conda packages to Anaconda
+        if: ${{ steps.check_leg.outputs.LOREM_LEG_EXISTS != 'true' }}
+        uses: anaconda/actions/upload-package@a6f488910b4a1e4f3fe01736241ca1b92b4b355a # v0.3.1
+        with:
+          token: ${{ secrets.ANACONDA_TOKEN }}
+          channel: jarryshaw
+          packages: ${{ steps.conda_package.outputs.packages }}
+          labels: ${{ needs.version_check.outputs.LOREM_CONDA_LABEL }}
+
+      # Not gated on `check_leg`, so a re-run still attaches a file whose
+      # Anaconda upload had landed.
+      - name: Upload package to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LOREM_RELEASE_TAG: v${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_ASSETS: ${{ steps.conda_package.outputs.packages }}
+        run: python3 util/release_upload.py
+
+  # Why a run released nothing, or that it released everything, in one place.
+  # `!cancelled()` so that a skipped or failed job upstream does not skip it,
+  # and skipped with `python-versions` for a `workflow_run` that skips at once.
+  release_status:
+    name: Release status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [ version_check, unit-tests, github, tag, pypi, conda-build, conda-test, conda ]
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_sha == github.sha)) }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: util
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: util
+          persist-credentials: false
+
+      - name: Report why this run did or did not release anything
+        env:
+          LOREM_EVENT_NAME: ${{ github.event_name }}
+          LOREM_REF: ${{ github.ref }}
+          LOREM_ACTOR_ID: ${{ github.actor_id }}
+          LOREM_RELEASE_APP_BOT_ID: ${{ vars.RELEASE_APP_BOT_ID }}
+          LOREM_VERSION_CHECK: ${{ needs.version_check.result }}
+          LOREM_UNIT_TESTS: ${{ needs.unit-tests.result }}
+          LOREM_GITHUB_JOB: ${{ needs.github.result }}
+          LOREM_TAG_JOB: ${{ needs.tag.result }}
+          LOREM_PYPI_JOB: ${{ needs.pypi.result }}
+          LOREM_CONDA_BUILD_JOB: ${{ needs.conda-build.result }}
+          LOREM_CONDA_TEST_JOB: ${{ needs.conda-test.result }}
+          LOREM_CONDA_JOB: ${{ needs.conda.result }}
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+          LOREM_DEV_RELEASE: ${{ needs.version_check.outputs.LOREM_DEV_RELEASE }}
+          LOREM_TAG_EXISTS: ${{ needs.version_check.outputs.LOREM_TAG_EXISTS }}
+        run: python3 util/release_status.py
