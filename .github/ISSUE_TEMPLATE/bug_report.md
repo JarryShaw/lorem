@@ -29,7 +29,8 @@ the expected one.
 
 This project is `python-lorem` on PyPI. `pip install lorem` installs a different
 project, which also imports as `lorem`: if `pip show python-lorem` finds nothing,
-or `lorem.__file__` is not in its install, that other project is what ran.
+or `lorem.__file__` is not in its install, that other project is what ran. See
+[Troubleshooting](https://github.com/JarryShaw/lorem/blob/main/README.md#troubleshooting).
 
 **Traceback stack**
 If the bug raises, paste the full traceback. If nothing is raised, say so and leave
