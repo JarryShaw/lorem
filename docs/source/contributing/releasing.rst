@@ -7,10 +7,14 @@ Release Process
    hand, and what is left to Create Release, :file:`.github/workflows/create-release.yml`.
 
    **The manual steps are the central changelog pull request, the docs sweep, the
-   version bump and, at a minor or major release, the test-suite audit and merging**
-   ``develop`` **into** ``main`` **from a** ``merge/develop-X.Y.0`` **copy**, with the
-   milestones opened and closed around them. Create Release, started by the
-   ``v<version>`` tag, publishes the release.
+   version bump, the release's approval and, at a minor or major release, the
+   test-suite audit and merging** ``develop`` **into** ``main`` **from a**
+   ``merge/develop-X.Y.0`` **copy**, with the milestones opened and closed around
+   them. Create Release publishes the release, started by the bump's push once it
+   passes Unit Tests on ``main``, by a pushed ``v<version>`` tag, or by a dispatch on
+   ``main``. Every publisher waits for a reviewer of the ``github-release``
+   environment to approve the run, and off a tag push the approved run creates the
+   ``v<version>`` tag at the commit it releases.
 
 .. _release-lines:
 
@@ -49,10 +53,14 @@ A final release runs these steps in order (:issue:`130`):
 #. **At a minor or major release, the next line's milestone opens** unless it is open
    already, with that line's scope issue in it.
 #. **The version-bump push, which dates the release's changelog entry**
-   (`The Version Bump`_), with the changelog pull request merged no later, **then the**
-   ``v<version>`` **tag**, which starts Create Release on the tagged commit. **The
-   release freeze** holds ``main`` from the bump until the release has started:
-   nothing else lands on it, so the release ships the commit the docs sweep checked.
+   (`The Version Bump`_), with the changelog pull request merged no later, **which
+   starts Create Release once it passes Unit Tests on** ``main``, **then the
+   approval**, once a Conda Dry Run dispatched on ``main`` has passed. Pushing the
+   ``v<version>`` tag on that commit, or dispatching Create Release on ``main``,
+   starts it by hand. A Unit Tests start whose ``v<version>`` is tagged already, at
+   any commit, releases nothing. **The release freeze** holds ``main`` from the bump
+   until the release has started: nothing else lands on it, so the release ships the
+   commit the docs sweep checked.
 #. **At a minor or major release, the line's milestone closes once the release is
    published.**
 
