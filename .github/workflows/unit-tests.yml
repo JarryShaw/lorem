@@ -116,7 +116,7 @@ jobs:
           OWN_PR: ${{ github.event_name == 'pull_request' && github.workflow == 'Unit Tests' }}
         run: python3 util/classify_changes.py
 
-  # The supported tier, which blocks through `required-checks` (#132).
+  # CI's blocking (`supported`) tier, which gates through `required-checks` (#132).
   test:
     # `github.event_name` is never 'workflow_call' inside a called workflow,
     # whose github context is the caller's, so an input is the only reliable

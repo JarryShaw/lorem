@@ -59,7 +59,7 @@ FILE = ROOT / '.github' / 'python-versions.toml'
 
 #: Each implementation, and how setup-python's ``python-version`` spells its versions.
 SPELLING = {'cpython': re.compile(r'3\.(\d+)'), 'pypy': re.compile(r'pypy3\.(\d+)')}
-#: The tiers a version may take: ``supported`` blocks, ``ktlo`` never does (#132).
+#: CI's tiers: ``supported`` blocks, ``ktlo`` never does (#132); lorem itself supports 3.5 and later.
 TIERS = ('supported', 'ktlo')
 #: The images a KTLO version may name as its ``runner``.
 RUNNER = re.compile(r'ubuntu-\d{2}\.04')

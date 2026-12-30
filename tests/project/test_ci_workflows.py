@@ -1,14 +1,18 @@
 # -*- coding: utf-8 -*-
-"""The workflows of #137: their pins, the test command, the KTLO legs, and the jobs holding a token.
+"""The workflows of #137: their pins, the test command, the gate, the KTLO legs, and the jobs holding a token.
 
-The pins on the text run on every leg; the rest read the workflows with PyYAML.
-create-release.yml, the release pipeline, is the release work's (#138) and is
-left out. An sdist ships no ``.github/``, so every test here skips there.
+The pins on the text run on every leg; the rest read the workflows with PyYAML,
+and ``Required checks passed``'s step runs under ``bash``. create-release.yml,
+the release pipeline, is the release work's (#138) and is left out. An sdist
+ships no ``.github/``, so every test here skips there.
 
 """
 
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 try:
@@ -24,6 +28,21 @@ TEST = 'python -m unittest discover -s tests -t . -v'
 COVERAGE = 'python -m coverage run --parallel-mode -m unittest discover -s tests -t .'
 USES = re.compile(r'^\s*(?:-\s+)?uses:\s*(?P<ref>\S+)(?P<rest>.*)$')
 PINNED = re.compile(r'^[\w.-]+/[\w./-]+@[0-9a-f]{40}$')
+BASH = shutil.which('bash')
+#: The jobs ``required-checks`` needs after ``changes``, each with the step variable its result is read into.
+GATING = (('test', 'TEST'), ('coverage', 'COVERAGE'), ('project-tests', 'PROJECT_TESTS'), ('docs', 'DOCS'),
+          ('sdist-tests', 'SDIST_TESTS'))
+#: Every job succeeded, on a code diff.
+GREEN = dict([('CHANGES', 'success'), ('CODE', 'true'), ('TEST_ONLY', 'false')]
+             + [(variable, 'success') for _, variable in GATING])
+#: What continues on error in unit-tests.yml, by job and step name, or id where it has none:
+#: ``python-versions``' first checkout attempt, whose retry fails the job where it fails too; the
+#: KTLO job and each of its steps (#132); the best-effort steps copying ``coverage``'s job summary;
+#: and ``platforms``. No job ``required-checks`` needs continues on error.
+CONTINUING = (('python-versions', 'checkout'), ('test-ktlo', ''), ('test-ktlo', 'checkout'), ('test-ktlo', 'setup'),
+              ('test-ktlo', 'Run unit tests'), ('test-ktlo', 'KTLO summary'), ('test-ktlo', 'Name the job summary'),
+              ('test-ktlo', 'Upload the job summary'), ('coverage', 'Name the job summary'),
+              ('coverage', 'Upload the job summary'), ('platforms', ''))
 
 needs_tree = unittest.skipUnless(os.path.isdir(WORKFLOWS), 'the sdist ships no .github/')
 needs_yaml = unittest.skipUnless(yaml is not None, 'reading the workflows needs PyYAML')
@@ -124,10 +143,110 @@ class UnitTestsTest(unittest.TestCase):
     def test_required_checks(self):
         job = self.jobs['required-checks']
         self.assertEqual(job['name'], 'Required checks passed')
-        self.assertEqual(job['needs'], ['changes', 'test', 'coverage', 'project-tests', 'docs', 'sdist-tests'])
         self.assertEqual(job['if'], '${{ always() && inputs.gate-only != true }}')
-        for need in job['needs']:
-            self.assertIn('needs.{}.result'.format(need), str(job['steps'][0]['env']), need)
+
+    def test_only_what_gates_nothing_continues_on_error(self):
+        """Continuing on error reports a failure as a success, which ``required-checks`` would pass to the ruleset.
+
+        :data:`CONTINUING` gates nothing, or is backed by a step that fails its job.
+
+        """
+        found = {}
+        for job_id, job in self.jobs.items():
+            if 'continue-on-error' in job:
+                found[job_id, ''] = job['continue-on-error']
+            for step in steps(job):
+                if 'continue-on-error' in step:
+                    found[job_id, step.get('name', step.get('id', step.get('uses')))] = step['continue-on-error']
+        self.assertEqual(found, dict.fromkeys(CONTINUING, True))
+        needed = set(self.jobs['required-checks']['needs'])
+        self.assertFalse(needed & {job_id for job_id, step in CONTINUING if not step})
+
+
+@needs_tree
+@needs_yaml
+@unittest.skipIf(BASH is None, 'the step runs under bash')
+class TestTheRequiredChecksStep(unittest.TestCase):
+    """``Required checks passed``'s step, run as ``bash -e`` runs it, on each kind of diff.
+
+    A docs-only diff (``code: false``) may skip ``test`` and ``coverage`` alone; any
+    other passes only when every job the aggregate needs succeeded; and a
+    ``changes`` that did not classify the diff lets nothing skip.
+
+    """
+
+    def setUp(self):
+        self.job = workflow('unit-tests.yml')['jobs']['required-checks']
+        (self.step,) = steps(self.job)
+        tmp = tempfile.TemporaryDirectory(prefix='lorem-137-')
+        self.addCleanup(tmp.cleanup)
+        self.script = os.path.join(tmp.name, 'step.sh')
+        with open(self.script, 'w', encoding='utf-8') as file:
+            file.write(self.step['run'])
+
+    def run_step(self, **results):
+        """The step's exit status and output, with :data:`GREEN` overridden by ``results``."""
+        env = dict(GREEN, PATH=os.environ.get('PATH', ''), LC_ALL='C')
+        env.update(results)
+        # As a runner's `shell: bash` step runs it, with no startup files.
+        result = subprocess.run([BASH, '--noprofile', '--norc', '-e', self.script], env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, universal_newlines=True, timeout=30)
+        return result.returncode, result.stdout
+
+    def assertPasses(self, **results):
+        status, output = self.run_step(**results)
+        self.assertEqual(status, 0, output)
+        self.assertNotIn('::error', output)
+
+    def assertFails(self, job, **results):
+        status, output = self.run_step(**results)
+        self.assertEqual(status, 1, output)
+        self.assertIn('::error title={}'.format(job), output)
+
+    def test_its_variables_are_the_needed_jobs_results(self):
+        expected = {'CHANGES': '${{ needs.changes.result }}', 'CODE': '${{ needs.changes.outputs.code }}',
+                    'TEST_ONLY': '${{ needs.changes.outputs.test-only }}'}
+        expected.update((variable, '${{ needs.%s.result }}' % name) for name, variable in GATING)
+        self.assertEqual(self.step['env'], expected)
+        self.assertEqual(self.job['needs'], ['changes'] + [name for name, _ in GATING])
+
+    def test_a_code_diff_passes_only_when_every_job_succeeded(self):
+        self.assertPasses()
+        for name, variable in GATING:
+            for result in ('failure', 'skipped', 'cancelled', ''):
+                with self.subTest(job=name, result=result):
+                    self.assertFails(name, **{variable: result})
+
+    def test_a_docs_only_diff_may_skip_test_and_coverage_alone(self):
+        docs = {'CODE': 'false', 'TEST': 'skipped', 'COVERAGE': 'skipped'}
+        self.assertPasses(**docs)
+        self.assertPasses(**dict(docs, TEST='success', COVERAGE='success'))
+        for name, variable in GATING:
+            with self.subTest(job=name):
+                if variable in ('TEST', 'COVERAGE'):
+                    self.assertFails(name, **dict(docs, **{variable: 'cancelled'}))
+                    self.assertFails(name, **dict(docs, **{variable: 'failure'}))
+                else:
+                    self.assertFails(name, **dict(docs, **{variable: 'skipped'}))
+
+    def test_a_test_only_diff_skips_nothing(self):
+        self.assertPasses(TEST_ONLY='true')
+        for variable in ('TEST', 'COVERAGE'):
+            with self.subTest(variable=variable):
+                self.assertFails(variable.lower(), TEST_ONLY='true', **{variable: 'skipped'})
+
+    def test_an_unclassified_diff_skips_nothing(self):
+        skipped = {'TEST': 'skipped', 'COVERAGE': 'skipped'}
+        for label, changes in (('changes failed', {'CHANGES': 'failure', 'CODE': '', 'TEST_ONLY': ''}),
+                               ('changes was cancelled', {'CHANGES': 'cancelled', 'CODE': 'false'}),
+                               ('code is garbled', {'CODE': 'maybe'}),
+                               ('test-only is garbled', {'CODE': 'false', 'TEST_ONLY': ''}),
+                               ('docs-only and test-only', {'CODE': 'false', 'TEST_ONLY': 'true'})):
+            with self.subTest(case=label):
+                status, output = self.run_step(**dict(changes, **skipped))
+                self.assertEqual(status, 1, output)
+                self.assertIn('::error title=changes did not classify the diff::', output)
+                self.assertIn('::error title=test did not succeed::', output)
 
 
 @needs_tree
