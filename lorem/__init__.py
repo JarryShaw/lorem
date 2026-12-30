@@ -153,6 +153,8 @@ class LoremGenerator:
         pool: List of words to be used as random word pool.
         dupe: Duplication to generate the word pool.
 
+    .. versionadded:: 1.2.0
+
     """
 
     @property
@@ -312,6 +314,20 @@ def word(count: int = 1, func: Optional[Union[str, Callable[..., str]]] = None,
         TypeError: If ``count`` is not an integer.
         ValueError: If ``count`` is above zero and ``pool`` holds no words.
 
+    .. versionchanged:: 1.1.0
+
+       Yields without end, repeating its ``count`` words in order, where it stopped
+       after them. A ``func`` naming no :class:`str` method raises
+       :exc:`AttributeError`, where it raised :exc:`TypeError`.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
+
     .. versionchanged:: 1.4.0
 
        Raises on the call for either (on iteration for an empty unsized ``pool``), where iterating
@@ -355,6 +371,20 @@ def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
     Raises:
         TypeError: If ``count`` is not an integer.
         ValueError: If ``count`` is below one, or ``pool`` holds no words.
+
+    .. versionchanged:: 1.1.0
+
+       Yields without end, repeating its ``count`` sentences in order, where it
+       stopped after them.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter, and shuffles its ``count`` sentences
+       again on each pass after the first.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
 
     .. versionchanged:: 1.4.0
 
@@ -406,6 +436,20 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
         ValueError: If ``count`` is below one, or ``pool`` holds no words; on iteration, if
             ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero, or one
             negative).
+
+    .. versionchanged:: 1.1.0
+
+       Yields without end, repeating its ``count`` paragraphs in order, where it
+       stopped after them.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter, and shuffles its ``count`` paragraphs
+       again on each pass after the first.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
 
     .. versionchanged:: 1.4.0
 
@@ -467,6 +511,19 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
             integer raises as :func:`random.randint` does, which varies by Python version.
         ValueError: If ``count`` is, or draws, a number below zero, or ``pool`` holds no words.
 
+    .. versionchanged:: 1.1.0
+
+       A ``func`` naming no :class:`str` method raises :exc:`AttributeError`, where it
+       raised :exc:`TypeError`.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as its last parameter.
+
     .. versionchanged:: 1.4.0
 
        Raises :exc:`TypeError` for any ``count`` that is not an integer or a tuple, where a float,
@@ -509,6 +566,14 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
         TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
             integer raises as :func:`random.randint` does, which varies by Python version.
         ValueError: If ``count`` is, or draws, a number below zero, or ``pool`` holds no words.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
 
     .. versionchanged:: 1.4.0
 
@@ -564,6 +629,14 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
         ValueError: If ``count`` is, or draws, a number below zero, or ``pool`` holds no words, or
             ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero, or one
             negative).
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
 
     .. versionchanged:: 1.4.0
 

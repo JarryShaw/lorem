@@ -1,0 +1,16 @@
+1.1.0 -- 2019-10-06
+===================
+
+*Reconstructed from the git history and the GitHub Release.*
+
+Generators that yield without end, and a word pool of your own.
+
+* **Changed** -- :func:`~lorem.word`, :func:`~lorem.sentence` and
+  :func:`~lorem.paragraph` yield without end, repeating their ``count`` items in
+  order, where they stopped after them. The ``get_*`` functions still join
+  ``count`` items.
+
+* **Added** -- ``set_pool()`` replaces the word pool every function draws from.
+
+* **Changed** -- A ``func`` naming no :class:`str` method raises
+  :exc:`AttributeError`, where it raised :exc:`TypeError`.

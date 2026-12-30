@@ -1,0 +1,26 @@
+# Read the Docs builds each version of the documentation from this file in that
+# version's own tree: `latest` from the project's default branch, `main`;
+# `stable` from the `stable` branch where one exists, and otherwise from the
+# newest release tag; and each `v*` tag, where a tag carrying none is built from
+# an `rtd/<tag>` branch, the tag plus one matched to its own toolchain. It
+# installs docs/requirements.txt and the package, and conf.py reads READTHEDOCS
+# and READTHEDOCS_CANONICAL_URL, which Read the Docs sets.
+# tests/project/test_docs_readthedocs.py pins it.
+# https://docs.readthedocs.com/platform/stable/config-file/v2.html
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    # A CPython of CI's blocking tier that Read the Docs offers and that
+    # docs/requirements.txt's Sphinx supports.
+    python: "3.14"
+
+sphinx:
+  configuration: docs/source/conf.py
+
+python:
+  install:
+    - requirements: docs/requirements.txt
+    - method: pip
+      path: .

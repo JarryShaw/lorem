@@ -1,39 +1,78 @@
 Lorem Ipsum Generator
 =====================
 
+.. module:: lorem
+
+.. versionadded:: 1.0.0
+
+.. versionremoved:: 1.2.0
+
+   ``set_pool()``, which replaced the word pool of the whole module; pass ``pool``
+   to each call instead.
+
+Each function draws its words from ``pool``, by default :data:`_TEXT`, the words of
+the original passage. The ``get_*`` functions return a string; the generators they
+join yield without end.
+
+Call Flow
+---------
+
+Each arrow runs from a function to the one it calls, and each box links to its API
+entry:
+
+.. mermaid::
+
+   flowchart TD
+       accTitle: lorem call flow
+       accDescr: Flowchart: get_word calls word, get_sentence calls sentence and get_paragraph calls paragraph. word, sentence and paragraph each build a LoremGenerator and call its gen_word, gen_sentence or gen_paragraph. gen_paragraph calls gen_sentence, gen_sentence calls gen_word, and gen_word draws the next word from the generator's pool.
+
+       GW["get_word()"] --> W["word()"]
+       GS["get_sentence()"] --> S["sentence()"]
+       GP["get_paragraph()"] --> P["paragraph()"]
+       W --> LW["LoremGenerator.gen_word()"]
+       S --> LS["LoremGenerator.gen_sentence()"]
+       P --> LP["LoremGenerator.gen_paragraph()"]
+       LP --> LS
+       LS --> LW
+       LW --> POOL["LoremGenerator.pool"]
+
+       click GW href "#lorem.get_word"
+       click GS href "#lorem.get_sentence"
+       click GP href "#lorem.get_paragraph"
+       click W href "#lorem.word"
+       click S href "#lorem.sentence"
+       click P href "#lorem.paragraph"
+       click LW href "#lorem.LoremGenerator.gen_word"
+       click LS href "#lorem.LoremGenerator.gen_sentence"
+       click LP href "#lorem.LoremGenerator.gen_paragraph"
+       click POOL href "#lorem.LoremGenerator.pool"
+
 Get Random Words
 ----------------
 
-.. autofunction:: lorem.word
-.. autofunction:: lorem.get_word
+.. autofunction:: word
+
+.. autofunction:: get_word
 
 Get Random Sentences
 --------------------
 
-.. autofunction:: lorem.sentence
-.. autofunction:: lorem.get_sentence
+.. autofunction:: sentence
+
+.. autofunction:: get_sentence
 
 Get Random Paragraphs
 ---------------------
 
-.. autofunction:: lorem.paragraph
-.. autofunction:: lorem.get_paragraph
+.. autofunction:: paragraph
 
-Internal utilities
-------------------
+.. autofunction:: get_paragraph
 
-.. autodata:: lorem._TEXT
+Word Pool
+---------
 
-   The text pool is generated directly from the original lorem ipsum paragraph::
+.. autodata:: _TEXT
+   :no-value:
 
-      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod
-      tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim
-      veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea
-      commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit
-      esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat
-      cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id
-      est laborum.
-
-.. autoclass:: lorem.LoremGenerator
-   :show-inheritance:
+.. autoclass:: LoremGenerator
    :members:

@@ -1,0 +1,22 @@
+1.0.0 -- 2019-09-27
+===================
+
+*Reconstructed from the git history and the GitHub Release.*
+
+The first release: lorem ipsum words, sentences and paragraphs, each from a
+generator or as one string, drawn from the words of the original passage.
+Preceded by the ``v0.1.0`` tag (2019-09-27), which has no GitHub Release.
+
+* **Added** -- :func:`~lorem.word`, :func:`~lorem.sentence` and
+  :func:`~lorem.paragraph` yield ``count`` random words, sentences or paragraphs,
+  and :func:`~lorem.get_word`, :func:`~lorem.get_sentence` and
+  :func:`~lorem.get_paragraph` join them with ``sep``, taking ``count`` as a number
+  or as a ``(min, max)`` range. ``func`` filters each word, by the name of a
+  :class:`str` method or by a callable.
+
+* **Changed** -- :func:`~lorem.get_sentence` and :func:`~lorem.get_paragraph` take
+  ``sep`` second, after ``count``, where ``v0.1.0`` took it last, and ``args``
+  defaults to an empty tuple, where it was a list.
+
+* **Changed** -- The package requires Python 3.5 or later, where ``v0.1.0``
+  declared 3.3, and carries type annotations.
