@@ -38,9 +38,20 @@ class TestSurface(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(lorem.__file__), 'py.typed')))
 
     def test_type_hints_resolve(self) -> None:
-        """:func:`typing.get_type_hints` resolves each public function's and method's hints (#134)."""
-        members = [getattr(lorem, name) for name in PUBLIC[1:]]
-        members += [member for _, member in inspect.getmembers(lorem.LoremGenerator, inspect.isfunction)]
+        """:func:`typing.get_type_hints` resolves the hints of each function and method :mod:`lorem` defines (#134).
+
+        Members come from the module's and the class's own namespaces: PyPy's :class:`object` slots are
+        plain functions, which :func:`inspect.getmembers` would add without hints.
+
+        """
+        members = [member for member in vars(lorem).values()
+                   if inspect.isfunction(member) and member.__module__ == 'lorem']
+        members += [member.fget if isinstance(member, property) else member
+                    for member in vars(lorem.LoremGenerator).values()
+                    if inspect.isfunction(member) or isinstance(member, property)]
+        names = {member.__qualname__ for member in members}
+        self.assertLessEqual(set(PUBLIC[1:]), names)
+        self.assertLessEqual({'LoremGenerator.' + name for name in ('__init__', 'pool', 'gen_word')}, names)
         for member in members:
             with self.subTest(member=member.__qualname__):
                 hints = typing.get_type_hints(member)
