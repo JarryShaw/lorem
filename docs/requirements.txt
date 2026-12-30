@@ -3,7 +3,7 @@ Sphinx==7.3.7
 # extentions
 sphinx-autodoc-typehints==2.2.2
 furo==2024.5.6
-sphinxext-opengraph==0.9.1
+sphinxext-opengraph==0.13.0
 sphinx-copybutton==0.5.2
 
 # auxiliary
