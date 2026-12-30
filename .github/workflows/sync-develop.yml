@@ -1,0 +1,233 @@
+name: Sync Develop
+
+# #137: main is the released line and develop carries the next minor or major
+# release, so a change merged to main reaches develop. While develop lags,
+# `merge` merges main in with a merge commit and pushes it through the
+# maintenance deploy key, which bypasses develop's ruleset. A conflict goes to
+# `pr`, for a person: it resets sync/main to main's head unless sync/main holds
+# it, and opens or updates the pull request from it, so "Update branch" never
+# writes main. Its release App token, unlike GITHUB_TOKEN, starts the pull
+# request's checks.
+# util/sync_develop.py holds the rule.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, so two pushes cannot both merge or open the pull request. A
+# run in progress is never cancelled; a pending one gives way to the next push's,
+# which compares the branches afresh.
+concurrency:
+  group: sync-develop
+  cancel-in-progress: false
+
+jobs:
+  # No secret and a read-only token. A missing develop is a notice and
+  # `behind=false`; so is a comparison that could not be read, with a warning
+  # instead.
+  check:
+    name: Compare develop with main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      behind: ${{ steps.compare.outputs.behind }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/sync_develop.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/sync_develop.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check whether develop lacks commits of main
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 util/sync_develop.py --check
+
+  # GITHUB_TOKEN only checks out; the deploy key fetches and pushes develop.
+  # Naming `conda-tag` lets the key live there or at the repository. Without
+  # the key, which the release pipeline adds (#138), the job warns and syncs
+  # nothing. The merge needs develop's full history, which a 10-minute cap
+  # leaves room for.
+  merge:
+    name: Merge main into develop
+    needs: check
+    if: ${{ needs.check.outputs.behind == 'true' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: conda-tag
+    permissions:
+      contents: read
+    outputs:
+      conflict: ${{ steps.merge.outputs.conflict }}
+
+    steps:
+      # The expression keeps the key itself out of the step's env.
+      - name: Check for the maintenance deploy key
+        id: key
+        env:
+          KEY_SET: ${{ secrets.LOREM_ACTIONS_DEPLOY_KEY != '' }}
+        run: |
+          echo "set=$KEY_SET" >> "$GITHUB_OUTPUT"
+          if [ "$KEY_SET" != true ]; then
+            echo "::warning title=develop not synced without the deploy key::neither the conda-tag environment nor the repository has a LOREM_ACTIONS_DEPLOY_KEY secret, so main is not merged into develop. Add the key (#138)."
+          fi
+
+      - name: Load maintenance deploy key
+        if: ${{ steps.key.outputs.set == 'true' }}
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.LOREM_ACTIONS_DEPLOY_KEY }}
+
+      # main's copy of the script, which merges in the checkout of develop
+      # below, so the merge never swaps it for develop's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.key.outputs.set == 'true' }}
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/sync_develop.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.key.outputs.set == 'true' && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/sync_develop.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check out develop
+        if: ${{ steps.key.outputs.set == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          path: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure git for the deploy key
+        if: ${{ steps.key.outputs.set == 'true' }}
+        working-directory: develop
+        run: |
+          git remote set-url origin git@github.com:JarryShaw/lorem.git
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+
+      - name: Merge main into develop and push it
+        id: merge
+        if: ${{ steps.key.outputs.set == 'true' }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 util/sync_develop.py --merge --work-tree develop --run-url "$RUN_URL"
+
+      - name: Say why no pull request opens
+        if: ${{ steps.merge.outputs.conflict == 'true' && vars.RELEASE_APP_CLIENT_ID == '' }}
+        run: >-
+          echo "::warning title=No pull request without the release App::vars.RELEASE_APP_CLIENT_ID is unset,
+          so the pr job skips and the conflict waits for a person. Set it to the release App's Client ID."
+
+  # Only on a conflict. The release App's key is a secret of `release-app`,
+  # which has no reviewer and deploys from main alone. The token holds contents
+  # and pull requests write, to move sync/main and open its pull request, and
+  # workflows write, without which a ref cannot move past a change main made to
+  # a workflow.
+  pr:
+    name: Open or update the pull request
+    needs: merge
+    if: >-
+      ${{ needs.merge.outputs.conflict == 'true' && vars.RELEASE_APP_CLIENT_ID != '' &&
+      github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-app
+    # GITHUB_TOKEN only checks out the script; the App's token does the rest.
+    permissions:
+      contents: read
+
+    steps:
+      # Without the key in `release-app`, warn and skip the rest rather than fail
+      # at minting. The expression keeps the key itself out of the step's env.
+      - name: Check for the release App's key
+        id: key
+        env:
+          KEY_SET: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          echo "set=$KEY_SET" >> "$GITHUB_OUTPUT"
+          if [ "$KEY_SET" != true ]; then
+            echo "::warning title=No pull request without the release App's key::the release-app environment has no RELEASE_APP_PRIVATE_KEY secret, so the pr job skips. Store the App's private key there."
+          fi
+
+      - name: Mint the release App's token
+        id: app
+        if: ${{ steps.key.outputs.set == 'true' }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.key.outputs.set == 'true' }}
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/sync_develop.py
+            .github/PULL_REQUEST_TEMPLATE.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.key.outputs.set == 'true' && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/sync_develop.py
+            .github/PULL_REQUEST_TEMPLATE.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Mirror main to sync/main and open or update its pull request into develop
+        if: ${{ steps.key.outputs.set == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 util/sync_develop.py --propose --run-url "$RUN_URL"
