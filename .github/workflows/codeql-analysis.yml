@@ -2,53 +2,118 @@ name: "CodeQL"
 
 on:
   push:
-    branches: [master, ]
+    branches: [main, develop]
+  # A docs-only or test-only pull request skips the scan, by docs.github.com's
+  # "Avoiding unnecessary scans of pull requests": the config leaves tests/ out
+  # of the database anyway, and the Sphinx `conf.py` is scanned on its push, as
+  # a push has no filter. A path filter rather than a `changes` job, as no
+  # ruleset requires a check of this workflow, so a run that never starts holds
+  # nothing pending.
   pull_request:
-    # The branches below must be a subset of the branches above
-    branches: [master]
+    branches: [main, develop]
+    paths-ignore:
+      - 'docs/**'
+      - 'tests/**'
+      - '**.md'
+  # No `workflow_dispatch`: every push runs the scan, and so does every pull
+  # request the filter lets through.
   schedule:
     - cron: '0 2 * * 6'
 
+# No scopes by default. Each job declares the ones it needs.
+permissions: {}
+
+# Only pull-request runs may be superseded (see unit-tests.yml's
+# `concurrency`): a ref-keyed group drops a *pending* run when a newer one
+# joins, which here would leave a commit on main with no analysis on record.
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# One Discussions category holds every report with no pull request to comment
+# on, one thread per report.
+env:
+  REPORT_CATEGORY: CI reports
+
 jobs:
+  # Not gated on Unit Tests: CodeQL reads the source, so its findings do not
+  # depend on the tests passing, and a failing test would suppress the scan.
   analyze:
     name: Analyze
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        # We must fetch at least the immediate parents so that if this is
-        # a pull request then we can checkout the head.
-        fetch-depth: 2
+        persist-credentials: false
 
-    # If this run was triggered by a pull request event, then checkout
-    # the head of the pull request instead of the merge commit.
-    - run: git checkout HEAD^2
-      if: ${{ github.event_name == 'pull_request' }}
-
-    # Initializes the CodeQL tools for scanning.
+    # No `languages`, so every language CodeQL detects is scanned: Python, and
+    # the workflows as GitHub Actions. The config leaves tests/ out of the scan.
+    # The `github/codeql-action` steps share one release, as a later step
+    # refuses a configuration another wrote.
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@v1
-      # Override language selection by uncommenting this and choosing your languages
-      # with:
-      #   languages: go, javascript, csharp, python, cpp, java
+      uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        config-file: ./.github/codeql/codeql-config.yml
 
-    # Autobuild attempts to build any compiled languages  (C/C++, C#, or Java).
-    # If this step fails, then you should remove it and run the build manually (see below)
     - name: Autobuild
-      uses: github/codeql-action/autobuild@v1
-
-    # ℹ️ Command-line programs to run using the OS shell.
-    # 📚 https://git.io/JvXDl
-
-    # ✏️ If the Autobuild fails above, remove it and uncomment the following three lines
-    #    and modify them (or add more) to build your code if your project
-    #    uses a compiled language
-
-    #- run: |
-    #   make bootstrap
-    #   make release
+      uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@v1
+      uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  # The run's report, to its thread in Discussions. A pull request's run posts
+  # nothing: its findings belong to the pull request, and the alerts the report
+  # lists are the default branch's, so a push to develop posts nothing either.
+  # The only job holding `security-events: read` or `discussions: write`, and it
+  # runs no project code but util/codeql_report.py and util/discussion_report.py.
+  discussion:
+    name: Post the CodeQL report
+    needs: [ analyze ]
+    if: ${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.analyze.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      discussions: write
+      security-events: read
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # The default branch's open alerts, by severity, after `Perform CodeQL
+    # Analysis` waited for its upload to be processed. `status` is `analyze`'s
+    # result where it did not succeed or the alerts could not be read, and
+    # otherwise `warning` while any alert is open, `success` at none.
+    - name: Write the report
+      id: report
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ANALYZE_RESULT: ${{ needs.analyze.result }}
+      run: python3 util/codeql_report.py --result "$ANALYZE_RESULT" --report report/codeql-report.md
+
+    # The schedule posts every run. A push posts as a push run: every run with
+    # an open alert, then once on the first run back at none. A report step
+    # that wrote no status leaves `analyze`'s result.
+    - name: Post the report to Discussions
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MODE: ${{ github.event_name == 'schedule' && 'scheduled' || 'push' }}
+        ANALYZE_RESULT: ${{ needs.analyze.result }}
+        REPORT_STATUS: ${{ steps.report.outputs.status }}
+      run: |
+        status="${REPORT_STATUS:-$ANALYZE_RESULT}"
+        python3 util/discussion_report.py --category "$REPORT_CATEGORY" \
+          --title 'codeql-analysis: CodeQL report' --report report/codeql-report.md \
+          --mode "$MODE" --status "$status"
