@@ -1,0 +1,23 @@
+# ``version`` and ``date-released`` move with ``lorem.__version__``.
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+title: lorem
+abstract: >-
+  lorem is a lorem ipsum generator for Python: it draws random words, sentences
+  and paragraphs from the original lorem ipsum text, or from a word pool of your
+  own.
+type: software
+authors:
+  - given-names: Jarry
+    family-names: Shaw
+    email: jarryshaw@icloud.com
+    alias: JarryShaw
+repository-code: https://github.com/JarryShaw/lorem
+url: https://jarryshaw.github.io/lorem/
+repository-artifact: https://pypi.org/project/python-lorem/
+license: BSD-3-Clause
+version: 1.3.0.post3
+date-released: '2024-06-26'
+keywords:
+  - lorem
+  - loremipsum

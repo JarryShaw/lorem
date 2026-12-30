@@ -1,27 +1,24 @@
 # -*- coding: utf-8 -*-
 # pylint: disable=protected-access, unused-argument
-"""Test suite for `lorem` module."""
+"""Each :mod:`lorem` function, with :mod:`random` and the word pool mocked."""
 
 import itertools
 import unittest
-from typing import TYPE_CHECKING, TypeVar
+from typing import Any, Callable, Iterator, List, Optional, Sequence, TypeVar
 from unittest import mock
 
 import lorem
-
-if TYPE_CHECKING:
-    from typing import Any, Callable, Iterator, Optional, Sequence
 
 # Type variable.
 _T = TypeVar('_T')
 
 
-def islice(iterable: 'Iterator[_T]', stop: 'int') -> 'list[_T]':
+def islice(iterable: 'Iterator[_T]', stop: 'int') -> 'List[_T]':
     """Wrapper function for :func:`itertools.islice`."""
     return list(itertools.islice(iterable, stop))
 
 
-def shuffle(x: 'list[Any]',
+def shuffle(x: 'List[Any]',
             random: 'Optional[Callable[[], float]]' = None) -> 'None':
     """Mock :func:`random.shuffle`, but actually do nothing."""
 
