@@ -31,7 +31,7 @@
             
   <h1>Source code for lorem</h1><div class="highlight"><pre>
 <span></span><span class="c1"># -*- coding: utf-8 -*-</span>
-<span class="sd">&quot;&quot;&quot;lorem ipsum generator</span>
+<span class="sd">"""lorem ipsum generator</span>
 
 <span class="sd">In publishing and graphic design, lorem ipsum is a placeholder text commonly</span>
 <span class="sd">used to demonstrate the visual form of a document or a typeface without</span>
@@ -67,7 +67,7 @@
 
 <span class="sd">   .. code-block:: python</span>
 
-<span class="sd">      get_word(count=1, sep=&#39; &#39;, func=None, args=(), kwargs={}) -&gt; str</span>
+<span class="sd">      get_word(count=1, sep=' ', func=None, args=(), kwargs={}) -&gt; str</span>
 
 <span class="sd">Get Random Sentences</span>
 <span class="sd">--------------------</span>
@@ -84,7 +84,7 @@
 
 <span class="sd">   .. code-block:: python</span>
 
-<span class="sd">      get_sentence(count=1, sep=&#39; &#39;, comma=(0, 2), word_range=(4, 8)) -&gt; Union[str]</span>
+<span class="sd">      get_sentence(count=1, sep=' ', comma=(0, 2), word_range=(4, 8)) -&gt; Union[str]</span>
 
 <span class="sd">Get Random Paragraphs</span>
 <span class="sd">---------------------</span>
@@ -103,7 +103,7 @@
 
 <span class="sd">      get_paragraph(count=1, sep=os.linesep, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10)) -&gt; Union[str]</span>
 
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
@@ -113,26 +113,26 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s1">&#39;LoremGenerator&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;word&#39;</span><span class="p">,</span> <span class="s1">&#39;sentence&#39;</span><span class="p">,</span> <span class="s1">&#39;paragraph&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;get_word&#39;</span><span class="p">,</span> <span class="s1">&#39;get_sentence&#39;</span><span class="p">,</span> <span class="s1">&#39;get_paragraph&#39;</span><span class="p">,</span>
+    <span class="s1">'LoremGenerator'</span><span class="p">,</span>
+    <span class="s1">'word'</span><span class="p">,</span> <span class="s1">'sentence'</span><span class="p">,</span> <span class="s1">'paragraph'</span><span class="p">,</span>
+    <span class="s1">'get_word'</span><span class="p">,</span> <span class="s1">'get_sentence'</span><span class="p">,</span> <span class="s1">'get_paragraph'</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1"># version string</span>
-<span class="n">__version__</span> <span class="o">=</span> <span class="s1">&#39;1.3.0.post3&#39;</span>
+<span class="n">__version__</span> <span class="o">=</span> <span class="s1">'1.3.0.post3'</span>
 
 <span class="c1">#: The original lorem ipsum text pool.</span>
-<span class="n">_TEXT</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;ad&#39;</span><span class="p">,</span> <span class="s1">&#39;adipiscing&#39;</span><span class="p">,</span> <span class="s1">&#39;aliqua&#39;</span><span class="p">,</span> <span class="s1">&#39;aliquip&#39;</span><span class="p">,</span> <span class="s1">&#39;amet&#39;</span><span class="p">,</span> <span class="s1">&#39;anim&#39;</span><span class="p">,</span> <span class="s1">&#39;aute&#39;</span><span class="p">,</span> <span class="s1">&#39;cillum&#39;</span><span class="p">,</span> <span class="s1">&#39;commodo&#39;</span><span class="p">,</span>
-         <span class="s1">&#39;consectetur&#39;</span><span class="p">,</span> <span class="s1">&#39;consequat&#39;</span><span class="p">,</span> <span class="s1">&#39;culpa&#39;</span><span class="p">,</span> <span class="s1">&#39;cupidatat&#39;</span><span class="p">,</span> <span class="s1">&#39;deserunt&#39;</span><span class="p">,</span> <span class="s1">&#39;do&#39;</span><span class="p">,</span> <span class="s1">&#39;dolor&#39;</span><span class="p">,</span> <span class="s1">&#39;dolore&#39;</span><span class="p">,</span>
-         <span class="s1">&#39;duis&#39;</span><span class="p">,</span> <span class="s1">&#39;ea&#39;</span><span class="p">,</span> <span class="s1">&#39;eiusmod&#39;</span><span class="p">,</span> <span class="s1">&#39;elit&#39;</span><span class="p">,</span> <span class="s1">&#39;enim&#39;</span><span class="p">,</span> <span class="s1">&#39;esse&#39;</span><span class="p">,</span> <span class="s1">&#39;est&#39;</span><span class="p">,</span> <span class="s1">&#39;et&#39;</span><span class="p">,</span> <span class="s1">&#39;eu&#39;</span><span class="p">,</span> <span class="s1">&#39;ex&#39;</span><span class="p">,</span> <span class="s1">&#39;excepteur&#39;</span><span class="p">,</span>
-         <span class="s1">&#39;exercitation&#39;</span><span class="p">,</span> <span class="s1">&#39;fugiat&#39;</span><span class="p">,</span> <span class="s1">&#39;id&#39;</span><span class="p">,</span> <span class="s1">&#39;in&#39;</span><span class="p">,</span> <span class="s1">&#39;incididunt&#39;</span><span class="p">,</span> <span class="s1">&#39;ipsum&#39;</span><span class="p">,</span> <span class="s1">&#39;irure&#39;</span><span class="p">,</span> <span class="s1">&#39;labore&#39;</span><span class="p">,</span> <span class="s1">&#39;laboris&#39;</span><span class="p">,</span>
-         <span class="s1">&#39;laborum&#39;</span><span class="p">,</span> <span class="s1">&#39;lorem&#39;</span><span class="p">,</span> <span class="s1">&#39;magna&#39;</span><span class="p">,</span> <span class="s1">&#39;minim&#39;</span><span class="p">,</span> <span class="s1">&#39;mollit&#39;</span><span class="p">,</span> <span class="s1">&#39;nisi&#39;</span><span class="p">,</span> <span class="s1">&#39;non&#39;</span><span class="p">,</span> <span class="s1">&#39;nostrud&#39;</span><span class="p">,</span> <span class="s1">&#39;nulla&#39;</span><span class="p">,</span>
-         <span class="s1">&#39;occaecat&#39;</span><span class="p">,</span> <span class="s1">&#39;officia&#39;</span><span class="p">,</span> <span class="s1">&#39;pariatur&#39;</span><span class="p">,</span> <span class="s1">&#39;proident&#39;</span><span class="p">,</span> <span class="s1">&#39;qui&#39;</span><span class="p">,</span> <span class="s1">&#39;quis&#39;</span><span class="p">,</span> <span class="s1">&#39;reprehenderit&#39;</span><span class="p">,</span> <span class="s1">&#39;sed&#39;</span><span class="p">,</span>
-         <span class="s1">&#39;sint&#39;</span><span class="p">,</span> <span class="s1">&#39;sit&#39;</span><span class="p">,</span> <span class="s1">&#39;sunt&#39;</span><span class="p">,</span> <span class="s1">&#39;tempor&#39;</span><span class="p">,</span> <span class="s1">&#39;ullamco&#39;</span><span class="p">,</span> <span class="s1">&#39;ut&#39;</span><span class="p">,</span> <span class="s1">&#39;velit&#39;</span><span class="p">,</span> <span class="s1">&#39;veniam&#39;</span><span class="p">,</span> <span class="s1">&#39;voluptate&#39;</span><span class="p">)</span>
+<span class="n">_TEXT</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'ad'</span><span class="p">,</span> <span class="s1">'adipiscing'</span><span class="p">,</span> <span class="s1">'aliqua'</span><span class="p">,</span> <span class="s1">'aliquip'</span><span class="p">,</span> <span class="s1">'amet'</span><span class="p">,</span> <span class="s1">'anim'</span><span class="p">,</span> <span class="s1">'aute'</span><span class="p">,</span> <span class="s1">'cillum'</span><span class="p">,</span> <span class="s1">'commodo'</span><span class="p">,</span>
+         <span class="s1">'consectetur'</span><span class="p">,</span> <span class="s1">'consequat'</span><span class="p">,</span> <span class="s1">'culpa'</span><span class="p">,</span> <span class="s1">'cupidatat'</span><span class="p">,</span> <span class="s1">'deserunt'</span><span class="p">,</span> <span class="s1">'do'</span><span class="p">,</span> <span class="s1">'dolor'</span><span class="p">,</span> <span class="s1">'dolore'</span><span class="p">,</span>
+         <span class="s1">'duis'</span><span class="p">,</span> <span class="s1">'ea'</span><span class="p">,</span> <span class="s1">'eiusmod'</span><span class="p">,</span> <span class="s1">'elit'</span><span class="p">,</span> <span class="s1">'enim'</span><span class="p">,</span> <span class="s1">'esse'</span><span class="p">,</span> <span class="s1">'est'</span><span class="p">,</span> <span class="s1">'et'</span><span class="p">,</span> <span class="s1">'eu'</span><span class="p">,</span> <span class="s1">'ex'</span><span class="p">,</span> <span class="s1">'excepteur'</span><span class="p">,</span>
+         <span class="s1">'exercitation'</span><span class="p">,</span> <span class="s1">'fugiat'</span><span class="p">,</span> <span class="s1">'id'</span><span class="p">,</span> <span class="s1">'in'</span><span class="p">,</span> <span class="s1">'incididunt'</span><span class="p">,</span> <span class="s1">'ipsum'</span><span class="p">,</span> <span class="s1">'irure'</span><span class="p">,</span> <span class="s1">'labore'</span><span class="p">,</span> <span class="s1">'laboris'</span><span class="p">,</span>
+         <span class="s1">'laborum'</span><span class="p">,</span> <span class="s1">'lorem'</span><span class="p">,</span> <span class="s1">'magna'</span><span class="p">,</span> <span class="s1">'minim'</span><span class="p">,</span> <span class="s1">'mollit'</span><span class="p">,</span> <span class="s1">'nisi'</span><span class="p">,</span> <span class="s1">'non'</span><span class="p">,</span> <span class="s1">'nostrud'</span><span class="p">,</span> <span class="s1">'nulla'</span><span class="p">,</span>
+         <span class="s1">'occaecat'</span><span class="p">,</span> <span class="s1">'officia'</span><span class="p">,</span> <span class="s1">'pariatur'</span><span class="p">,</span> <span class="s1">'proident'</span><span class="p">,</span> <span class="s1">'qui'</span><span class="p">,</span> <span class="s1">'quis'</span><span class="p">,</span> <span class="s1">'reprehenderit'</span><span class="p">,</span> <span class="s1">'sed'</span><span class="p">,</span>
+         <span class="s1">'sint'</span><span class="p">,</span> <span class="s1">'sit'</span><span class="p">,</span> <span class="s1">'sunt'</span><span class="p">,</span> <span class="s1">'tempor'</span><span class="p">,</span> <span class="s1">'ullamco'</span><span class="p">,</span> <span class="s1">'ut'</span><span class="p">,</span> <span class="s1">'velit'</span><span class="p">,</span> <span class="s1">'veniam'</span><span class="p">,</span> <span class="s1">'voluptate'</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_random_cycle</span><span class="p">(</span><span class="n">iterable</span><span class="p">:</span> <span class="s1">&#39;Iterable[Any]&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Iterator[Any]&#39;</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Randomly cycle the given iterable.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_random_cycle</span><span class="p">(</span><span class="n">iterable</span><span class="p">:</span> <span class="s1">'Iterable[Any]'</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Iterator[Any]'</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Randomly cycle the given iterable.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        iterable: Iterable to be cycled.</span>
@@ -140,7 +140,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Randomly cycled iterable.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">pool</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># type: list</span>
     <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">iterable</span><span class="p">:</span>
         <span class="k">yield</span> <span class="n">item</span>
@@ -156,27 +156,27 @@
 <div class="viewcode-block" id="LoremGenerator">
 <a class="viewcode-back" href="../lorem.html#lorem.LoremGenerator">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LoremGenerator</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate random words.</span>
+<span class="w">    </span><span class="sd">"""Generate random words.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        pool: List of words to be used as random word pool.</span>
 <span class="sd">        dupe: Duplication to generate the word pool.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">pool</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Iterator[str]&#39;</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the current random word pool.&quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pool</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Iterator[str]'</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the current random word pool."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,</span> <span class="n">dupe</span><span class="p">:</span> <span class="s1">&#39;int&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;None&#39;</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,</span> <span class="n">dupe</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'None'</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_text</span> <span class="o">=</span> <span class="n">pool</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_pool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_gen_pool</span><span class="p">(</span><span class="n">dupe</span><span class="p">)</span>
 
 <div class="viewcode-block" id="LoremGenerator._gen_pool">
 <a class="viewcode-back" href="../lorem.html#lorem.LoremGenerator._gen_pool">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_gen_pool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dupe</span><span class="p">:</span> <span class="s1">&#39;int&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Iterator[str]&#39;</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate word pool.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_gen_pool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dupe</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Iterator[str]'</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Generate word pool.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            dupe: Duplication to generate the word pool.</span>
@@ -184,7 +184,7 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            An infinite loop word pool.</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">pool</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># type: list[str]</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">dupe</span><span class="p">):</span>
             <span class="n">pool</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_text</span><span class="p">)</span>
@@ -199,9 +199,9 @@
 <div class="viewcode-block" id="LoremGenerator.gen_word">
 <a class="viewcode-back" href="../lorem.html#lorem.LoremGenerator.gen_word">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">gen_word</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="c1"># pylint: disable=dangerous-default-value</span>
-                 <span class="n">func</span><span class="p">:</span> <span class="s1">&#39;Optional[str | Callable[[str], str]]&#39;</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-                 <span class="n">args</span><span class="p">:</span> <span class="s1">&#39;tuple[str, ...]&#39;</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">kwargs</span><span class="p">:</span> <span class="s1">&#39;dict[str, Any]&#39;</span> <span class="o">=</span> <span class="p">{})</span> <span class="o">-&gt;</span> <span class="s1">&#39;str&#39;</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate random word.</span>
+                 <span class="n">func</span><span class="p">:</span> <span class="s1">'Optional[str | Callable[[str], str]]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                 <span class="n">args</span><span class="p">:</span> <span class="s1">'tuple[str, ...]'</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">kwargs</span><span class="p">:</span> <span class="s1">'dict[str, Any]'</span> <span class="o">=</span> <span class="p">{})</span> <span class="o">-&gt;</span> <span class="s1">'str'</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Generate random word.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            func: Filter function. It can be an attribute name of :obj:`str`, or a customised</span>
@@ -212,7 +212,7 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            Random word.</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">text</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pool</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">func</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -224,9 +224,9 @@
 
 <div class="viewcode-block" id="LoremGenerator.gen_sentence">
 <a class="viewcode-back" href="../lorem.html#lorem.LoremGenerator.gen_sentence">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">gen_sentence</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span><span class="p">,</span>
-                     <span class="n">word_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;str&#39;</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate random sentence.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">gen_sentence</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span><span class="p">,</span>
+                     <span class="n">word_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'str'</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Generate random sentence.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            comma: Random range for number of commas. The function will use :func:`random.randint`</span>
@@ -237,28 +237,28 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            Random sentence.</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="s1">&#39;capitalize&#39;</span><span class="p">)</span>
+<span class="sd">        """</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="s1">'capitalize'</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">word_range</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>  <span class="c1"># nosec B311</span>
-            <span class="n">text</span> <span class="o">+=</span> <span class="s1">&#39; &#39;</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">()</span>
+            <span class="n">text</span> <span class="o">+=</span> <span class="s1">' '</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">()</span>
 
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">comma</span><span class="p">)):</span>  <span class="c1"># nosec B311</span>
             <span class="n">include_comma</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">([</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">])</span>  <span class="c1"># nosec B311</span>
             <span class="k">if</span> <span class="n">include_comma</span><span class="p">:</span>
-                <span class="n">text</span> <span class="o">+=</span> <span class="s1">&#39;,&#39;</span>
+                <span class="n">text</span> <span class="o">+=</span> <span class="s1">','</span>
                 <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">word_range</span><span class="p">)):</span>  <span class="c1"># nosec B311</span>
-                    <span class="n">text</span> <span class="o">+=</span> <span class="s1">&#39; &#39;</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">()</span>
+                    <span class="n">text</span> <span class="o">+=</span> <span class="s1">' '</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">()</span>
                 <span class="k">continue</span>
             <span class="k">break</span>
-        <span class="k">return</span> <span class="n">text</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span></div>
+        <span class="k">return</span> <span class="n">text</span> <span class="o">+</span> <span class="s1">'.'</span></div>
 
 
 <div class="viewcode-block" id="LoremGenerator.gen_paragraph">
 <a class="viewcode-back" href="../lorem.html#lorem.LoremGenerator.gen_paragraph">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">gen_paragraph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span><span class="p">,</span>
-                      <span class="n">word_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span><span class="p">,</span>
-                      <span class="n">sentence_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;str&#39;</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate random paragraph.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">gen_paragraph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span><span class="p">,</span>
+                      <span class="n">word_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span><span class="p">,</span>
+                      <span class="n">sentence_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'str'</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Generate random paragraph.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            comma: Random range for number of commas. The function will use :func:`random.randint`</span>
@@ -271,10 +271,10 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            Random paragraph.</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_sentence</span><span class="p">(</span><span class="n">comma</span><span class="o">=</span><span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="o">=</span><span class="n">word_range</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">sentence_range</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>  <span class="c1"># nosec B311</span>
-            <span class="n">text</span> <span class="o">+=</span> <span class="s1">&#39; &#39;</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_sentence</span><span class="p">(</span><span class="n">comma</span><span class="o">=</span><span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="o">=</span><span class="n">word_range</span><span class="p">)</span>
+            <span class="n">text</span> <span class="o">+=</span> <span class="s1">' '</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_sentence</span><span class="p">(</span><span class="n">comma</span><span class="o">=</span><span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="o">=</span><span class="n">word_range</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">text</span></div>
 </div>
 
@@ -282,19 +282,19 @@
 
 <div class="viewcode-block" id="word">
 <a class="viewcode-back" href="../lorem.html#lorem.word">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">word</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">func</span><span class="p">:</span> <span class="s1">&#39;Optional[str | Callable[[str], str]]&#39;</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-         <span class="n">args</span><span class="p">:</span> <span class="s1">&#39;tuple[str, ...]&#39;</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">kwargs</span><span class="p">:</span> <span class="s1">&#39;dict[str, Any]&#39;</span> <span class="o">=</span> <span class="p">{},</span> <span class="o">*</span><span class="p">,</span>
-         <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Iterator[str]&#39;</span><span class="p">:</span>  <span class="c1"># pylint: disable=dangerous-default-value</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a list of random words.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">word</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">func</span><span class="p">:</span> <span class="s1">'Optional[str | Callable[[str], str]]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+         <span class="n">args</span><span class="p">:</span> <span class="s1">'tuple[str, ...]'</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">kwargs</span><span class="p">:</span> <span class="s1">'dict[str, Any]'</span> <span class="o">=</span> <span class="p">{},</span> <span class="o">*</span><span class="p">,</span>
+         <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,)</span> <span class="o">-&gt;</span> <span class="s1">'Iterator[str]'</span><span class="p">:</span>  <span class="c1"># pylint: disable=dangerous-default-value</span>
+<span class="w">    </span><span class="sd">"""Generate a list of random words.</span>
 
 <span class="sd">    .. code-block:: python</span>
 
 <span class="sd">        &gt;&gt;&gt; list(itertools.cycle(word(count=3), 3))</span>
-<span class="sd">        [&#39;labore&#39;, &#39;tempor&#39;, &#39;commodo&#39;]</span>
-<span class="sd">        &gt;&gt;&gt; list(itertools.cycle(word(count=3, func=&#39;capitalize&#39;), 3))</span>
-<span class="sd">        [&#39;Ea&#39;, &#39;Lorem&#39;, &#39;Do&#39;]</span>
+<span class="sd">        ['labore', 'tempor', 'commodo']</span>
+<span class="sd">        &gt;&gt;&gt; list(itertools.cycle(word(count=3, func='capitalize'), 3))</span>
+<span class="sd">        ['Ea', 'Lorem', 'Do']</span>
 <span class="sd">        &gt;&gt;&gt; list(itertools.cycle(word(count=3, func=lambda s: s.upper()), 3))</span>
-<span class="sd">        [&#39;UT&#39;, &#39;AMET&#39;, &#39;EXCEPTEUR&#39;]</span>
+<span class="sd">        ['UT', 'AMET', 'EXCEPTEUR']</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        count: Number of non-repeated random words.</span>
@@ -307,7 +307,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Indefinite random words generator.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">lorem</span> <span class="o">=</span> <span class="n">LoremGenerator</span><span class="p">(</span><span class="n">pool</span><span class="o">=</span><span class="n">pool</span><span class="p">,</span> <span class="n">dupe</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
     <span class="k">yield from</span> <span class="n">itertools</span><span class="o">.</span><span class="n">cycle</span><span class="p">(</span><span class="n">lorem</span><span class="o">.</span><span class="n">gen_word</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">func</span><span class="p">,</span>
                                               <span class="n">args</span><span class="o">=</span><span class="n">args</span><span class="p">,</span>
@@ -317,15 +317,15 @@
 
 <div class="viewcode-block" id="sentence">
 <a class="viewcode-back" href="../lorem.html#lorem.sentence">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">sentence</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">&#39;int&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-             <span class="n">word_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
-             <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Iterator[str]&#39;</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a list of random sentences.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sentence</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+             <span class="n">word_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
+             <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Iterator[str]'</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Generate a list of random sentences.</span>
 
 <span class="sd">    .. code-block:: python</span>
 
 <span class="sd">        &gt;&gt;&gt; list(itertools.islice(sentence(), 1))</span>
-<span class="sd">        [&#39;Aute irure et commodo sunt do duis dolor.&#39;]</span>
+<span class="sd">        ['Aute irure et commodo sunt do duis dolor.']</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        count: Number of non-repeated random sentences.</span>
@@ -338,7 +338,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Indefinite random sentence generator.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">lorem</span> <span class="o">=</span> <span class="n">LoremGenerator</span><span class="p">(</span><span class="n">pool</span><span class="o">=</span><span class="n">pool</span><span class="p">,</span> <span class="n">dupe</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
     <span class="k">yield from</span> <span class="n">_random_cycle</span><span class="p">(</span><span class="n">lorem</span><span class="o">.</span><span class="n">gen_sentence</span><span class="p">(</span><span class="n">comma</span><span class="o">=</span><span class="n">comma</span><span class="p">,</span>
                                                 <span class="n">word_range</span><span class="o">=</span><span class="n">word_range</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">count</span><span class="p">))</span></div>
@@ -347,22 +347,22 @@
 
 <div class="viewcode-block" id="paragraph">
 <a class="viewcode-back" href="../lorem.html#lorem.paragraph">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">paragraph</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">&#39;int&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-              <span class="n">word_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
-              <span class="n">sentence_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
-              <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;Iterator[str]&#39;</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a list of random paragraphs.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">paragraph</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">comma</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+              <span class="n">word_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+              <span class="n">sentence_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
+              <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'Iterator[str]'</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Generate a list of random paragraphs.</span>
 
 <span class="sd">    .. code-block:: python</span>
 
 <span class="sd">        &gt;&gt;&gt; list(itertools.islice(paragraph(), 1))</span>
-<span class="sd">        [&#39;Aute sint et cupidatat aliquip. Non exercitation est aliquip voluptate &#39;</span>
-<span class="sd">            &#39;fugiat, reprehenderit ad occaecat laboris velit consequat. Magna enim &#39;</span>
-<span class="sd">            &#39;deserunt aute laborum fugiat exercitation. Aliqua ex sunt fugiat in &#39;</span>
-<span class="sd">            &#39;magna voluptate. Elit nisi exercitation nostrud. Magna proident et &#39;</span>
-<span class="sd">            &#39;fugiat eiusmod cupidatat fugiat, sit culpa fugiat non ea eu &#39;</span>
-<span class="sd">            &#39;reprehenderit elit. Proident mollit mollit ut cillum. Nostrud voluptate &#39;</span>
-<span class="sd">            &#39;aliquip cupidatat anim.&#39;]</span>
+<span class="sd">        ['Aute sint et cupidatat aliquip. Non exercitation est aliquip voluptate '</span>
+<span class="sd">            'fugiat, reprehenderit ad occaecat laboris velit consequat. Magna enim '</span>
+<span class="sd">            'deserunt aute laborum fugiat exercitation. Aliqua ex sunt fugiat in '</span>
+<span class="sd">            'magna voluptate. Elit nisi exercitation nostrud. Magna proident et '</span>
+<span class="sd">            'fugiat eiusmod cupidatat fugiat, sit culpa fugiat non ea eu '</span>
+<span class="sd">            'reprehenderit elit. Proident mollit mollit ut cillum. Nostrud voluptate '</span>
+<span class="sd">            'aliquip cupidatat anim.']</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        count: Number of non-repeated random paragraphs.</span>
@@ -377,7 +377,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Random paragraph generator.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">lorem</span> <span class="o">=</span> <span class="n">LoremGenerator</span><span class="p">(</span>
         <span class="n">pool</span><span class="o">=</span><span class="n">pool</span><span class="p">,</span>
         <span class="n">dupe</span><span class="o">=</span><span class="n">count</span> <span class="o">*</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">word_range</span><span class="p">)</span> <span class="o">*</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">sentence_range</span><span class="p">),</span>  <span class="c1"># nosec B311</span>
@@ -390,21 +390,21 @@
 
 <div class="viewcode-block" id="get_word">
 <a class="viewcode-back" href="../lorem.html#lorem.get_word">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_word</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">&#39;int | tuple[int, int]&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
-             <span class="n">sep</span><span class="p">:</span> <span class="s1">&#39;str&#39;</span> <span class="o">=</span> <span class="s1">&#39; &#39;</span><span class="p">,</span>
-             <span class="n">func</span><span class="p">:</span> <span class="s1">&#39;Optional[str | Callable[[str], str]]&#39;</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-             <span class="n">args</span><span class="p">:</span> <span class="s1">&#39;tuple[str, ...]&#39;</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">kwargs</span><span class="p">:</span> <span class="s1">&#39;dict[str, Any]&#39;</span> <span class="o">=</span> <span class="p">{},</span>
-             <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,)</span> <span class="o">-&gt;</span> <span class="s1">&#39;str&#39;</span><span class="p">:</span>  <span class="c1"># pylint: disable=dangerous-default-value</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return random words.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_word</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">'int | tuple[int, int]'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+             <span class="n">sep</span><span class="p">:</span> <span class="s1">'str'</span> <span class="o">=</span> <span class="s1">' '</span><span class="p">,</span>
+             <span class="n">func</span><span class="p">:</span> <span class="s1">'Optional[str | Callable[[str], str]]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+             <span class="n">args</span><span class="p">:</span> <span class="s1">'tuple[str, ...]'</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">kwargs</span><span class="p">:</span> <span class="s1">'dict[str, Any]'</span> <span class="o">=</span> <span class="p">{},</span>
+             <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,)</span> <span class="o">-&gt;</span> <span class="s1">'str'</span><span class="p">:</span>  <span class="c1"># pylint: disable=dangerous-default-value</span>
+<span class="w">    </span><span class="sd">"""Return random words.</span>
 
 <span class="sd">    .. code-block:: python</span>
 
 <span class="sd">        &gt;&gt;&gt; get_word(count=3)</span>
-<span class="sd">        &#39;anim voluptate non&#39;</span>
-<span class="sd">        &gt;&gt;&gt; get_word(count=3, func=&#39;capitalize&#39;)</span>
-<span class="sd">        &#39;Non Labore Ut&#39;</span>
+<span class="sd">        'anim voluptate non'</span>
+<span class="sd">        &gt;&gt;&gt; get_word(count=3, func='capitalize')</span>
+<span class="sd">        'Non Labore Ut'</span>
 <span class="sd">        &gt;&gt;&gt; get_word(count=3, func=lambda s: s.upper())</span>
-<span class="sd">        &#39;NISI TEMPOR CILLUM&#39;</span>
+<span class="sd">        'NISI TEMPOR CILLUM'</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        count: Number of random words. To generate random number of words, supply a 2-element</span>
@@ -420,7 +420,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Random words.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">count</span><span class="p">)</span>  <span class="c1"># nosec B311</span>
     <span class="k">return</span> <span class="n">sep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">word</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">,</span> <span class="n">pool</span><span class="o">=</span><span class="n">pool</span><span class="p">),</span> <span class="n">count</span><span class="p">))</span></div>
@@ -429,17 +429,17 @@
 
 <div class="viewcode-block" id="get_sentence">
 <a class="viewcode-back" href="../lorem.html#lorem.get_sentence">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_sentence</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">&#39;int | tuple[int, int]&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
-                 <span class="n">sep</span><span class="p">:</span> <span class="s1">&#39;str&#39;</span> <span class="o">=</span> <span class="s1">&#39; &#39;</span><span class="p">,</span>
-                 <span class="n">comma</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-                 <span class="n">word_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
-                 <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;str&#39;</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return random sentences.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_sentence</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">'int | tuple[int, int]'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+                 <span class="n">sep</span><span class="p">:</span> <span class="s1">'str'</span> <span class="o">=</span> <span class="s1">' '</span><span class="p">,</span>
+                 <span class="n">comma</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+                 <span class="n">word_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
+                 <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'str'</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return random sentences.</span>
 
 <span class="sd">    .. code-block:: python</span>
 
 <span class="sd">        &gt;&gt;&gt; get_sentence()</span>
-<span class="sd">        &#39;Nostrud laboris lorem minim sit culpa, aliqua nostrud in amet, sint pariatur eiusmod esse.&#39;</span>
+<span class="sd">        'Nostrud laboris lorem minim sit culpa, aliqua nostrud in amet, sint pariatur eiusmod esse.'</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        count: Number of random sentences. To generate random number of sentences, supply a</span>
@@ -455,7 +455,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Random sentences.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">count</span><span class="p">)</span>  <span class="c1"># nosec B311</span>
     <span class="k">return</span> <span class="n">sep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">sentence</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="p">,</span> <span class="n">pool</span><span class="o">=</span><span class="n">pool</span><span class="p">),</span> <span class="n">count</span><span class="p">))</span></div>
@@ -464,25 +464,25 @@
 
 <div class="viewcode-block" id="get_paragraph">
 <a class="viewcode-back" href="../lorem.html#lorem.get_paragraph">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_paragraph</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">&#39;int | tuple[int, int]&#39;</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
-                  <span class="n">sep</span><span class="p">:</span> <span class="s1">&#39;str&#39;</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">linesep</span><span class="p">,</span>
-                  <span class="n">comma</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-                  <span class="n">word_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
-                  <span class="n">sentence_range</span><span class="p">:</span> <span class="s1">&#39;tuple[int, int]&#39;</span> <span class="o">=</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
-                  <span class="n">pool</span><span class="p">:</span> <span class="s1">&#39;Iterable[str]&#39;</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;str&#39;</span><span class="p">:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Return random paragraphs.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_paragraph</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="s1">'int | tuple[int, int]'</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+                  <span class="n">sep</span><span class="p">:</span> <span class="s1">'str'</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">linesep</span><span class="p">,</span>
+                  <span class="n">comma</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+                  <span class="n">word_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+                  <span class="n">sentence_range</span><span class="p">:</span> <span class="s1">'tuple[int, int]'</span> <span class="o">=</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="o">*</span><span class="p">,</span>
+                  <span class="n">pool</span><span class="p">:</span> <span class="s1">'Iterable[str]'</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'str'</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Return random paragraphs.</span>
 
 <span class="sd">    .. code-block:: python</span>
 
 <span class="sd">        &gt;&gt;&gt; get_paragraph()</span>
-<span class="sd">        &#39;Exercitation magna sunt excepteur irure adipiscing commodo duis. Est &#39;</span>
-<span class="sd">        &#39;ipsum qui deserunt, deserunt nostrud reprehenderit esse. Do velit &#39;</span>
-<span class="sd">        &#39;est in velit sed. Sunt officia officia lorem. Commodo lorem &#39;</span>
-<span class="sd">        &#39;exercitation veniam officia pariatur velit. Deserunt deserunt sed &#39;</span>
-<span class="sd">        &#39;consequat laborum consequat dolor. Et consectetur irure sint elit tempor,&#39;</span>
-<span class="sd">        &#39; est minim nisi eiusmod id excepteur. Minim cillum veniam sed aliquip &#39;</span>
-<span class="sd">        &#39;anim sit, pariatur nostrud ex cillum laboris laborum. Laborum ullamco &#39;</span>
-<span class="sd">        &#39;mollit elit. Amet id incididunt ipsum sed.&#39;</span>
+<span class="sd">        'Exercitation magna sunt excepteur irure adipiscing commodo duis. Est '</span>
+<span class="sd">        'ipsum qui deserunt, deserunt nostrud reprehenderit esse. Do velit '</span>
+<span class="sd">        'est in velit sed. Sunt officia officia lorem. Commodo lorem '</span>
+<span class="sd">        'exercitation veniam officia pariatur velit. Deserunt deserunt sed '</span>
+<span class="sd">        'consequat laborum consequat dolor. Et consectetur irure sint elit tempor,'</span>
+<span class="sd">        ' est minim nisi eiusmod id excepteur. Minim cillum veniam sed aliquip '</span>
+<span class="sd">        'anim sit, pariatur nostrud ex cillum laboris laborum. Laborum ullamco '</span>
+<span class="sd">        'mollit elit. Amet id incididunt ipsum sed.'</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        count: Number of random paragraphs. To generate random number of paragraphs, supply a</span>
@@ -501,7 +501,7 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Random paragraphs.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">count</span><span class="p">)</span>  <span class="c1"># nosec B311</span>
     <span class="k">return</span> <span class="n">sep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">paragraph</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="p">,</span> <span class="n">sentence_range</span><span class="p">,</span> <span class="n">pool</span><span class="o">=</span><span class="n">pool</span><span class="p">),</span> <span class="n">count</span><span class="p">))</span></div>
@@ -568,7 +568,7 @@
       <div class="clearer"></div>
     </div>
     <div class="footer">
-      &#169;2020-2025, Jarry Shaw.
+      &#169;2020-2026, Jarry Shaw.
       
     </div>
 
