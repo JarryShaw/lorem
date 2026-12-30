@@ -1,0 +1,10 @@
+1.1.1 -- 2019-10-06
+===================
+
+*Reconstructed from the git history; this release has no GitHub Release.*
+
+A typing fix. The package behaves as 1.1.0 does.
+
+* **Fixed** -- The ``count`` of :func:`~lorem.get_word`, :func:`~lorem.get_sentence`
+  and :func:`~lorem.get_paragraph` is annotated as a number or a range, which each
+  already took, where it was annotated as a number alone.

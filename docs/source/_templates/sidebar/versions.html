@@ -1,0 +1,23 @@
+{#- The switch between the documentation's versions. Each version opens this page
+    in it on Read the Docs, bar stable, which opens it on the other host, and
+    "all releases" opens the changelog. conf.py's html_context fills it. -#}
+<nav class="sidebar-versions" aria-label="Documentation versions">
+  <p>Version <strong>{{ docs_version_label }}</strong></p>
+  <ul>
+    {%- for slug, label in docs_switch %}
+    <li>
+      {%- if slug == 'stable' -%}
+      <a href="{{ docs_stable }}{{ pagename }}{{ file_suffix }}">{{ label }}</a>
+      {%- elif slug == docs_version -%}
+      <span aria-current="page">{{ label }}</span>
+      {%- else -%}
+      <a href="{{ docs_read_the_docs }}{{ slug }}/{{ pagename }}{{ file_suffix }}">{{ label }}</a>
+      {%- endif -%}
+    </li>
+    {%- endfor %}
+    <li><a href="{{ content_root }}changelog{{ file_suffix }}">all releases</a></li>
+  </ul>
+  {%- if not docs_on_read_the_docs %}
+  <p class="sidebar-versions-note">latest and each release are on Read the Docs</p>
+  {%- endif %}
+</nav>

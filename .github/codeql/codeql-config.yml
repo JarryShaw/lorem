@@ -1,0 +1,11 @@
+# Read by `Initialize CodeQL` in codeql-analysis.yml, through its `config-file`
+# input.
+name: "lorem CodeQL config"
+
+# tests/ is not installed: the wheel leaves it out. So an alert there, or one
+# whose data flow starts there, is noise, and its dismissal is lost whenever a
+# pull request moves its line. Python is not built, so an ignored path is left
+# out of the database and cannot be a flow source. Every query runs over every
+# other path.
+paths-ignore:
+  - tests

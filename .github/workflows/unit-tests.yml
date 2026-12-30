@@ -1,0 +1,647 @@
+name: Unit Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_call:
+    inputs:
+      gate-only:
+        description: >-
+          Run only the single-version gate job instead of the full matrix.
+          Callers that merely need a pass/fail verdict before shipping set
+          this to true: the full matrix already runs once per commit from
+          this workflow's own push and pull_request triggers.
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+# Only pull-request runs may be superseded. GitHub cancels a *pending* run
+# whenever a newer one joins its group -- `cancel-in-progress: false` protects
+# only a started one -- so a ref-keyed group on a branch would leave a pushed
+# commit with no tests at all. Other events key on the run id instead.
+#
+# Inside a called workflow `github.workflow` and `github.run_id` are the
+# caller's, so the literal `unit-tests-` prefix keeps a called run out of its
+# caller's group, where it would wait behind the caller and deadlock.
+concurrency:
+  group: unit-tests-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every leg runs the suite as `python -m unittest discover -s tests -t . -v`,
+# from the checkout, with nothing installed: the suite needs nothing third-party,
+# and `-t .` puts the checkout's lorem/ first on the path.
+jobs:
+  # The Python versions, from .github/python-versions.toml, for the matrix
+  # jobs' `fromJSON` and `gate`'s name. util/python_versions.py needs only the
+  # standard library, so the image's `python3` runs it. Runs on every path,
+  # `gate-only` included, with no write permission, since callers of this
+  # reusable workflow grant `contents: read`.
+  python-versions:
+    name: Read the Python versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      latest: ${{ steps.read.outputs.latest }}
+      test: ${{ steps.read.outputs.test }}
+      test-latest: ${{ steps.read.outputs.test-latest }}
+      test-ktlo: ${{ steps.read.outputs.test-ktlo }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          sparse-checkout: |
+            .github/python-versions.toml
+            util/_actions.py
+            util/python_versions.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/python-versions.toml
+            util/_actions.py
+            util/python_versions.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Read .github/python-versions.toml
+        id: read
+        run: python3 util/python_versions.py --github-output
+
+  # Which of a pull request's changed files are code, which decides whether the
+  # test legs run at all. util/classify_changes.py, which
+  # python-compatibility.yml's `changes` runs too, fails safe: anything it
+  # cannot classify is code.
+  #
+  # `test-only` is `true` on a diff of tests and docs alone, and `test` then
+  # runs its `latest` leg alone. On a docs-only diff (`code: false`) the test
+  # legs and `coverage` skip by their own `if:`.
+  #
+  # Only this workflow's own `pull_request` run is classified; every other
+  # event reports `code: true`. A `workflow_call` sees the caller's
+  # `github.event_name` but also the caller's `github.workflow`, and no caller
+  # is named "Unit Tests". `fetch-depth: 2` gives the merge commit its first
+  # parent.
+  changes:
+    name: Classify changed files
+    if: ${{ inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      test-only: ${{ steps.classify.outputs.test-only }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Classify the diff
+        id: classify
+        env:
+          OWN_PR: ${{ github.event_name == 'pull_request' && github.workflow == 'Unit Tests' }}
+        run: python3 util/classify_changes.py
+
+  # CI's blocking (`supported`) tier, which gates through `required-checks` (#132).
+  test:
+    # `github.event_name` is never 'workflow_call' inside a called workflow,
+    # whose github context is the caller's, so an input is the only reliable
+    # way for a reusable workflow to know how it was invoked.
+    name: Python ${{ matrix.python-version }}
+    if: ${{ inputs.gate-only != true && needs.changes.outputs.code != 'false' }}
+    needs: [changes, python-versions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # .github/python-versions.toml's supported CPython versions, then PyPy's,
+      # with `include` marking the `latest` leg `coverage: true`. A test-only
+      # pull request runs that leg alone, which with `project-tests` runs the
+      # whole suite.
+      matrix: ${{ fromJSON(needs.changes.outputs.test-only == 'true' && needs.python-versions.outputs.test-latest || needs.python-versions.outputs.test) }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # The coverage leg's one install: coverage itself.
+      - name: Install coverage
+        if: ${{ matrix.coverage }}
+        run: python -m pip install coverage
+
+      - name: Run unit tests
+        id: tests
+        env:
+          COVERAGE: ${{ matrix.coverage }}
+        run: |
+          if [ "$COVERAGE" = "true" ]; then
+            python -m coverage run --parallel-mode -m unittest discover -s tests -t .
+          else
+            python -m unittest discover -s tests -t . -v
+          fi
+
+      # `!cancelled()`, so a failing test still hands on what it measured, with
+      # the tests step's outcome beside it, which `coverage` reports as partial.
+      - name: Record the tests' outcome
+        if: ${{ !cancelled() && matrix.coverage }}
+        env:
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+        run: printf '%s\n' "$TESTS_OUTCOME" > coverage-tests-outcome
+
+      # The data files are hidden ones, and `coverage` reads them in this run.
+      # Named by attempt: a re-run's upload lands beside the earlier attempt's,
+      # and a download by name takes the higher artifact id, which need not be
+      # the newer upload.
+      - name: Upload coverage data
+        if: ${{ !cancelled() && matrix.coverage }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-data-${{ github.run_attempt }}
+          path: |
+            .coverage.*
+            coverage-tests-outcome
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # The KTLO tier (#132): the end-of-life versions lorem still runs on, which
+  # never block. Out of `test`, so `required-checks` cannot wait on them, and
+  # `continue-on-error` on the job, so a failed leg fails no run. Each step
+  # continues on error too, so `KTLO summary` names every one that failed, as a
+  # warning, rather than the leg's first failure hiding the rest.
+  #
+  # A version setup-python still builds runs on `matrix.os`, or `ubuntu-latest`
+  # where the tier file names no runner; one it builds for no hosted image runs
+  # in its `python:<version>` container, `matrix.container`, which is empty, so
+  # no container, on every other leg.
+  test-ktlo:
+    name: Python ${{ matrix.python-version }} (KTLO)
+    if: ${{ inputs.gate-only != true && needs.changes.outputs.code != 'false' && needs.changes.outputs.test-only != 'true' }}
+    needs: [changes, python-versions]
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 15
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.python-versions.outputs.test-ktlo) }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      # A container leg's image is its interpreter.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: setup
+        if: ${{ !matrix.container }}
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        id: tests
+        if: ${{ steps.checkout.outcome == 'success' && (matrix.container || steps.setup.outcome == 'success') }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -m unittest discover -s tests -t . -v
+
+      # util/leg_summary.py writes a warning per failed step, and its lines to
+      # the job summary, on the leg's own `python3`, as it keeps to 3.5.
+      - name: KTLO summary
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        env:
+          LEG: Python ${{ matrix.python-version }} (KTLO, non-blocking)
+          STEPS: ${{ toJSON(steps) }}
+          JOB_SUMMARY_COPY: ${{ runner.temp }}/job-summary.md
+        run: python3 util/leg_summary.py ktlo
+
+      # The job's summary, for the report CI Reports posts, since GitHub serves
+      # none through its API.
+      - name: Name the job summary
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: bash
+        env:
+          JOB_NAME: Python ${{ matrix.python-version }} (KTLO)
+        run: if [ -s "$RUNNER_TEMP/job-summary.md" ]; then printf '%s\n' "$JOB_NAME" > "$RUNNER_TEMP/job-summary.name"; fi
+
+      - name: Upload the job summary
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: job-summary-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/job-summary.md
+            ${{ runner.temp }}/job-summary.name
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The coverage leg's data, reported as the number coverage-comment.yml posts,
+  # which reads this job's artifact since callers of this reusable workflow
+  # grant only `contents: read`. util/coverage_report.py fails, posting no
+  # number, unless the data arrived, and, once it is written, fails a total
+  # below the coverage configuration's `fail_under`. `!cancelled()` so a
+  # failing test still reports what was measured, as partial.
+  # `required-checks` needs it, so the floor and the no-drop gate below gate
+  # through it.
+  coverage:
+    name: Coverage
+    needs: [changes, test]
+    if: ${{ !cancelled() && inputs.gate-only != true && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # `fetch-depth: 2` gives the merge commit its first parent, the base
+      # `Compare with the base` measures.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      - name: Install coverage
+        run: python -m pip install coverage
+
+      # Every attempt's data the run holds, a re-run's leg's beside the earlier
+      # attempt's, unmerged, for the next step to choose from.
+      - name: Download coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-data-*
+          path: coverage-data
+
+      # The highest attempt's up to this run's is the leg's latest run, whether
+      # this attempt re-ran the leg or kept an earlier one. download-artifact
+      # writes a lone match into `path` itself, and each of several into
+      # `path/<name>`.
+      - name: Pick the latest attempt's data
+        id: data
+        run: |
+          dir=coverage-data
+          attempt=0
+          for part in coverage-data/coverage-data-*/; do
+            n=${part%/}
+            n=${n##*/coverage-data-}
+            case "$n" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            if [ "$n" -le "$GITHUB_RUN_ATTEMPT" ] && [ "$n" -gt "$attempt" ]; then
+              attempt=$n
+              dir=${part%/}
+            fi
+          done
+          echo "Reporting $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      # Its summary lines go to the job's copy too, for `Upload the job summary`.
+      - name: Report coverage
+        id: report
+        env:
+          SHA: ${{ github.sha }}
+          PYTHON: ${{ steps.python-versions.outputs.latest }}
+          DATA: ${{ steps.data.outputs.dir }}
+          JOB_SUMMARY_COPY: ${{ runner.temp }}/job-summary.md
+        run: python util/coverage_report.py "$DATA"
+
+      - name: Upload coverage HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-html
+          path: coverage-html/
+          retention-days: 30
+
+      # Named by attempt, as the leg's data is, for Coverage Comment.
+      - name: Upload coverage summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary-${{ github.run_attempt }}
+          path: coverage-comment/coverage-summary.json
+          retention-days: 7
+
+      # The no-drop gate, on this workflow's own pull request: the merge
+      # commit's first parent, the base, is measured as `test` measured the
+      # head, and a lower total fails. It reads no token or other run's
+      # artifact, so a fork's pull request is gated too, and it runs after a
+      # floor failure, so both verdicts show. It runs the base's tests, so it
+      # sets no JOB_SUMMARY_COPY, which a test writing a summary would write
+      # into.
+      - name: Compare with the base
+        if: ${{ !cancelled() && steps.report.outputs.total != '' && github.event_name == 'pull_request' && github.workflow == 'Unit Tests' }}
+        env:
+          TOTAL: ${{ steps.report.outputs.total }}
+        run: |
+          base=$(git rev-parse HEAD^1)
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          BASE_SHA="$base" python util/coverage_report.py --base "$RUNNER_TEMP/base"
+
+      # The job's summary, for the report CI Reports posts: `Report coverage`
+      # copies its lines to job-summary.md, and these name the job and upload
+      # both, named by attempt. Best-effort: `required-checks` needs `coverage`,
+      # which a failed copy must not turn red.
+      - name: Name the job summary
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          JOB_NAME: Coverage
+        run: if [ -s "$RUNNER_TEMP/job-summary.md" ]; then printf '%s\n' "$JOB_NAME" > "$RUNNER_TEMP/job-summary.name"; fi
+
+      - name: Upload the job summary
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: job-summary-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/job-summary.md
+            ${{ runner.temp }}/job-summary.name
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The unit suite on Windows and macOS, on `latest`, on the same diffs as
+  # `test`. Non-blocking: `required-checks` does not need it, and the job
+  # continues on error, so a failure on either system holds no pull request,
+  # and is fixed in a change of its own. Its check run still fails, which CI
+  # Reports names. Python Versions reads none of its labels
+  # (util/update_python_versions.py's workflow_labels()).
+  #
+  # A job past its `timeout-minutes` is cancelled, which `continue-on-error` is
+  # not documented to contain, so a hang fails a step at its cap rather than
+  # cancelling the job at its own.
+  platforms:
+    name: Python ${{ needs.python-versions.outputs.latest }} on ${{ matrix.system }}
+    if: ${{ inputs.gate-only != true && needs.changes.outputs.code != 'false' }}
+    needs: [changes, python-versions]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+            system: Windows
+          - os: macos-latest
+            system: macOS
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        timeout-minutes: 5
+        with:
+          python-version: ${{ needs.python-versions.outputs.latest }}
+
+      - name: Run unit tests
+        shell: bash
+        timeout-minutes: 10
+        run: python -m unittest discover -s tests -t . -v
+
+  # tests/project, with PyYAML, which its workflow pins need and the test legs
+  # do not install, so they skip there. One run, on `latest`, as what they
+  # check does not vary by interpreter. `required-checks` needs it; under
+  # `gate-only`, `gate` runs them instead.
+  project-tests:
+    name: Project tests
+    needs: [changes]
+    if: ${{ inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      - name: Install PyYAML
+        run: python -m pip install PyYAML
+
+      - name: Run the project tests
+        run: python -m unittest discover -s tests/project -t . -v
+
+  # The verdict a shipping workflow asks for: the full suite, tests/project
+  # included, on `latest`. Not the matrix, which already ran against this
+  # commit from this workflow's own push or pull_request trigger.
+  gate:
+    name: Gate (full suite, Python ${{ needs.python-versions.outputs.latest }})
+    if: ${{ inputs.gate-only == true }}
+    needs: [python-versions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.python-versions.outputs.latest }}
+
+      - name: Install PyYAML
+        run: python -m pip install PyYAML
+
+      - name: Run full test suite
+        run: python -m unittest discover -s tests -t . -v
+
+  # The Sphinx build, nitpicky and with warnings as errors, on the pins Read the
+  # Docs and the Pages build install. `required-checks` needs it, so it gates
+  # through that context, on a docs-only diff too.
+  docs:
+    name: Docs build
+    if: ${{ inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      - name: Install package and docs dependencies
+        run: python -m pip install -r docs/requirements.txt -e .
+
+      - name: Build
+        run: python -m sphinx -b html -W -n docs/source "$RUNNER_TEMP/lorem-docs-build"
+
+  # tests/, run from the extracted sdist, which leaves out .github/: a test
+  # reading a file the sdist does not ship fails here unless it skips. One run,
+  # on `latest`, as what the sdist ships does not vary by interpreter, on every
+  # diff, docs-only included, and `required-checks` needs it.
+  sdist-tests:
+    name: Sdist tests
+    if: ${{ inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      # Outside the checkout, so only what the sdist ships is there.
+      - name: Build and extract the sdist
+        run: |
+          python -m pip install build
+          python -m build --sdist --outdir "$RUNNER_TEMP/dist"
+          mkdir "$RUNNER_TEMP/sdist"
+          tar -xzf "$RUNNER_TEMP"/dist/*.tar.gz --strip-components=1 -C "$RUNNER_TEMP/sdist"
+
+      - name: Run the tests from the sdist
+        working-directory: ${{ runner.temp }}/sdist
+        run: python -m unittest discover -s tests -t . -v
+
+  # The ruleset requires this job's `Required checks passed` and a `Compat
+  # Python` context per supported version, from the `compatibility` job in
+  # python-compatibility.yml. Rulesets match check names literally and support
+  # no wildcard, so this job aggregates the gating jobs its `needs:` lists
+  # rather than the ruleset naming each matrix leg. The `Compat` legs are
+  # required on their own because a job cannot `needs:` a job in another
+  # workflow file.
+  #
+  # `if: ${{ always() && inputs.gate-only != true }}` and the explicit per-job
+  # check below are both required, not decorative:
+  #
+  #   * Without `always()`, this job would be *skipped* the instant a job it
+  #     `needs:` failed, and GitHub counts a skipped required check as passing
+  #     ("Handling skipped but required checks").
+  #   * `inputs.gate-only != true` mirrors the jobs this needs, which all skip
+  #     under `gate-only: true`, so this job would otherwise fail on every
+  #     gate-only call.
+  #   * The check prints each dependency's result, so a red run names the job.
+  #
+  # Deliberately NOT `needs: gate`, which runs only under `gate-only: true`,
+  # nor `test-ktlo` and `platforms`, which never block (#132).
+  #
+  # On a docs-only diff `test` and `coverage` are skipped by their own `if:`,
+  # rather than by a workflow-level `paths-ignore`, which would leave this
+  # required context pending forever. So `skipped` is accepted for those two
+  # **only** when `changes` succeeded and said `code == 'false'`. On a
+  # test-only diff `test` runs its `latest` leg alone and must succeed, as must
+  # `coverage`. `project-tests`, `docs` and `sdist-tests` must succeed on every
+  # path, and every other combination fails this gate.
+  required-checks:
+    name: Required checks passed
+    needs: [changes, test, coverage, project-tests, docs, sdist-tests]
+    if: ${{ always() && inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check every required job succeeded
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          TEST_ONLY: ${{ needs.changes.outputs.test-only }}
+          TEST: ${{ needs.test.result }}
+          COVERAGE: ${{ needs.coverage.result }}
+          PROJECT_TESTS: ${{ needs.project-tests.result }}
+          DOCS: ${{ needs.docs.result }}
+          SDIST_TESTS: ${{ needs.sdist-tests.result }}
+        run: |
+          set -eu
+          echo "changes: $CHANGES (code: '$CODE', test-only: '$TEST_ONLY')"
+          echo "test: $TEST"
+          echo "coverage: $COVERAGE"
+          echo "project-tests: $PROJECT_TESTS"
+          echo "docs: $DOCS"
+          echo "sdist-tests: $SDIST_TESTS"
+
+          failed=0
+          # A docs-only diff is never test-only too, so that pair is garbled.
+          if [ "$CHANGES" != "success" ] || { [ "$CODE" != "true" ] && [ "$CODE" != "false" ]; } \
+              || { [ "$TEST_ONLY" != "true" ] && [ "$TEST_ONLY" != "false" ]; } \
+              || { [ "$CODE" = "false" ] && [ "$TEST_ONLY" = "true" ]; }; then
+            echo "::error title=changes did not classify the diff::result was '$CHANGES', code was '$CODE' and test-only was '$TEST_ONLY'; without a classification nothing may be skipped."
+            CODE=true
+            failed=1
+          fi
+
+          # Docs-only (code == false): test and coverage may be skipped.
+          # Otherwise every job must have succeeded.
+          if [ "$CODE" = "false" ]; then
+            may_skip="test coverage"
+          else
+            may_skip=""
+          fi
+          for pair in "test=$TEST" "coverage=$COVERAGE" "project-tests=$PROJECT_TESTS" "docs=$DOCS" \
+              "sdist-tests=$SDIST_TESTS"; do
+            job="${pair%%=*}"
+            result="${pair#*=}"
+            case " $may_skip " in
+              *" $job "*) allowed="success skipped" ;;
+              *) allowed="success" ;;
+            esac
+            case " $allowed " in
+              *" $result "*) ;;
+              *) echo "::error title=$job did not succeed::result was '$result'; accepted here: $allowed (code: '$CODE', test-only: '$TEST_ONLY')."; failed=1 ;;
+            esac
+          done
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error title=Required checks did not all succeed::See the per-job lines above. A skipped dependency is a pass only on a docs-only diff, and a cancelled one never; see this job's own comment."
+            exit 1
+          fi
+          echo "All required jobs reported an accepted result."

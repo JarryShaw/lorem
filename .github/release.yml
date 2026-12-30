@@ -1,0 +1,58 @@
+# Categories for GitHub's generated release notes, which a release asks for
+# with `generate_release_notes: true`.
+#
+# A category keys on pull-request labels alone, not on the `type(scope):`
+# subject, and GitHub files a pull request under the first category whose
+# labels it carries, so the order settles a pull request with several labels.
+# The order is PyPCAPKit's and DictDumper's:
+#
+# * `breaking` is first, so a breaking change never sits under its type.
+# * `release` is second: a version bump is a release whatever else it touches.
+# * `ci` beats `perf` and `dependencies`, `docs` beats `chore` and `test`, and
+#   `chore` beats `test`, as the first label is what the change mostly is.
+# * `dependencies` is second-to-last, so a real change that also bumps a
+#   dependency files under its real type rather than with the bot's updates.
+# * `*` is last, so an unlabelled pull request still appears.
+#
+# The `review:` labels are process metadata, not a change type: no category
+# keys on them, and listing one in an `exclude` would drop every reviewed pull
+# request from the notes.
+
+changelog:
+  categories:
+    - title: 💥 Breaking Changes
+      labels:
+        - breaking
+    - title: 🚀 Release
+      labels:
+        - release
+    - title: ✨ Features
+      labels:
+        - feat
+    - title: 🐛 Fixes
+      labels:
+        - fix
+    - title: ♻️ Refactoring
+      labels:
+        - refactor
+    - title: ⚙️ CI & Build
+      labels:
+        - ci
+    - title: ⚡ Performance
+      labels:
+        - perf
+    - title: 📝 Documentation
+      labels:
+        - docs
+    - title: 🧹 Chores
+      labels:
+        - chore
+    - title: 🧪 Tests
+      labels:
+        - test
+    - title: 👒 Dependencies
+      labels:
+        - dependencies
+    - title: 🏕 Changes
+      labels:
+        - '*'

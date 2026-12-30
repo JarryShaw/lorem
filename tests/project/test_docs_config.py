@@ -1,0 +1,290 @@
+# -*- coding: utf-8 -*-
+"""#139: the Sphinx project under :file:`docs/`, read as text.
+
+Pinned here:
+
+* the API reference names :mod:`lorem` alone, and no page documents the test suite
+  (*Resolvable Targets* on the documentation conventions page);
+* :file:`docs/source/conf.py` bounds every intersphinx inventory fetch, since
+  Sphinx's default timeout is none, and :file:`docs/requirements.txt` pins, exactly,
+  every distribution the configuration loads, plus those in :data:`AUXILIARY`;
+* every Mermaid diagram is a bare, top-down one with its text alternative, and each
+  ``click`` targets an entry its page documents (*Diagrams*);
+* the contributing pages keep the labels other pages link to;
+* no link in the documentation or the community files points at ``develop``, and a
+  Markdown link to a repository file is an absolute ``blob/main`` URL.
+
+Nothing here imports :mod:`lorem` or Sphinx, so it runs on every Python. A source
+distribution leaves out most of :file:`docs/`, so a test skips there on a file it
+reads, naming it, and fails a checkout missing it.
+
+"""
+
+import ast
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DOCS = ROOT / 'docs'
+SOURCE = DOCS / 'source'
+CONF = SOURCE / 'conf.py'
+REQUIREMENTS = DOCS / 'requirements.txt'
+
+#: The Markdown community files, whose links GitHub and PyPI render.
+MARKDOWN = ('CHANGELOG.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md')
+
+#: A directive naming a module, capturing the dotted name.
+MODULE = re.compile(r'^\.\. +(?:py:)?(?:module|currentmodule|automodule):: +(\S+)', re.M)
+#: An autodoc directive, capturing its kind and the name it documents.
+AUTO = re.compile(r'^\.\. +(?:py:)?auto(\w+):: +(\S+)', re.M)
+#: An autodoc directive whose content opens with a version note.
+AUTO_NOTE = re.compile(r'^\.\. +(?:py:)?auto\w+::[^\n]*\n(?:[ \t]+:[^\n]*\n)*[ \t]*\n[ \t]+\.\. +version', re.M)
+#: A version note, capturing its version.
+VERSION_NOTE = re.compile(r'^[ \t]*\.\. +version(?:added|changed|deprecated|removed):: +(\d+(?:\.\d+)*)', re.M)
+#: A ``.. mermaid::`` block, capturing its options and its indented body.
+MERMAID = re.compile(r'^\.\. mermaid::[ \t]*\n((?:[ \t]+:[^\n]*\n)*)((?:[ \t]*\n|[ \t]+[^\n]*\n)+)', re.M)
+#: A ``click`` line of a Mermaid diagram, capturing its target.
+CLICK = re.compile(r'^\s*click\s+\S+\s+href\s+"([^"]*)"', re.M)
+#: A pinned requirement, capturing the distribution name.
+PIN = re.compile(r'([A-Za-z0-9][A-Za-z0-9._-]*)==\S+')
+
+#: The distribution each third-party extension, or the theme, is installed from.
+DISTRIBUTIONS = {
+    'sphinx_autodoc_typehints': 'sphinx-autodoc-typehints',
+    'sphinxext.opengraph': 'sphinxext-opengraph',
+    'sphinx_copybutton': 'sphinx-copybutton',
+    'sphinxcontrib.mermaid': 'sphinxcontrib-mermaid',
+    'furo': 'furo',
+}
+#: The distributions pinned under ``# auxiliary`` though no extension loads them, each
+#: with the reason it is pinned.
+AUXILIARY = {
+    'typing-extensions': 'sphinx-autodoc-typehints needs it below Python 3.15; pinned so Dependabot tracks it',
+}
+
+
+#: Whether this tree is a source distribution, which carries ``PKG-INFO`` at its root
+#: where a checkout never does.
+SDIST = (ROOT / 'PKG-INFO').is_file()
+
+
+def shipped(path):
+    """Skip the caller in a source distribution leaving ``path`` out; fail a checkout without it."""
+    if path.exists():
+        return
+    name = path.relative_to(ROOT).as_posix()
+    if SDIST:
+        raise unittest.SkipTest('{} is not shipped in the source distribution'.format(name))
+    raise AssertionError('{} is missing'.format(name))
+
+
+def canonical(name):
+    """``name`` normalised as PEP 503 compares distribution names."""
+    return re.sub(r'[-_.]+', '-', name).lower()
+
+
+def pages():
+    """Every page under :data:`SOURCE`, by path."""
+    return sorted(SOURCE.rglob('*.rst'))
+
+
+def assignment(name):
+    """The literal ``conf.py`` assigns to ``name``, or ``None``, from its text alone.
+
+    ``conf.py`` is Python 3.10 syntax, so it is never parsed whole; the line
+    assigning ``name`` and the lines its bracket continues onto are.
+
+    """
+    text = CONF.read_text(encoding='utf-8')
+    match = re.search(r'^{}[ \t]*=[ \t]*(.*)$'.format(re.escape(name)), text, re.M)
+    if match is None:
+        return None
+    value = match.group(1)
+    rest = text[match.end():].split('\n')
+    while True:
+        try:
+            return ast.literal_eval(re.sub(r'#[^\'"\n]*$', '', value, flags=re.M))
+        except SyntaxError:
+            if not rest:
+                raise
+            value += '\n' + rest.pop(0)
+
+
+class TestTheApiReference(unittest.TestCase):
+
+    def setUp(self):
+        shipped(SOURCE / 'lorem.rst')
+
+    def test_the_module_directives_name_lorem_alone(self):
+        named = set()
+        for page in pages():
+            named.update(MODULE.findall(page.read_text(encoding='utf-8')))
+        self.assertEqual(named, {'lorem'}, 'a dangling or extra module target: fix the directive')
+
+    def test_no_page_documents_the_test_suite(self):
+        for page in pages():
+            with self.subTest(page=page.relative_to(SOURCE).as_posix()):
+                self.assertFalse(page.name.startswith('test_'))
+                for _, name in AUTO.findall(page.read_text(encoding='utf-8')):
+                    self.assertNotRegex(name, r'(?:^|\.)tests?(?:_|\.|$)')
+
+    def test_the_version_notes_read_oldest_first(self):
+        # A note under an autodoc directive renders after the docstring's own, so each
+        # object keeps its notes in its docstring alone, in version order.
+        self.assertNotRegex((SOURCE / 'lorem.rst').read_text(encoding='utf-8'), AUTO_NOTE)
+        tree = ast.parse((ROOT / 'lorem' / '__init__.py').read_text(encoding='utf-8'))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                versions = [tuple(map(int, version.split('.')))
+                            for version in VERSION_NOTE.findall(ast.get_docstring(node) or '')]
+                with self.subTest(name=node.name):
+                    self.assertEqual(versions, sorted(versions))
+
+
+class TestTheConfiguration(unittest.TestCase):
+
+    def setUp(self):
+        shipped(CONF)
+
+    def test_every_inventory_fetch_is_bounded(self):
+        bound = assignment('intersphinx_timeout')
+        # NB: ``bool`` is an ``int``, which Sphinx's type check would pass.
+        self.assertIn(type(bound), (int, float), 'set intersphinx_timeout, in seconds')
+        self.assertGreater(bound, 0)
+
+    def test_every_loaded_distribution_is_pinned_exactly(self):
+        shipped(REQUIREMENTS)
+        pins = set()
+        for line in REQUIREMENTS.read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if line and not line.startswith('#'):
+                match = PIN.fullmatch(line)
+                self.assertIsNotNone(match, '{!r} is not an exact pin'.format(line))
+                pins.add(canonical(match.group(1)))
+        loaded = {'sphinx'}
+        for extension in assignment('extensions') + [assignment('html_theme')]:
+            if not extension.startswith('sphinx.ext.'):
+                self.assertIn(extension, DISTRIBUTIONS, 'name the distribution {} comes from'.format(extension))
+                loaded.add(canonical(DISTRIBUTIONS[extension]))
+        self.assertEqual(pins, loaded | set(AUXILIARY))
+
+
+class TestTheDiagrams(unittest.TestCase):
+
+    def setUp(self):
+        shipped(SOURCE / 'lorem.rst')
+        self.diagrams = []
+        for page in pages():
+            text = page.read_text(encoding='utf-8')
+            for options, body in MERMAID.findall(text):
+                self.diagrams.append((page, text, options, body))
+        self.assertTrue(self.diagrams, 'no Mermaid diagram found, so these checks check nothing')
+
+    def test_each_diagram_is_bare_and_top_down(self):
+        for page, _, options, body in self.diagrams:
+            with self.subTest(page=page.relative_to(SOURCE).as_posix()):
+                self.assertEqual(options, '', 'leave sizing and layout to conf.py')
+                kind = body.split()[0]
+                if kind == 'flowchart':
+                    self.assertIn(body.split()[1], ('TD', 'TB'))
+                    for direction in re.findall(r'^\s*direction\s+(\S+)', body, re.M):
+                        self.assertEqual(direction, 'TB')
+                else:
+                    self.assertEqual(kind, 'stateDiagram-v2')
+                    self.assertRegex(body, r'(?m)^\s*direction\s+TB\s*$')
+
+    def test_each_diagram_has_its_text_alternative(self):
+        for page, _, _, body in self.diagrams:
+            with self.subTest(page=page.relative_to(SOURCE).as_posix()):
+                self.assertRegex(body, r'(?m)^\s*accTitle:\s*\S')
+                self.assertRegex(body, r'(?m)^\s*accDescr:\s*\S')
+
+    def test_each_click_targets_an_entry_its_page_documents(self):
+        source = ROOT / 'lorem' / '__init__.py'
+        if not source.is_file():
+            source = ROOT / 'lorem.py'
+        code = source.read_text(encoding='utf-8')
+        for page, text, _, body in self.diagrams:
+            documented = {name for _, name in AUTO.findall(text)}
+            classes = re.findall(r'^\.\. autoclass:: +(\S+)\n(?:[ \t]+:[^\n]*\n)*?[ \t]+:members:[ \t]*\n',
+                                 text, re.M)
+            for target in CLICK.findall(body):
+                with self.subTest(page=page.relative_to(SOURCE).as_posix(), target=target):
+                    self.assertTrue(target.startswith('#lorem.'), 'link within the page, to a lorem entry')
+                    name = target[len('#lorem.'):]
+                    owner, _, member = name.partition('.')
+                    if member:
+                        self.assertIn(owner, classes, 'document {} with :members:'.format(owner))
+                        self.assertRegex(code, r'(?m)^    def {}\('.format(re.escape(member)))
+                    else:
+                        self.assertIn(name, documented)
+
+
+class TestTheContributingPages(unittest.TestCase):
+
+    #: Each label another page links to, and the page that defines it.
+    LABELS = {
+        'process': 'contributing/conventions/process.rst',
+        'documentation': 'contributing/conventions/documentation.rst',
+        'test-coverage': 'contributing/conventions/test-coverage.rst',
+        'release-lines': 'contributing/releasing.rst',
+        'documentation-hosting': 'contributing/releasing.rst',
+        'extras': 'index.rst',
+    }
+
+    def setUp(self):
+        shipped(SOURCE / 'index.rst')
+
+    def test_each_label_is_where_its_links_expect(self):
+        for label, page in sorted(self.LABELS.items()):
+            with self.subTest(label=label):
+                text = (SOURCE / page).read_text(encoding='utf-8')
+                self.assertRegex(text, r'(?m)^\.\. _{}:$'.format(re.escape(label)))
+
+    def test_the_root_toctree_lists_each_contributing_page(self):
+        root = (SOURCE / 'index.rst').read_text(encoding='utf-8')
+        for page in ('contributing/testing', 'contributing/conventions/index', 'contributing/releasing'):
+            with self.subTest(page=page):
+                self.assertRegex(root, r'(?m)^   {}$'.format(re.escape(page)))
+
+
+class TestTheLinks(unittest.TestCase):
+
+    def files(self):
+        found = []
+        for path in [ROOT / name for name in MARKDOWN] + [CONF]:
+            if path.is_file():
+                found.append(path)
+            elif not SDIST:
+                self.fail('{} is missing'.format(path.relative_to(ROOT).as_posix()))
+        if SOURCE.is_dir():
+            found.extend(pages())
+        if (SOURCE / '_templates').is_dir():
+            found.extend(sorted((SOURCE / '_templates').rglob('*.html')))
+        elif not SDIST:
+            self.fail('docs/source/_templates is missing')
+        if not found:
+            raise unittest.SkipTest('none of the documentation is shipped in the source distribution')
+        return found
+
+    def test_no_link_points_at_develop(self):
+        for path in self.files():
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                self.assertNotRegex(path.read_text(encoding='utf-8'),
+                                    r'github\.com/JarryShaw/lorem/(?:blob|tree|raw)/develop\b')
+
+    def test_a_markdown_link_to_a_repository_file_is_absolute_on_main(self):
+        for path in self.files():
+            if path.suffix != '.md':
+                continue
+            for target in re.findall(r'\]\(([^)\s]+)\)', path.read_text(encoding='utf-8')):
+                with self.subTest(path=path.name, target=target):
+                    self.assertRegex(target, r'\A(?:https?://|mailto:|#)',
+                                     'link a repository file by its blob/main URL')
+                    if 'github.com/JarryShaw/lorem/' in target:
+                        self.assertNotRegex(target, r'/(?:blob|tree)/(?!main/)')
+
+
+if __name__ == '__main__':
+    unittest.main()
