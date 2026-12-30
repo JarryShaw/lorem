@@ -231,6 +231,9 @@ html_theme_options = {
     },
 }
 html_title = 'lorem'
+# The logo: the SVG in the sidebar for both modes, its PNG export as the favicon (#159).
+html_logo = '../Lorem.svg'
+html_favicon = '../Lorem.png'
 # furo's own sidebar list, from its ``theme.conf``, with the switch between the
 # documentation's versions under the brand.
 html_sidebars = {
