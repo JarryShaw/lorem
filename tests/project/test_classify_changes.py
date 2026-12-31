@@ -139,7 +139,8 @@ class TestTheScript(unittest.TestCase):
         self.assertEqual(self.classify()[0], {'code': 'true', 'test-only': 'false'})
 
     def test_a_name_with_whitespace_is_one_path(self) -> None:
-        self.write('docs/a b\nc.rst', 'y\n')
+        # NOTE: Windows refuses a newline in a file name, so there the name has spaces alone.
+        self.write('docs/a b c.rst' if os.name == 'nt' else 'docs/a b\nc.rst', 'y\n')
         self.commit('odd name')
         outputs, printed = self.classify()
         self.assertEqual(outputs, {'code': 'false', 'test-only': 'false'})
