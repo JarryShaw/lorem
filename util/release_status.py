@@ -18,12 +18,14 @@ the first that applies:
    ``LOREM_TAG_EXISTS`` ``true``, so the gate and every publisher skipped
    on purpose: a notice.
 5. The release test gate did not complete (:func:`incomplete`): a warning.
-6. Every job of :data:`JOBS` succeeded: a notice.
-7. A release job did not complete, ``github``'s rejected approval included: a
+6. The conda dry run, which ``github`` needs too (#203), did not complete: a
+   warning.
+7. Every job of :data:`JOBS` succeeded: a notice.
+8. A release job did not complete, ``github``'s rejected approval included: a
    warning naming each job's result.
-8. Otherwise a release job skipped with nothing upstream to explain it: an
+9. Otherwise a release job skipped with nothing upstream to explain it: an
    ``::error``, and status 1, the one outcome that fails the job, since every
-   release job runs whenever the gate and ``github`` succeed.
+   release job runs whenever the gate, the dry run and ``github`` succeed.
 
 A variable the step's ``env:`` names that is unset, which Actions never leaves
 it, ends the script with ``<name>: unbound variable`` and status 1, as a shell's
@@ -121,6 +123,10 @@ def report() -> int:
             f"the release test gate concluded '{var('LOREM_UNIT_TESTS')}', so no release job ran for "
             f'{version}.')
         return 0
+    if incomplete(var('LOREM_CONDA_DRY_RUN')):
+        say('warning', 'Release blocked by the conda dry run',
+            f"the conda dry run concluded '{var('LOREM_CONDA_DRY_RUN')}', so no release job ran for {version}.")
+        return 0
     results = {job: var(name) for job, name in JOBS}
     jobs = ' '.join(f'{job}={result}' for job, result in results.items())
     if all(result == 'success' for result in results.values()):
@@ -133,8 +139,9 @@ def report() -> int:
             "failed jobs.")
         return 0
     say('error', 'Release skipped without a cause',
-        f"{jobs} for {version}, with the gate '{var('LOREM_UNIT_TESTS')}': a release job skipped though nothing "
-        "before it failed. Check the jobs' needs and if: conditions.")
+        f"{jobs} for {version}, with the gate '{var('LOREM_UNIT_TESTS')}' and the conda dry run "
+        f"'{var('LOREM_CONDA_DRY_RUN')}': a release job skipped though nothing before it failed. Check the jobs' "
+        "needs and if: conditions.")
     return 1
 
 

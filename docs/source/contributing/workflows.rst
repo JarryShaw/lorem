@@ -123,7 +123,7 @@ At a Glance
      - --
      - any branch
      - --
-     - ``workflow_dispatch``
+     - ``workflow_dispatch``, ``workflow_call``
 
 Every schedule runs on ``main``, the default branch, and the times are UTC. The test
 workflows run on both branches, since ``develop`` carries the next minor or major
@@ -633,8 +633,10 @@ its ``github`` job creates the ``v*`` tag at the run's commit once approved, and
 ``workflow_run`` releases only an untagged version, so a push leaving
 ``__version__`` alone skips the gate and asks for no approval; the pipeline, job by
 job, is on :doc:`releasing`. Its release test gate calls Unit Tests with
-``gate-only`` (`Project Tests`_), and no job publishes before its ``github`` job is
-approved in the ``github-release`` environment. Every job but ``conda-test``, which
+``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job calls Conda Dry Run
+(`Conda Dry Run`_), and its ``github`` job needs both, so the ``github-release``
+approval is requested only once both have passed (:issue:`203`). No job publishes
+before that approval. Every job but ``conda-test``, which
 installs the package ``conda-build`` built, checks out ``github.sha``, and each
 publisher first checks that the tags it publishes under name that commit. ``tag``,
 declaring ``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance
@@ -648,22 +650,29 @@ Conda Dry Run
 -------------
 
 **Conda Dry Run** runs Create Release's conda build and install test before a release,
-publishing nothing (:issue:`138`). Its jobs are Create Release's ``python-versions``,
+publishing nothing (:issue:`138`). Create Release calls it as its ``conda-dry-run``
+job, which ``github`` needs, so the release's approval is requested only once it has
+passed (:issue:`203`). Its jobs are Create Release's ``python-versions``,
 ``version_check``, ``conda-build`` and ``conda-test``, less the steps checking the
 release tags, which name no commit before the release, and with none of the jobs a
-dry run has no use for: the test gate, ``github``'s approval and ``tag``.
+dry run has no use for: the test gate, ``github``'s approval and ``tag``. A called
+workflow uploads into its caller's run, so its package is the
+``conda-dry-run-package-<attempt>`` artifact, apart from the
+``conda-package-<attempt>`` that Create Release's conda jobs upload and read.
 :file:`tests/project/test_ci_conda_dry_run.py` holds each job to Create Release's, so
 an edit to one goes in both, and fails anything that tags, pushes, uploads, posts or
 refers to a secret or the job's token, a job naming an environment or passing on
 secrets, and a scope beyond ``contents: read``.
 
-It runs on a dispatch, on the commit to be tagged, and on a pull request into any
-branch that changes a file its jobs read: :file:`conda/`, the :file:`LICENSE` the
-recipe names, :file:`pyproject.toml`, :file:`lorem/__init__.py`, whose
-``__version__`` the package is built and tested at, either workflow,
-:file:`.github/python-versions.toml`, and the :file:`util/` scripts the jobs run with
-:file:`util/_actions.py`, which they import. No ruleset requires its checks: a pull
-request it does not run on would wait on them.
+Called, it sees Create Release's ``github`` context, so it builds the commit that run
+releases, and its concurrency group keys on that run's id. A dispatch runs it alone,
+on the commit to be tagged. It also runs on a pull request into any branch that
+changes a file its jobs read: :file:`conda/`, the :file:`LICENSE` the recipe names,
+:file:`pyproject.toml`, :file:`lorem/__init__.py`, whose ``__version__`` the package
+is built and tested at, either workflow, :file:`.github/python-versions.toml`, and
+the :file:`util/` scripts the jobs run with :file:`util/_actions.py`, which they
+import. No ruleset requires its checks: a pull request it does not run on would wait
+on them.
 
 Workflow Hardening
 ------------------
@@ -689,7 +698,9 @@ check over each file under :file:`.github/workflows/`:
    the scopes it uses. Only Unit Tests, which Create Release and GitHub Pages call,
    and Python Compatibility grant ``contents: read`` at the top, and none of their
    jobs asks for a write scope: a called job may ask no more than its caller grants,
-   and Python Compatibility runs a pull request's code.
+   and Python Compatibility runs a pull request's code. Each call grants every scope
+   its called jobs ask, as Create Release's ``conda-dry-run`` grants Conda Dry Run's
+   ``contents: read``.
 *  **No expression in a script.** A ``run:`` reads a value through ``env:``, never
    through ``${{ }}`` in its text, where a branch name or a matrix value would become
    code.

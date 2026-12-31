@@ -13,7 +13,9 @@ Versions' ``discussion`` jobs take the attempt their producing job names instead
 * :class:`TestNoBareName`: no ``actions/download-artifact`` step and no ``gh run
   download`` in :file:`.github/workflows/` reads by name, or by a pattern other
   than an upload's name with ``*`` for its attempt, and every upload is named by
-  attempt but those :data:`UNREAD` names, which no job reads.
+  attempt but those :data:`UNREAD` names, which no job reads. A called workflow's
+  jobs upload into their caller's run, so no two workflows of one run upload under
+  one name, and a read there takes one name of any of them (#203).
 * :class:`TestTheLatestAttempt`: each reader, run under ``bash`` over the layout its
   download writes, takes the highest attempt up to the run's own, past a later
   attempt and a name that is no attempt. :data:`COVERAGE`, :data:`NAMED` and
@@ -83,6 +85,8 @@ OTHER_RUN = {('coverage-comment.yml', 'comment')}
 #: The uploads not named by attempt, by their name up to its first expression: no job
 #: or run reads them, and a person downloads the coverage report.
 UNREAD = ('coverage-html',)
+#: How a job-level ``uses:`` names a workflow of this repository.
+LOCAL = './.github/workflows/'
 #: A ``gh`` answering ``run download --pattern P --dir D`` with an artifact per attempt.
 FAKE_GH = '''\
 import os, pathlib, sys
@@ -141,27 +145,62 @@ def uploads(document: dict[str, Any]) -> list[str]:
             for step in job.get('steps') or [] if str(step.get('uses', '')).startswith('actions/upload-artifact@')]
 
 
+def called(document: dict[str, Any]) -> list[str]:
+    """Each workflow of this repository a job of ``document`` calls, by file name."""
+    return [str(job['uses']).removeprefix(LOCAL) for job in (document.get('jobs') or {}).values()
+            if str(job.get('uses', '')).startswith(LOCAL)]
+
+
+def runs(found: dict[str, Any]) -> dict[str, list[str]]:
+    """The workflows of each run the workflows ``found`` start, by the one starting it: it, then each it calls,
+    transitively, whose jobs upload into its run. A workflow taking ``workflow_call`` alone starts none."""
+    started = {}
+    for name, document in found.items():
+        on = document.get('on') or {}
+        if set(on if isinstance(on, (dict, list)) else [on]) - {'workflow_call'}:
+            members, todo = [], [name]
+            while todo:
+                member = todo.pop(0)
+                if member in found and member not in members:
+                    members.append(member)
+                    todo.extend(called(found[member]))
+            started[name] = members
+    return started
+
+
 def problems(found: dict[str, Any]) -> list[str]:
-    """Every upload in the workflows ``found`` not named by attempt, and every read by a name attempts share."""
+    """Every upload in the workflows ``found`` not named by attempt, every read by a name attempts share, and every
+    name two workflows of one run upload under."""
     wrong = []
     every = [upload for document in found.values() for upload in uploads(document)]
+    started = runs(found)
+    for root, members in sorted(started.items()):
+        owners: dict[str, list[str]] = {}
+        for member in members:
+            for upload in dict.fromkeys(uploads(found[member])):
+                owners.setdefault(upload, []).append(member)
+        wrong += [f"{root}'s run holds {upload} from {' and '.join(sorted(names))}"
+                  for upload, names in owners.items() if len(names) > 1]
     for name, document in sorted(found.items()):
         jobs = document.get('jobs') or {}
         mine = uploads(document)
         wrong += [f'{name} uploads {upload}, not named by attempt' for upload in mine
                   if not upload.endswith(ATTEMPT) and not upload.startswith(UNREAD)]
+        # Its run's uploads are those of every workflow of each run it runs in, a caller's included.
+        ours = [upload for members in started.values() if name in members for member in members
+                for upload in uploads(found[member])] or mine
         for job_id, index, run, kind, value in reads(document):
             step = jobs[job_id]['steps'][index]
             where = f"{name} {job_id}: {step.get('name') or step.get('uses')}"
             # Another run's upload may be any workflow's.
-            readable = mine if run == 'own' else every
+            readable = ours if run == 'own' else every
             matched = [upload for upload in readable if fnmatch.fnmatchcase(upload, value)]
             if kind in ('name', 'every artifact'):
                 wrong.append(f'{where} reads {value or "every artifact"} by name')
             elif kind != 'pattern' or not matched or not all(upload.endswith(ATTEMPT) for upload in matched):
                 wrong.append(f"{where} reads {value}, matching {', '.join(matched) or 'no upload'}, not an upload "
                              'named by attempt')
-            elif value not in {upload.removesuffix(ATTEMPT) + '-*' for upload in matched}:
+            elif len(set(matched)) > 1 or value not in {upload.removesuffix(ATTEMPT) + '-*' for upload in matched}:
                 wrong.append(f'{where} reads {value}, which takes more than one upload')
     return wrong
 
@@ -234,6 +273,37 @@ class TestNoBareName(unittest.TestCase):
             'unit-tests.yml uploads coverage-data-stray, not named by attempt',
             'unit-tests.yml coverage: Download coverage data reads coverage-data-*, matching '
             'coverage-data-${{ github.run_attempt }}, coverage-data-stray, not an upload named by attempt'])
+
+    def test_a_run_holds_each_workflow_it_calls(self) -> None:
+        """Not vacuous: Create Release's run holds Unit Tests' and Conda Dry Run's uploads, and GitHub Pages' Unit
+        Tests'; Conda Dry Run's own run holds its own alone."""
+        started = runs(self.documents)
+        self.assertEqual(started['create-release.yml'], ['create-release.yml', 'unit-tests.yml', 'conda-dry-run.yml'])
+        self.assertEqual(started['deploy-pages.yml'], ['deploy-pages.yml', 'unit-tests.yml'])
+        self.assertEqual(started['conda-dry-run.yml'], ['conda-dry-run.yml'])
+        self.assertEqual([name for name, members in started.items() if len(members) > 1],
+                         ['create-release.yml', 'deploy-pages.yml'])
+
+    def dry_run_named(self, prefix: str) -> dict[str, Any]:
+        """Every workflow, Conda Dry Run's package uploaded as ``prefix`` by attempt and read as ``prefix-*``."""
+        found = _workflows.load('conda-dry-run.yml')
+        [upload] = [step for step in found['jobs']['conda-build']['steps']
+                    if step.get('name') == 'Upload the conda package']
+        upload['with']['name'] = prefix + ATTEMPT
+        [download] = [step for step in found['jobs']['conda-test']['steps']
+                      if step.get('name') == 'Download the conda package']
+        download['with']['pattern'] = prefix + '-*'
+        return {**self.documents, 'conda-dry-run.yml': found}
+
+    def test_a_name_a_called_workflow_shares_with_its_caller_is_caught(self) -> None:
+        """#203: called, Conda Dry Run uploads into Create Release's run, so its package named as Create Release's
+        collides there, and one named under Create Release's pattern is one more upload that pattern takes."""
+        self.assertEqual(problems(self.dry_run_named('conda-package')), [
+            "create-release.yml's run holds conda-package-${{ github.run_attempt }} from conda-dry-run.yml and "
+            'create-release.yml'])
+        self.assertEqual(problems(self.dry_run_named('conda-package-dry')), [
+            f'create-release.yml {job_id}: Download the conda package reads conda-package-*, which takes more than '
+            'one upload' for job_id in ('conda-test', 'conda')])
 
     def test_another_runs_read_is_judged_too(self) -> None:
         self.assertEqual(gh_reads('gh run download "$RUN_ID" --name coverage-summary --dir "$dir"'),

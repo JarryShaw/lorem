@@ -21,8 +21,9 @@ name: Create Release
 # * `github`'s approval in `github-release`, the one environment with a
 #   reviewer, gates the release: `tag`, `pypi` and the conda jobs need it, and
 #   none calls a status-check function in its `if:`, so each runs only once the
-#   gate and the approval have both succeeded.
-# * A `.devN` version skips the gate and every publisher.
+#   gate and the approval have both succeeded. `github` needs the gate and
+#   `conda-dry-run`, so the approval is requested only once both have passed.
+# * A `.devN` version skips the gate, `conda-dry-run` and every publisher.
 # * Every job but `conda-test`, which installs `conda-build`'s package, checks
 #   out `github.sha`, and each publisher first checks that the tags it
 #   publishes under name that commit, so a tag moved while the run waited is
@@ -193,10 +194,11 @@ jobs:
         run: python3 util/release_tags.py check
 
   # The full suite on `latest`. No `environment:`: a job calling a reusable
-  # workflow may not declare one. It and `github` skip the release App's push
-  # of the tag `github` created, which the run that created it releases, and a
-  # `workflow_run` whose version is tagged already, at any commit. An unset
-  # LOREM_TAG_EXISTS skips them too, which `release_status` fails.
+  # workflow may not declare one. It, `conda-dry-run` and `github` skip the
+  # release App's push of the tag `github` created, which the run that created
+  # it releases, and a `workflow_run` whose version is tagged already, at any
+  # commit. An unset LOREM_TAG_EXISTS skips them too, which `release_status`
+  # fails.
   unit-tests:
     name: Release test gate
     needs: [ version_check ]
@@ -210,6 +212,20 @@ jobs:
     with:
       gate-only: true
 
+  # Conda Dry Run's build and install test of this commit's package, which
+  # publishes nothing, before `github` asks for the approval (#203). No
+  # `environment:`, as for the gate.
+  conda-dry-run:
+    name: Conda dry run
+    needs: [ version_check ]
+    if: >-
+      ${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' &&
+      !(github.event_name == 'push' && github.actor_id == vars.RELEASE_APP_BOT_ID) &&
+      (github.event_name != 'workflow_run' || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/conda-dry-run.yml
+
   # The release's one approval. The release App's key is a `github-release`
   # secret, so no job reads it before that approval.
   github:
@@ -219,7 +235,7 @@ jobs:
     environment: github-release
     permissions:
       contents: write
-    needs: [ unit-tests, version_check ]
+    needs: [ conda-dry-run, unit-tests, version_check ]
     if: >-
       ${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' &&
       !(github.event_name == 'push' && github.actor_id == vars.RELEASE_APP_BOT_ID) &&
@@ -721,7 +737,7 @@ jobs:
     name: Release status
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [ version_check, unit-tests, github, tag, pypi, conda-build, conda-test, conda ]
+    needs: [ version_check, unit-tests, conda-dry-run, github, tag, pypi, conda-build, conda-test, conda ]
     if: >-
       ${{ !cancelled() && (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -759,6 +775,7 @@ jobs:
           LOREM_RELEASE_APP_BOT_ID: ${{ vars.RELEASE_APP_BOT_ID }}
           LOREM_VERSION_CHECK: ${{ needs.version_check.result }}
           LOREM_UNIT_TESTS: ${{ needs.unit-tests.result }}
+          LOREM_CONDA_DRY_RUN: ${{ needs.conda-dry-run.result }}
           LOREM_GITHUB_JOB: ${{ needs.github.result }}
           LOREM_TAG_JOB: ${{ needs.tag.result }}
           LOREM_PYPI_JOB: ${{ needs.pypi.result }}
