@@ -40,7 +40,13 @@ A final release runs these steps in order (:issue:`130`):
    re-checked against the code and the rules on :ref:`documentation`, in rounds on
    ``develop``'s tip, ``main``'s for a patch release, each once the previous round's
    fixes have landed. The rounds end at the first one that finds nothing, or once two
-   rounds in a row find only nits, whose nits are fixed before the release goes on.
+   rounds in a row find only nits, whose nits are fixed before the release goes on. A
+   finding is **substantive** when the package, CI, a workflow, a bot or the release
+   does the wrong thing; when a user page, docstring or changelog entry states wrongly
+   what a typical call does; when it is a security exposure; or when its fix needs the
+   owner's decision or a change to the repository's settings. Any other finding, such
+   as an edge case worded loosely, a comment, help text or a missing test pin, is a
+   **nit**.
 #. **At a minor or major release, a test-suite audit** runs beside the docs sweep.
    Its changes land in ``develop`` before ``develop`` merges into ``main``, each
    keeping the coverage of what it touches, and drop a test only where a named
@@ -60,7 +66,9 @@ A final release runs these steps in order (:issue:`130`):
    starts it by hand. A Unit Tests start whose ``v<version>`` is tagged already, at
    any commit, releases nothing. **The release freeze** holds ``main`` from the bump
    until the release has started: nothing else lands on it, so the release ships the
-   commit the docs sweep checked.
+   commit the docs sweep checked. If the bump leaves ``main`` red, its fix goes
+   straight to it where it is :ref:`a direct change <maintenance-direct-changes>` and
+   through a pull request otherwise, and the freeze restarts from that fix.
 #. **At a minor or major release, the line's milestone closes once the release is
    published.**
 

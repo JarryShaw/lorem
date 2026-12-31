@@ -8,9 +8,11 @@ Pinned here:
 * :file:`docs/source/conf.py` bounds every intersphinx inventory fetch, since
   Sphinx's default timeout is none, and :file:`docs/requirements.txt` pins, exactly,
   every distribution the configuration loads, plus those in :data:`AUXILIARY`;
-* every Mermaid diagram is a bare, top-down one with its text alternative, and each
-  ``click`` targets an entry its page documents (*Diagrams*);
-* the contributing pages keep the labels other pages link to;
+* every Mermaid diagram is a bare, top-down one with its text alternative, a sequence
+  diagram wrapping its messages, and each ``click`` targets an entry its page
+  documents (*Diagrams*);
+* the contributing pages keep the labels other pages link to, and the root toctree
+  lists them (#163), as :file:`tests/project/test_contributing_pages.py` checks;
 * no link in the documentation or the community files points at ``develop``, and a
   Markdown link to a repository file is an absolute ``blob/main`` URL.
 
@@ -44,6 +46,8 @@ AUTO_NOTE = re.compile(r'^\.\. +(?:py:)?auto\w+::[^\n]*\n(?:[ \t]+:[^\n]*\n)*[ \
 VERSION_NOTE = re.compile(r'^[ \t]*\.\. +version(?:added|changed|deprecated|removed):: +(\d+(?:\.\d+)*)', re.M)
 #: A ``.. mermaid::`` block, capturing its options and its indented body.
 MERMAID = re.compile(r'^\.\. mermaid::[ \t]*\n((?:[ \t]+:[^\n]*\n)*)((?:[ \t]*\n|[ \t]+[^\n]*\n)+)', re.M)
+#: A diagram's leading front matter, capturing its YAML.
+FRONT_MATTER = re.compile(r'\A\s*---[ \t]*\n(.*?)\n[ \t]*---[ \t]*\n', re.S)
 #: A ``click`` line of a Mermaid diagram, capturing its target.
 CLICK = re.compile(r'^\s*click\s+\S+\s+href\s+"([^"]*)"', re.M)
 #: A pinned requirement, capturing the distribution name.
@@ -87,6 +91,35 @@ def canonical(name):
 def pages():
     """Every page under :data:`SOURCE`, by path."""
     return sorted(SOURCE.rglob('*.rst'))
+
+
+def front_matter(body):
+    """A diagram ``body``'s front matter, ``''`` where it has none, and the diagram after it."""
+    match = FRONT_MATTER.match(body)
+    if match is None:
+        return '', body
+    return match.group(1), body[match.end():]
+
+
+def layout_problem(body):
+    """Why the diagram ``body`` breaks the *Diagrams* layout rules, or ``None``."""
+    config, diagram = front_matter(body)
+    words = diagram.split()
+    kind = words[0] if words else ''
+    if kind == 'flowchart':
+        if words[1:2] not in (['TD'], ['TB']):
+            return 'a flowchart that is not top-down'
+        if any(direction != 'TB' for direction in re.findall(r'^\s*direction\s+(\S+)', diagram, re.M)):
+            return 'a subgraph that is not top-down'
+    elif kind == 'stateDiagram-v2':
+        if re.search(r'(?m)^\s*direction\s+TB\s*$', diagram) is None:
+            return 'a state diagram without direction TB'
+    elif kind == 'sequenceDiagram':
+        if re.search(r'(?m)^\s*wrap:\s*true\s*$', config) is None:
+            return 'a sequence diagram whose front matter does not set wrap: true'
+    else:
+        return 'a diagram of a kind the rules do not allow: {!r}'.format(kind)
+    return None
 
 
 def assignment(name):
@@ -185,14 +218,31 @@ class TestTheDiagrams(unittest.TestCase):
         for page, _, options, body in self.diagrams:
             with self.subTest(page=page.relative_to(SOURCE).as_posix()):
                 self.assertEqual(options, '', 'leave sizing and layout to conf.py')
-                kind = body.split()[0]
-                if kind == 'flowchart':
-                    self.assertIn(body.split()[1], ('TD', 'TB'))
-                    for direction in re.findall(r'^\s*direction\s+(\S+)', body, re.M):
-                        self.assertEqual(direction, 'TB')
-                else:
-                    self.assertEqual(kind, 'stateDiagram-v2')
-                    self.assertRegex(body, r'(?m)^\s*direction\s+TB\s*$')
+                self.assertIsNone(layout_problem(body))
+
+    def test_a_layout_off_the_rules_is_caught(self):
+        sequence = '---\nconfig:\n  sequence:\n    wrap: true\n---\nsequenceDiagram\n  A->>B: hi\n'
+        self.assertIsNone(layout_problem(sequence))
+        self.assertIsNone(layout_problem('flowchart TD\n  subgraph s\n    direction TB\n  end\n'))
+        self.assertIsNone(layout_problem('stateDiagram-v2\n  direction TB\n'))
+        cases = {
+            'a flowchart LR': ('flowchart LR\n  A --> B\n', 'a flowchart that is not top-down'),
+            'a subgraph LR': ('flowchart TD\n  subgraph s\n    direction LR\n  end\n',
+                              'a subgraph that is not top-down'),
+            'a state diagram with no direction': ('stateDiagram-v2\n  [*] --> A\n',
+                                                  'a state diagram without direction TB'),
+            'a sequence diagram with no front matter': ('sequenceDiagram\n  A->>B: hi\n',
+                                                        'a sequence diagram whose front matter does not set '
+                                                        'wrap: true'),
+            'a sequence diagram that does not wrap': (sequence.replace('wrap: true', 'wrap: false'),
+                                                      'a sequence diagram whose front matter does not set '
+                                                      'wrap: true'),
+            'a class diagram': ('classDiagram\n  A <|-- B\n',
+                                "a diagram of a kind the rules do not allow: 'classDiagram'"),
+        }
+        for case, (body, problem) in sorted(cases.items()):
+            with self.subTest(case):
+                self.assertEqual(layout_problem(body), problem)
 
     def test_each_diagram_has_its_text_alternative(self):
         for page, _, _, body in self.diagrams:
@@ -230,6 +280,9 @@ class TestTheContributingPages(unittest.TestCase):
         'test-coverage': 'contributing/conventions/test-coverage.rst',
         'release-lines': 'contributing/releasing.rst',
         'documentation-hosting': 'contributing/releasing.rst',
+        'maintenance-workflow': 'contributing/maintenance.rst',
+        'maintenance-direct-changes': 'contributing/maintenance.rst',
+        'project-pins': 'contributing/workflows.rst',
         'extras': 'index.rst',
     }
 
@@ -241,12 +294,6 @@ class TestTheContributingPages(unittest.TestCase):
             with self.subTest(label=label):
                 text = (SOURCE / page).read_text(encoding='utf-8')
                 self.assertRegex(text, r'(?m)^\.\. _{}:$'.format(re.escape(label)))
-
-    def test_the_root_toctree_lists_each_contributing_page(self):
-        root = (SOURCE / 'index.rst').read_text(encoding='utf-8')
-        for page in ('contributing/testing', 'contributing/conventions/index', 'contributing/releasing'):
-            with self.subTest(page=page):
-                self.assertRegex(root, r'(?m)^   {}$'.format(re.escape(page)))
 
 
 class TestTheLinks(unittest.TestCase):

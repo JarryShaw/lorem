@@ -25,7 +25,8 @@ repository's own text -- these pages, :file:`docs/source/conf.py`,
 :file:`.readthedocs.yaml` -- or drive a :file:`util/` script, or the packaging
 metadata. Those importing no :mod:`lorem` are pins, whose answer does not vary by
 interpreter. Each skips, naming the file, where the source distribution leaves out
-what it reads.
+what it reads. Those reading a workflow need PyYAML and skip without it, so CI runs
+them in Unit Tests' ``project-tests`` job (:ref:`project-pins`).
 
 Building the Documentation
 --------------------------

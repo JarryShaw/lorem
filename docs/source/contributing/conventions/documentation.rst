@@ -77,9 +77,15 @@ its SVG export, with a dark twin for furo's dark mode.
 **Every diagram is vertical**, of either kind, because a horizontal one renders too
 small to read. Vertical means the flow runs top to bottom. Where a vertical layout
 runs wide or piles up its labels, regroup it, break its long labels or split it --
-never turn it on its side. In Mermaid, a flowchart is ``flowchart TD`` or
-``flowchart TB``, and so is every subgraph in one; a state diagram is
-``stateDiagram-v2`` with ``direction TB``.
+never turn it on its side. **In Mermaid**, that means:
+
+*  A flowchart is ``flowchart TD`` or ``flowchart TB``, and so is every subgraph in
+   one.
+*  A state diagram is ``stateDiagram-v2`` with ``direction TB``.
+*  A sequence diagram is allowed only while its participants are few, since they lay
+   out side by side; ``wrap: true``, ``width`` and ``actorMargin`` in its front matter
+   wrap its messages between narrow participants, as the decision loop on
+   :doc:`../maintenance` does.
 
 The rest of the Mermaid mechanics:
 
@@ -100,7 +106,8 @@ The rest of the Mermaid mechanics:
    Mermaid writes into the SVG as its title and description. The description names
    the diagram's kind and walks its nodes and edges.
 
-:file:`tests/project/test_docs_config.py` fails on a flowchart that is not top-down
+:file:`tests/project/test_docs_config.py` fails on a flowchart or state diagram that is
+not top-down, on a sequence diagram whose front matter does not set ``wrap: true``,
 and on a diagram missing either text.
 
 Toctree Captions

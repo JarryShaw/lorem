@@ -40,6 +40,8 @@ or from a word pool of your own.
    contributing/testing
    contributing/conventions/index
    contributing/releasing
+   contributing/workflows
+   contributing/maintenance
 
 About
 =====
