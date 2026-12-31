@@ -16,7 +16,7 @@ repository-code: https://github.com/JarryShaw/lorem
 url: https://jarryshaw.github.io/lorem/
 repository-artifact: https://pypi.org/project/python-lorem/
 license: BSD-3-Clause
-version: 1.4.0a1
+version: 1.4.0
 date-released: '2026-12-31'
 keywords:
   - lorem

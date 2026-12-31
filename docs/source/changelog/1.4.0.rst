@@ -1,4 +1,4 @@
-1.4.0 -- unreleased
+1.4.0 -- 2026-12-31
 ===================
 
 ``count=None`` for fresh text on every draw; bad counts and empty pools refused on
