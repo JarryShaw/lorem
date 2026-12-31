@@ -23,7 +23,11 @@ skips there, as it does without PyYAML.
 
 """
 
+#: Test tier (#172): reads the suite's gates and the workflows, a question about the tree.
+__tier__ = 'LATEST'
+
 import ast
+import importlib.util
 import os
 import re
 import shlex
@@ -145,10 +149,12 @@ class TestTheGates(unittest.TestCase):
         """#195: a gate on none names a module no job is checked to install, so its tests may skip on every leg."""
         self.assertEqual(suite_gates() - set(GATED) - set(ELSEWHERE) - set(STDLIB), set())
 
+    @unittest.skipUnless(hasattr(sys, 'stdlib_module_names'), 'sys.stdlib_module_names needs Python 3.10')
     def test_stdlib_holds_the_standard_librarys_alone(self):
         self.assertLessEqual(set(STDLIB), sys.stdlib_module_names)
         self.assertEqual(sys.stdlib_module_names & (set(GATED) | set(ELSEWHERE)), set())
 
+    @unittest.skipUnless(hasattr(metadata, 'packages_distributions'), 'packages_distributions needs Python 3.10')
     def test_each_distribution_brings_its_module(self):
         """Where an entry's distribution is installed, it ships the module or requires one that does."""
         shipping = metadata.packages_distributions()
@@ -158,6 +164,9 @@ class TestTheGates(unittest.TestCase):
                     required = metadata.requires(distribution) or []
                 except metadata.PackageNotFoundError:
                     self.skipTest('{} is not installed'.format(distribution))
+                if module not in shipping and importlib.util.find_spec(module) is not None:
+                    # NOTE: an install recording no files, as Homebrew's, ships modules no distribution names.
+                    self.skipTest('no installed distribution records the files of {}'.format(module))
                 brought = {canonical(distribution)} | {canonical(NAME.match(requirement).group())
                                                        for requirement in required
                                                        if 'extra' not in requirement.partition(';')[2]}

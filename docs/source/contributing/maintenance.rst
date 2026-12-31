@@ -297,8 +297,9 @@ and through a pull request otherwise. Every other direct push to ``main`` waits 
 :ref:`the release freeze <release-freeze>`, which does not hold ``develop``. A direct
 push lands as one commit per logical change, never a stack of worker or fix commits,
 its squashed tree checked against the verified tree. All of ``tests/project/`` runs
-first, with PyYAML, not only the docs tests, and the Docs build (:doc:`testing`) where
-Sphinx renders the change. Where it touches :file:`lorem/`, ``make pycodestyle`` runs
+first, with what ``project-tests`` installs, not only the docs tests, and the Docs
+build (:doc:`testing`) where Sphinx renders the change. Where it touches
+:file:`lorem/`, ``make pycodestyle`` runs
 too, with ``RUN=`` outside pipenv, and where it touches a workflow, ``actionlint``, as
 Lint runs it, since a comment in a ``run:`` script can hold a shellcheck directive:
 each is a blocking step of Lint, and no push runs Lint, so a finding of either would
