@@ -3,6 +3,8 @@
 
 Ported from DictDumper#150.
 
+* :class:`TestTheConfiguredFloor`: :file:`.coveragerc`, which coverage reads, sets
+  ``fail_under`` to :data:`FLOOR`.
 * :class:`TestTheFloor`: :file:`util/coverage_report.py` still writes the summary
   the comment renders when a total is under the coverage configuration's
   ``fail_under``, then fails.
@@ -11,13 +13,15 @@ Ported from DictDumper#150.
 * :class:`TestTheGateInTheWorkflow`: the ``coverage`` job runs it on its own pull
   request against the merge commit's first parent, with the leg's own command.
 
-The script needs Python 3.7, and the first two need coverage, which only the
-coverage leg installs, so they skip elsewhere. The source distribution does not
-ship :file:`.github/`, so :class:`TestTheGateInTheWorkflow` skips there, as it does
-without PyYAML.
+The script needs Python 3.7, and the two classes running it need coverage, which
+only the coverage leg installs, so they skip elsewhere. The source distribution
+ships neither :file:`.coveragerc` nor :file:`.github/`, so
+:class:`TestTheConfiguredFloor` and :class:`TestTheGateInTheWorkflow` skip there,
+the second without PyYAML too.
 
 """
 
+import configparser
 import importlib.util
 import os
 import pathlib
@@ -30,6 +34,8 @@ import unittest
 from tests.project.test_ci_workflows import ROOT, needs_tree, needs_yaml, steps, workflow
 
 SCRIPT = os.path.join(ROOT, 'util', 'coverage_report.py')
+#: ``fail_under``: lorem/ measured 100.00% on CPython 3.11 and 3.15 (#166).
+FLOOR = 100
 #: The commit the coverage leg measured, and its base's, reversed.
 SHA = '1234567890abcdef1234567890abcdef12345678'
 BASE_SHA = SHA[::-1]
@@ -59,6 +65,21 @@ def script():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class TestTheConfiguredFloor(unittest.TestCase):
+    """:file:`.coveragerc`, the configuration coverage reads first."""
+
+    def test_the_coveragerc_sets_the_floor(self):
+        path = os.path.join(ROOT, '.coveragerc')
+        if not os.path.isfile(path):
+            if os.path.isfile(os.path.join(ROOT, 'PKG-INFO')):
+                self.skipTest('.coveragerc is not shipped in the source distribution')
+            self.fail('.coveragerc is missing')
+        config = configparser.ConfigParser(interpolation=None)
+        with open(path, encoding='utf-8') as file:
+            config.read_file(file)
+        self.assertEqual(config.getint('report', 'fail_under'), FLOOR)
 
 
 @unittest.skipIf(sys.version_info < (3, 7), 'util/coverage_report.py needs Python 3.7')
