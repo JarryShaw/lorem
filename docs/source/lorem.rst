@@ -24,14 +24,14 @@ entry:
 
    flowchart TD
        accTitle: lorem call flow
-       accDescr: Flowchart: get_word calls word, get_sentence calls sentence and get_paragraph calls paragraph. word, sentence and paragraph each build a LoremGenerator and call its gen_word, gen_sentence or gen_paragraph. gen_paragraph calls gen_sentence, gen_sentence calls gen_word, and gen_word draws the next word from the generator's pool.
+       accDescr: Flowchart: get_word and word each build a LoremGenerator and call its gen_word, get_sentence and sentence call its gen_sentence, and get_paragraph and paragraph call its gen_paragraph. gen_paragraph calls gen_sentence, gen_sentence calls gen_word, and gen_word draws the next word from the generator's pool.
 
-       GW["get_word()"] --> W["word()"]
-       GS["get_sentence()"] --> S["sentence()"]
-       GP["get_paragraph()"] --> P["paragraph()"]
-       W --> LW["LoremGenerator.gen_word()"]
-       S --> LS["LoremGenerator.gen_sentence()"]
-       P --> LP["LoremGenerator.gen_paragraph()"]
+       GW["get_word()"] --> LW["LoremGenerator.gen_word()"]
+       W["word()"] --> LW
+       GS["get_sentence()"] --> LS["LoremGenerator.gen_sentence()"]
+       S["sentence()"] --> LS
+       GP["get_paragraph()"] --> LP["LoremGenerator.gen_paragraph()"]
+       P["paragraph()"] --> LP
        LP --> LS
        LS --> LW
        LW --> POOL["LoremGenerator.pool"]

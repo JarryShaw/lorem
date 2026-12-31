@@ -105,8 +105,9 @@ class TestBadInput(unittest.TestCase):
                         func(count=count)
 
     def test_count_not_an_integer(self) -> None:
+        """A generator takes ``None`` as well (#186); a ``get_*`` function returns one string, so it does not."""
         for func in GENERATORS + GETTERS:
-            for count in (1.5, None, '3', [1, 2]):
+            for count in (1.5, '3', [1, 2]) + ((None,) if func in GETTERS else ()):
                 with self.subTest(func=func.__name__, count=count):
                     with self.assertRaisesRegex(TypeError, r'^count must be an integer, not '):
                         func(count=count)
@@ -150,13 +151,20 @@ class TestBadInput(unittest.TestCase):
                 generator.gen_word()
 
     def test_zero_draw(self) -> None:
-        """A paragraph's ``word_range`` or ``sentence_range`` that draws zero, or one of them below zero."""
+        """A paragraph's ``word_range`` or ``sentence_range`` that draws zero, or one of them below zero.
+
+        Each low bound is below one, so :func:`lorem.paragraph` warns on the call, and :func:`lorem.get_paragraph`
+        raises before it would (#187).
+
+        """
         message = r'^word_range drew {} and sentence_range drew {}, so the paragraphs have no words to draw from$'
         for ranges, drawn in ((((0, 0), (5, 5)), (0, 5)), (((4, 4), (0, 0)), (4, 0)), (((-1, -1), (2, 2)), (-1, 2))):
             kwargs = {'word_range': ranges[0], 'sentence_range': ranges[1]}
             with self.subTest(**kwargs):
+                with self.assertWarns(DeprecationWarning):
+                    paragraphs = lorem.paragraph(**kwargs)
                 with self.assertRaisesRegex(ValueError, message.format(*drawn)):
-                    next(lorem.paragraph(**kwargs))
+                    next(paragraphs)
                 with self.assertRaisesRegex(ValueError, message.format(*drawn)):
                     lorem.get_paragraph(**kwargs)
 
@@ -171,10 +179,13 @@ class TestBadInput(unittest.TestCase):
             with self.subTest(func=func.__name__):
                 self.assertEqual(func(count=0, sep=b''), b'')
         self.assertEqual(lorem.get_word(count=True, pool=['x']), 'x')
-        self.assertEqual(lorem.get_sentence(word_range=(0, 0), comma=(0, 0), pool=['x']), 'X.')
+        # A low bound below one warns (#187), and draws as before.
+        with self.assertWarns(DeprecationWarning):
+            self.assertEqual(lorem.get_sentence(word_range=(0, 0), comma=(0, 0), pool=['x']), 'X.')
         # Two ranges below zero still fill the word pool, so the paragraph draws as before.
-        self.assertEqual(lorem.get_paragraph(word_range=(-1, -1), sentence_range=(-1, -1), comma=(0, 0),
-                                             pool=['x']), 'X.')
+        with self.assertWarns(DeprecationWarning):
+            self.assertEqual(lorem.get_paragraph(word_range=(-1, -1), sentence_range=(-1, -1), comma=(0, 0),
+                                                 pool=['x']), 'X.')
 
 
 if __name__ == '__main__':

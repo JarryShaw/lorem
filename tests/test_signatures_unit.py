@@ -91,7 +91,7 @@ def call(name: str, extra: int) -> Any:
         generator = lorem.LoremGenerator(pool=('p', 'q', 'r'), dupe=2)
         return getattr(generator, name.split('.')[1])(*positional, **keywords)
     if name == 'LoremGenerator':
-        return list(islice(lorem.LoremGenerator(('p', 'q', 'r'), *positional, **keywords).pool, 6))
+        return list(islice(lorem.LoremGenerator(('p', 'q', 'r'), *positional, **keywords)._pool, 6))
     value = target(name)(2, *positional, **keywords)
     return value if isinstance(value, str) else list(islice(value, 3))
 
@@ -185,7 +185,7 @@ class TestPositionalWarns(unittest.TestCase):
                 lorem.get_word(1, '-')
 
     def test_docstrings_name_the_parameters(self) -> None:
-        """Each ``.. deprecated:: 1.4.0`` note names exactly the parameters its callable warns for."""
+        """Each ``.. deprecated:: 1.4.0`` note's first paragraph names exactly the parameters its callable warns for."""
         note = re.compile(r'^[ \t]*\.\. deprecated:: 1\.4\.0\n\n((?:[ \t]+\S[^\n]*\n)+)', re.M)
         for name in SIGNATURES:
             with self.subTest(name=name):
