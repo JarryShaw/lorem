@@ -72,30 +72,38 @@ python -m pip install -r docs/requirements.txt -e .
 python -m sphinx -b html -W -n docs/source /tmp/lorem-docs
 ```
 
+`make docs-autobuild` serves the pages and rebuilds them as `docs/source/` or `lorem/` changes,
+through `sphinx-autobuild` from the Pipfile.
+
 ## Coding Style
 
 [PEP 8](https://peps.python.org/pep-0008/) is the baseline, and the repository's own linters win
-where they differ from it, notably on line length: 120 for `pylint` and `pycodestyle`. lorem
-supports Python 3.5 and later, so its code and its tests keep to Python 3.5 syntax: no f-strings,
-no variable annotations, and string annotations where a hint names a newer type. Run the linters
-through the `Makefile`, which carries their flags, with `RUN=` emptying its `pipenv run` prefix
-outside pipenv:
+where they differ from it, notably on line length: 120 for `pylint` and `pycodestyle`, 100 for
+`isort`. lorem supports Python 3.5 and later, so its code and its tests keep to Python 3.5 syntax:
+no f-strings, no variable annotations, and string annotations where a hint names a newer type. Run
+the linters through the `Makefile`, which carries their flags, with `RUN=` emptying its
+`pipenv run` prefix outside pipenv:
 
 ```shell
+make isort        # import ordering over lorem/ and util/, in place
 make pycodestyle  # PEP 8 layout
 make pylint       # errors, warnings, refactoring and docstring style
 make mypy         # type checking over lorem/
+make mypy-types   # install the stub packages the last mypy run found missing
 make bandit       # security lint
 make vermin-ci    # minimum-Python-version check, against 3.5
 ```
 
-The `Lint` workflow runs these linters over `lorem/` on every pull request into `main` or `develop`.
+The `Lint` workflow runs `pycodestyle`, `pylint`, `mypy`, `bandit` and `vermin-ci` on every pull
+request into `main` or `develop`, through the same targets, with `RUN=`. The test suite runs `isort`
+instead: `tests/project/test_isort_clean.py` fails on an import `make isort` would move.
 **`pycodestyle` and `actionlint` block a merge**; `bandit`, `mypy`, `vermin` and `pylint` are
 advisory, with `continue-on-error`, so their findings annotate the run without failing it.
 `actionlint` lints the workflow YAML, so a change under `.github/` can turn `Lint` red.
 
-One trap: `make vermin` redirects its report into `temp/vermin.txt`, so when vermin fails, Make stops
-at the redirect with the report unread. `make vermin-ci` runs the same flags to stdout.
+One trap: `make vermin` redirects its report into `temp/vermin.txt`, so when vermin fails, Make
+stops at the redirect with the report unread. `make vermin-ci` runs the same flags to stdout, which
+is why CI uses it.
 
 ### Format of the Commit Message
 

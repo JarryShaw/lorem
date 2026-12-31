@@ -243,6 +243,14 @@ Format and Mechanics
    ``#NNN``, which GitHub links. A link into another repository keeps its URL, as does
    one to an issue, a pull request or a Discussion with a fragment, a further path or
    a suffix, such as a comment, a pull request's files or its ``.diff``, which no role
-   can express.
+   can express. :file:`tests/project/test_docs_issue_pr_roles_unit.py` fails on a bare
+   number, the URL of an issue, a pull request or a Discussion, in a link of any form
+   or on its own, or a role of the wrong kind in rendered text (:issue:`167`), taking
+   each number's kind from :file:`tests/project/issue_pr_roles_fixtures/kinds.json`,
+   a snapshot of the tracker's issues and pull requests. It skips a number above the
+   file's highest; at or below it, an ``:issue:`` or ``:pr:`` role fails on a number
+   the file records as the other kind or lacks, and a ``:discussion:`` role on one the
+   file records. ``python util/issue_pr_kinds.py`` rewrites the file, and the weekly
+   Issue and PR Kinds workflow proposes the rewrite (:doc:`../workflows`).
 *  **A Markdown link to a repository file is an absolute** ``blob/main`` **URL**, since
    PyPI resolves no relative link and should show released files.

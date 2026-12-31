@@ -76,7 +76,7 @@ The Coverage Floor and the No-Drop Gate
 (:issue:`137`, :doc:`../workflows`):
 
 *  **The floor** is ``fail_under`` in :file:`.coveragerc`'s ``[report]`` section,
-   where it sets one. The job fails a total below it.
+   100 (:issue:`166`). The job fails a total below it.
 *  **The no-drop gate** is that job's ``Compare with the base`` step, on the
    workflow's own pull request run: it measures the merge commit's first parent as
    ``test`` measured the head, and fails a lower total.

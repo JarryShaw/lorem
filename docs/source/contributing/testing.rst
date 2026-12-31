@@ -25,8 +25,10 @@ repository's own text -- these pages, :file:`docs/source/conf.py`,
 :file:`.readthedocs.yaml` -- or drive a :file:`util/` script, or the packaging
 metadata. Those importing no :mod:`lorem` are pins, whose answer does not vary by
 interpreter. Each skips, naming the file, where the source distribution leaves out
-what it reads. Those reading a workflow need PyYAML and skip without it, so CI runs
-them in Unit Tests' ``project-tests`` job (:ref:`project-pins`).
+what it reads. Those reading a workflow need PyYAML, the isort check isort, and the
+bump-version and Get Version tests packaging, and each skips without its package, so
+CI runs them in Unit Tests' ``project-tests`` job, which installs all three
+(:ref:`project-pins`).
 
 Building the Documentation
 --------------------------

@@ -224,13 +224,13 @@ with (:doc:`releasing`). Ruleset ``30925244`` leaves ``stable`` to the release A
 alone (`Stable Branch`_).
 
 *  ``Required checks passed``, Unit Tests' ``required-checks`` job, aggregates
-   ``changes``, ``test``, ``coverage``, ``project-tests``, ``docs`` and
-   ``sdist-tests``, since a ruleset matches check names literally and cannot name
-   every matrix leg. It runs on ``always()``, because GitHub counts a skipped required
-   check as passing, and accepts ``skipped`` from ``test`` and ``coverage`` only when
-   ``changes`` succeeded and called the diff docs-only. It leaves out ``test-ktlo``
-   and ``platforms``, which never block (`The KTLO Tier`_, `Windows and macOS`_), and
-   ``gate``, which runs only when called.
+   ``changes``, ``test``, ``coverage``, ``project-tests``, ``docs``, ``sdist-tests``,
+   ``installed-package`` and ``changelog``, since a ruleset matches check names
+   literally and cannot name every matrix leg. It runs on ``always()``, because GitHub
+   counts a skipped required check as passing, and accepts ``skipped`` from ``test``
+   and ``coverage`` only when ``changes`` succeeded and called the diff docs-only. It
+   leaves out ``test-ktlo`` and ``platforms``, which never block (`The KTLO Tier`_,
+   `Windows and macOS`_), and ``gate``, which runs only when called.
 *  **The supported Compat legs are required one by one**, because a job cannot
    ``needs:`` a job in another workflow file. A KTLO leg is named
    ``Compat Python 3.N (KTLO)``, which no required context matches.
@@ -247,7 +247,10 @@ Unit Tests
 **Unit Tests** runs the suite on every push to ``main`` and ``develop`` and every pull
 request into either. Each leg runs ``python -m unittest discover -s tests -t . -v``
 from the checkout with nothing installed, as the suite needs only the standard
-library (:doc:`testing`).
+library (:doc:`testing`). Every step that runs the tests runs them under
+:file:`util/cap_file_size.py`, which caps each file they write at 2 GiB, so a test
+writing without bound errors rather than filling the runner's disk (:issue:`166`);
+the Windows leg runs without it, as Windows has no ``RLIMIT_FSIZE``.
 
 Light Pull Requests
 ~~~~~~~~~~~~~~~~~~~
@@ -282,7 +285,8 @@ Coverage is measured in the ``latest`` leg of ``test``, under
 ``coverage run --parallel-mode``, over the whole suite. The ``coverage`` job combines
 the data with :file:`util/coverage_report.py`, which fails, posting no number, unless
 the data arrived, writes the total to the job summary, partial where the tests
-failed, and fails a total below ``fail_under`` where :file:`.coveragerc` sets one. On
+failed, and fails a total below :file:`.coveragerc`'s ``fail_under``, 100
+(:issue:`166`). On
 the workflow's own pull request run, its ``Compare with the base`` step measures the
 base, the merge commit's first parent, as ``test`` measured the head, and fails a
 lower total (:ref:`test-coverage`). A base with no :file:`tests/` directory predates
@@ -296,11 +300,13 @@ Project Tests
 ~~~~~~~~~~~~~
 
 The modules under :file:`tests/project/` run in every leg, with the unit tests, but
-those reading a workflow need PyYAML, which no leg installs, so they skip there.
+those reading a workflow need PyYAML, the isort check isort, and the bump-version
+and Get Version tests packaging, which no leg installs, so they skip there.
 ``project-tests`` runs :file:`tests/project/` once more, on ``latest`` with PyYAML,
-on every diff, and ``required-checks`` needs it. ``gate-only: true``, the input a
-calling workflow passes, runs the ``gate`` job alone instead: the full suite, with
-PyYAML, on ``latest``. GitHub Pages calls it so on a scheduled or manual run, and
+packaging and isort, on every diff, and ``required-checks`` needs it.
+``gate-only: true``, the input a calling workflow passes, runs the ``gate`` job alone
+instead: the full suite, with the same three, on ``latest``. GitHub Pages calls it so
+on a scheduled or manual run, and
 Create Release as its release test gate (`Create Release`_).
 
 ``docs``, ``Docs build``, builds the Sphinx project with ``-W -n`` on the pins of
@@ -314,6 +320,27 @@ Sdist Tests
 every diff. A test reading a file the sdist leaves out, such as one under
 :file:`docs/` or :file:`.github/`, fails there unless it skips, naming the file, as
 :file:`MANIFEST.in` says it does.
+
+Installed Package
+~~~~~~~~~~~~~~~~~
+
+``installed-package`` sees what the wheel, or pip's install from either
+distribution, leaves out, which no job importing a tree can (:issue:`166`). It builds
+the sdist and a wheel from it, as Create Release's ``pypi`` job does, installs each
+into a venv of its own outside the checkout, and :file:`util/installed_package.py`
+imports each install under ``-I`` from outside the tree and finds its
+:file:`py.typed`. It runs once, on ``latest``, on every diff, and ``required-checks``
+needs it.
+
+Changelog Drift
+~~~~~~~~~~~~~~~
+
+``changelog``, ``Changelog drift``, runs ``python util/changelog_md.py --check``, so
+a :file:`CHANGELOG.md` out of step with the newest entry under
+:file:`docs/source/changelog/` fails as a job of its own, with the diff
+(:issue:`166`). It runs on every diff, docs-only included, and ``required-checks``
+needs it. Under ``gate-only``, ``gate``'s full suite checks the same through
+:file:`tests/project/test_changelog_md.py`.
 
 Windows and macOS
 ~~~~~~~~~~~~~~~~~
@@ -353,9 +380,13 @@ KTLO legs are left out of the matrix there.
 Lint
 ----
 
-**Lint** runs the Python linters over :file:`lorem/`, then actionlint over the
-workflows, on every pull request into ``main`` or ``develop``, every Saturday and on
-dispatch. bandit, mypy, vermin and pylint are advisory, with ``continue-on-error``;
+**Lint** runs the Python linters over :file:`lorem/`, vermin over :file:`tests/`
+too, then actionlint over the workflows, on every pull request into ``main`` or
+``develop``, every Saturday and on dispatch. Each linter step runs its
+:file:`Makefile` target as ``make <target> RUN=``, so CI and a local run share its
+flags (:issue:`165`). Lint runs no isort:
+:file:`tests/project/test_isort_clean.py` fails on an import ``make isort`` would
+move. bandit, mypy, vermin and pylint are advisory, with ``continue-on-error``;
 pycodestyle and actionlint block a merge, and the workflow's header says how an
 advisory step is promoted. actionlint runs after the Python linters, so a finding
 skips none of them, and its ``-ignore`` flags hide the pinned release's false
@@ -609,8 +640,8 @@ the first three over each file under :file:`.github/workflows/`:
    the maintenance deploy key over ssh, which needs none. Python Versions' and Issue
    and PR Kinds' ``pr`` push with the release App's token after
    ``gh auth setup-git``, which makes :program:`gh` git's credential helper, reading
-   the token from ``GH_TOKEN`` rather than from disk. Stable Branch's ``mirror`` and Sync Develop's ``pr`` move their
-   branch through the API and push nothing.
+   the token from ``GH_TOKEN`` rather than from disk. Stable Branch's ``mirror`` and
+   Sync Develop's ``pr`` move their branch through the API and push nothing.
 *  **A cap on every job.** Each job that runs steps sets ``timeout-minutes``, where
    GitHub's default is six hours. A job-level ``uses:`` cannot take one, so it calls
    a workflow here held to the same rule.
@@ -635,10 +666,10 @@ Python Versions' ``pr``, Issue and PR Kinds' ``pr``, Sync Develop's ``pr`` and
 Stable Branch's ``mirror`` declare ``environment: release-app``, and Create Release's
 ``github`` declares ``github-release``, so the key reaches it only once the release is
 approved. Sync Develop's ``merge`` and Create Release's ``tag`` declare ``conda-tag``,
-for the deploy key they push with. GitHub gives an environment's secrets only to a job that names it.
-Where ``vars.RELEASE_APP_CLIENT_ID`` is unset, ``github`` spends ``GITHUB_TOKEN`` and
-the ``release-app`` jobs are skipped. A skipped job logs nothing, so a job that runs
-warns instead: the job each ``pr`` needs, from its ``Say why no pull request opens``
-step, and Stable Branch's ``explain``. Where the variable is set but ``release-app``
-holds no key, each job naming it warns from its ``Check for the release App's key``
-step and skips its other steps.
+for the deploy key they push with. GitHub gives an environment's secrets only to a
+job that names it. Where ``vars.RELEASE_APP_CLIENT_ID`` is unset, ``github`` spends
+``GITHUB_TOKEN`` and the ``release-app`` jobs are skipped. A skipped job logs
+nothing, so a job that runs warns instead: the job each ``pr`` needs, from its
+``Say why no pull request opens`` step, and Stable Branch's ``explain``. Where the
+variable is set but ``release-app`` holds no key, each job naming it warns from its
+``Check for the release App's key`` step and skips its other steps.
