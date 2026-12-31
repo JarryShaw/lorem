@@ -358,7 +358,7 @@ class TestTheProse(unittest.TestCase):
     def test_each_claim_is_rewritten_in_place_past_one_it_cannot_rewrite(self) -> None:
         """A value of another length moves no group after it, and a claim it cannot rewrite leaves the next to be."""
         facts = dict(FACTS, supported=['3.9', '3.10'], ktlo=['3.7', '3.8'], **{'pypy-supported': ['pypy3.10'],
-                                                                              'pypy-ktlo': ['pypy3.9']})
+                                                                               'pypy-ktlo': ['pypy3.9']})
         rewritten = ('CI blocks on CPython 3.9 through 3.10 and PyPy 3.10, and tests CPython 3.7 through 3.8 and PyPy '
                      '3.9 without blocking.')
         self.assertEqual(upv.apply_claims(self.SENTENCE, [self.CLAIM], facts), (rewritten, []))

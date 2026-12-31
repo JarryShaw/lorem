@@ -233,9 +233,10 @@ class TestTheRules(_Tree):
                       upv.commit_message(plan))
         self.drop_builds('3.11', 'linux', '26.04')
         [change] = self.plan()[0]['changes']
-        self.assertEqual((change['after'], change['reason']), ({'tier': 'ktlo', 'runner': 'ubuntu-24.04'},
-                         'end-of-life; setup-python builds it for ubuntu-24.04 but not for every image '
-                         '`ubuntu-latest` may mean'))
+        self.assertEqual((change['after'], change['reason']),
+                         ({'tier': 'ktlo', 'runner': 'ubuntu-24.04'},
+                          'end-of-life; setup-python builds it for ubuntu-24.04 but not for every image '
+                          '`ubuntu-latest` may mean'))
         self.drop_builds('3.11', 'linux')
         plan, texts = self.plan()
         [change] = plan['changes']

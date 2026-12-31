@@ -34,6 +34,7 @@ HAS_FURO = all(importlib.util.find_spec(name) is not None for name in ('sphinx',
 #: An SVG path's outline.
 PATH = re.compile(r'<path\b[^>]*\bd="(?P<d>[^"]+)"')
 
+
 def icons(release: str = '1.3.0', **environ: str) -> list[dict[str, Any]]:
     return conf_settings(release, **environ)['html_theme_options']['footer_icons']
 

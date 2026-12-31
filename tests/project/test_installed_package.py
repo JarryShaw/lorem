@@ -61,6 +61,7 @@ COMPLETE = '{}: lorem from {}, its 4 modules and py.typed\n'
 #: The same for a tree of one module, as lorem's is.
 SINGLE = '{}: lorem from {}, its 1 module and py.typed\n'
 
+
 def load_script():
     """:file:`util/installed_package.py`, which is a script and not a package."""
     spec = importlib.util.spec_from_file_location('installed_package', SCRIPT)
