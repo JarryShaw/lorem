@@ -2,27 +2,29 @@
 """Conda Dry Run (#138) runs Create Release's conda build and install test before the release, and publishes nothing.
 
 Create Release builds and install-tests the conda package only once its release is approved, so
-:file:`.github/workflows/conda-dry-run.yml` runs those jobs before: on a dispatch, and on a pull request changing
-what they read.
+:file:`.github/workflows/conda-dry-run.yml` runs those jobs before: called by Create Release, whose approval waits
+for it (#203), on a dispatch, and on a pull request changing what they read.
 
 * :class:`TestTheJobsAreCreateReleases`: each job is Create Release's job of the same id, compared whole, less each
   step checking the release tags, which name no commit before the release, and the outputs those steps write, less
-  its needs on the jobs no dry run has: the release test gate, the approval and ``tag``, and less the ``if:`` of
-  Create Release's ``python-versions``, which filters a ``workflow_run`` alone and holds on every event the dry run
-  runs on. A change to any key of any step of either copy fails here until the other follows. Neither copy of a job
-  or of any of its steps has another ``if:``, which the comparison passes when both carry it, but a checkout's
-  second attempt, which runs only where the first failed.
+  its needs on the jobs no dry run has: the release test gate, the approval and ``tag``, less the ``if:`` of
+  Create Release's ``python-versions``, which filters a ``workflow_run`` alone, holds on each event the dry run
+  runs on of its own, and precedes Create Release's call, and with its artifact renamed, as a called workflow
+  uploads into its caller's run. A change to any key of any step of either copy fails here until the other
+  follows. Neither copy of a job or of any of its steps has another ``if:``, which the comparison passes when both
+  carry it, but a checkout's second attempt, which runs only where the first failed.
 * :class:`TestItPublishesNothing`: nothing tags, pushes, uploads to an index or a release, posts, or refers to a
   secret or the job's token (by name, by index or whole) in a step, a job's other keys or the workflow's own, as its
   ``env:``; no job names an environment or passes on secrets, and each holds ``contents: read`` alone; its one upload
   is the artifact ``conda-test`` installs. The same scan finds each of Create Release's publishers, so it reads what
   it passes.
-* :class:`TestWhenItRuns`: a dispatch, and a pull request into any branch that changes a file the jobs read: the
-  recipe and the license file it names, :file:`pyproject.toml`, which the recipe's ``pip install .`` builds, the
-  module it takes ``__version__`` from, both workflows, and each file a checkout or a script of the jobs reads. The
-  filter passes over :file:`lorem/py.typed`, :file:`README.md` and :file:`MANIFEST.in`, which the build reads but
-  builds without, the docs and tests, and :file:`util/release_tags.py`, which only the tag checks run. A pull
-  request's runs supersede each other, and a dispatch's never.
+* :class:`TestWhenItRuns`: Create Release's call, a dispatch, and a pull request into any branch that changes a file
+  the jobs read: the recipe and the license file it names, :file:`pyproject.toml`, which the recipe's
+  ``pip install .`` builds, the module it takes ``__version__`` from, both workflows, and each file a checkout or a
+  script of the jobs reads. The filter passes over :file:`lorem/py.typed`, :file:`README.md` and
+  :file:`MANIFEST.in`, which the build reads but builds without, the docs and tests, and
+  :file:`util/release_tags.py`, which only the tag checks run. A pull request's runs supersede each other, and a
+  dispatch's never; a call keys on Create Release's run, outside Create Release's own group.
 
 The source distribution ships neither :file:`.github/` nor :file:`conda/`, so each skips there.
 
@@ -50,10 +52,15 @@ CHECK_STEP = workflows.CHECK_STEP
 #: the first attempt succeeded and fails its job where it fails too.
 RETRY = ('Retry the checkout', "${{ steps.checkout.outcome == 'failure' }}")
 #: The one job with an ``if:``, Create Release's ``python-versions``: it filters a ``workflow_run`` of Unit Tests,
-#: which never starts the dry run, and holds on each of :data:`DRY_EVENTS`.
+#: which never starts the dry run, holds on each of :data:`DRY_EVENTS`, and precedes :data:`CALLER`.
 FILTERED = 'python-versions'
-#: The events the dry run runs on.
+#: The events the dry run runs on of its own.
 DRY_EVENTS = ('workflow_dispatch', 'pull_request')
+#: Create Release's job calling the dry run (#203), and the dry run's trigger for that call.
+CALLER, CALLED = 'conda-dry-run', 'workflow_call'
+#: Create Release's artifact prefix and the dry run's: called, the dry run uploads into Create Release's run, so its
+#: package is named apart; :mod:`tests.project.test_artifact_attempts` holds a run's names apart.
+ARTIFACT = ('conda-package-', 'conda-dry-run-package-')
 #: What a step that tags, pushes, uploads to an index or a release, posts, or refers to a secret or the job's token
 #: (by name, by index or whole) runs or uses, a reference as :data:`workflows.READ` finds it.
 #: ``actions/upload-artifact`` is not one: its artifact stays in the run.
@@ -94,9 +101,20 @@ def strip_prefix(text, prefix):
     return text[len(prefix):] if text.startswith(prefix) else text
 
 
+def renamed(value):
+    """``value``, a part of a parsed workflow, with :data:`ARTIFACT`'s first prefix replaced by its second."""
+    if isinstance(value, str):
+        return value.replace(*ARTIFACT)
+    if isinstance(value, dict):
+        return {renamed(key): renamed(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [renamed(item) for item in value]
+    return value
+
+
 def shared(job, job_id=''):
     """Create Release's ``job`` as the dry run runs it: less its tag checks and the outputs they write, its needs on
-    :data:`RELEASE_ONLY`, and for :data:`FILTERED` its ``if:``."""
+    :data:`RELEASE_ONLY`, and for :data:`FILTERED` its ``if:``, its artifact :func:`renamed`."""
     job = copy.deepcopy(job)
     dropped = [step.get('id') for step in job['steps'] if step.get('run') == TAG_CHECK]
     job['steps'] = [step for step in job['steps'] if step.get('run') != TAG_CHECK]
@@ -107,7 +125,7 @@ def shared(job, job_id=''):
         job['needs'] = [name for name in workflows.needs(job) if name not in RELEASE_ONLY]
     if job_id == FILTERED:
         job.pop('if', None)
-    return job
+    return renamed(job)
 
 
 def publishes(value):
@@ -201,6 +219,12 @@ def step(job, name):
     return next(found for found in job['steps'] if found.get('name') == name)
 
 
+def group(spec, context):
+    """The concurrency group of ``spec``, a parsed workflow, in ``context``: a literal prefix and one expression."""
+    prefix, _, body = spec['concurrency']['group'].partition('${{')
+    return prefix + workflows.as_string(workflows.value(workflows.parse('${{' + body), context))
+
+
 class TestTheJobsAreCreateReleases(unittest.TestCase):
 
     def test_it_runs_the_shared_jobs_alone(self):
@@ -233,6 +257,21 @@ class TestTheJobsAreCreateReleases(unittest.TestCase):
         self.assertEqual(checks, {'python-versions': [], 'version_check': [CHECK_STEP], 'conda-build': [CHECK_STEP],
                                   'conda-test': []})
 
+    def test_the_rename_reaches_the_artifact_alone(self):
+        """:func:`renamed` changes the upload's name, the download's pattern and the step picking the attempt, and
+        nothing else of a shared job."""
+        release = workflow(RELEASE)['jobs']
+        changed = ['{}: {}'.format(job_id, each.get('name')) for job_id in SHARED for each in release[job_id]['steps']
+                   if renamed(each) != each]
+        self.assertEqual(changed, ['conda-build: Upload the conda package', 'conda-test: Download the conda package',
+                                   "conda-test: Pick the latest attempt's package"])
+        for job_id in SHARED:
+            with self.subTest(job=job_id):
+                rest = {key: value for key, value in release[job_id].items() if key != 'steps'}
+                self.assertEqual(renamed(rest), rest)
+        upload = step(workflow(NAME)['jobs']['conda-build'], 'Upload the conda package')
+        self.assertEqual(upload['with']['name'], ARTIFACT[1] + '${{ github.run_attempt }}')
+
     def test_no_job_or_step_has_an_if(self):
         """:func:`shared` copies an ``if:`` whole, so the same one in both passes the comparison.
 
@@ -251,15 +290,22 @@ class TestTheJobsAreCreateReleases(unittest.TestCase):
                 self.assertEqual(found, [])
 
     def test_the_one_job_if_left_out_holds_on_the_dry_runs_events(self):
-        """Create Release's ``python-versions`` skips a ``workflow_run`` that releases nothing, and holds on each
-        event the dry run runs on, so leaving it out drops nothing the dry run would skip."""
-        condition = workflow(RELEASE)['jobs'][FILTERED]['if']
+        """Create Release's ``python-versions`` skips a ``workflow_run`` that releases nothing, holds on each event
+        the dry run runs on of its own, and precedes Create Release's call, through jobs calling no status-check
+        function, so leaving it out drops nothing the dry run would skip."""
+        release = workflow(RELEASE)['jobs']
+        condition = release[FILTERED]['if']
         self.assertIn('workflow_run', condition)
-        self.assertEqual(set(workflow(NAME)['on']), set(DRY_EVENTS))
+        self.assertEqual(set(workflow(NAME)['on']), set(DRY_EVENTS) | {CALLED})
         for event in DRY_EVENTS:
             with self.subTest(event=event):
                 self.assertTrue(workflows.holds(condition, {'github': {'event_name': event, 'sha': 'f' * 40,
                                                                        'event': {}}}))
+        path = workflows.closure(release, CALLER)
+        self.assertIn(FILTERED, path)
+        for job_id in sorted((path | {CALLER}) - {FILTERED}):
+            with self.subTest(job=job_id):
+                self.assertIsNone(workflows.STATUS_CHECK.search(str(release[job_id].get('if', ''))))
 
     def test_only_the_tag_checks_outputs_are_left_out(self):
         """``version_check``'s ``LOREM_TAG_EXISTS`` comes from its tag check, which the dry run drops."""
@@ -376,12 +422,17 @@ class TestItPublishesNothing(unittest.TestCase):
 
 class TestWhenItRuns(unittest.TestCase):
 
-    def test_a_dispatch_or_a_pull_request_into_any_branch(self):
-        """No input, as a dispatch only builds, and no branch filter, so a stacked pull request runs it too."""
+    def test_a_call_a_dispatch_or_a_pull_request_into_any_branch(self):
+        """No input, as a dispatch only builds and Create Release's call passes nothing, and no branch filter, so a
+        stacked pull request runs it too."""
         on = workflow(NAME)['on']
-        self.assertEqual(set(on), {'pull_request', 'workflow_dispatch'})
+        self.assertEqual(set(on), {'pull_request', 'workflow_dispatch', CALLED})
         self.assertIsNone(on['workflow_dispatch'])
+        self.assertIsNone(on[CALLED])
         self.assertEqual(list(on['pull_request']), ['paths'])
+        caller = workflow(RELEASE)['jobs'][CALLER]
+        self.assertEqual(caller['uses'], './.github/workflows/' + NAME)
+        self.assertFalse({'with', 'secrets'} & set(caller))
 
     def test_the_filter_names_every_file_the_jobs_read(self):
         spec = workflow(NAME)
@@ -421,6 +472,20 @@ class TestWhenItRuns(unittest.TestCase):
             'group': "conda-dry-run-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
             'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
         })
+
+    def test_a_call_keys_on_create_releases_run_outside_its_group(self):
+        """Called, the group reads Create Release's context, which holds no ``pull_request``: it keys on that run's
+        id and never cancels, and it is never Create Release's own group, where it would wait behind its caller."""
+        dry, release = workflow(NAME), workflow(RELEASE)
+        self.assertNotIn('pull_request', release['on'])
+        for contexts in ({}, {'event_name': 'workflow_dispatch', 'ref': 'refs/heads/main'},
+                         {'event_name': 'workflow_dispatch', 'ref': 'refs/heads/develop'},
+                         {'event_name': 'workflow_run', 'ref': 'refs/heads/main'}):
+            with self.subTest(**contexts):
+                context = workflows.context(run_id='104', **contexts)
+                self.assertEqual(group(dry, context), 'conda-dry-run-104')
+                self.assertNotEqual(group(dry, context), group(release, context))
+                self.assertFalse(workflows.holds(dry['concurrency']['cancel-in-progress'], context))
 
 
 if __name__ == '__main__':

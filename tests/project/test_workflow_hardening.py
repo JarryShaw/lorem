@@ -6,9 +6,10 @@ them, so a workflow added there is held to them all.
 
 * :class:`TestPermissions`: each declares top-level ``permissions:``, so no job
   inherits the repository default. Unit Tests is a reusable workflow whose
-  callers grant ``contents: read``, so no job of it asks for more, and Coverage
-  Comment grants nothing at the top and its job only ``actions: read`` and
-  ``pull-requests: write``.
+  callers grant ``contents: read``, so no job of it asks for more, and each call
+  of a workflow here grants every scope a job of it asks, as GitHub refuses a
+  called job asking more (#203). Coverage Comment grants nothing at the top and
+  its job only ``actions: read`` and ``pull-requests: write``.
 * :class:`TestUntrustedInput`: no ``run:`` splices an expression into its shell
   text, which a branch name or an artifact could turn into code; values reach
   scripts through ``env:``. No checkout keeps its token in the repository's git
@@ -95,6 +96,8 @@ PULL_REQUEST_TARGET = frozenset({'milestone.yml', 'project-status.yml'})
 LOCAL = './.github/workflows/'
 #: An expression, ``${{ ... }}``.
 EXPRESSION = re.compile(r'\$\{\{')
+#: Each level a scope takes, from the least.
+LEVELS = ('none', 'read', 'write')
 #: The marker Coverage Comment finds its own comment by.
 MARKER = '<!-- lorem-coverage-report -->'
 #: The action that loads the deploy key into an agent the rest of its job shares.
@@ -248,6 +251,28 @@ def dispatch_problems(found: dict[str, dict[str, Any]]) -> list[str]:
     return bad
 
 
+def scopes(spec: dict[str, Any], job: dict[str, Any]) -> dict[str, str]:
+    """The scopes ``job`` of ``spec`` declares, or ``spec``'s own where it declares none."""
+    return dict(job.get('permissions', spec.get('permissions')) or {})
+
+
+def ungranted(found: dict[str, dict[str, Any]]) -> list[str]:
+    """Each scope a called job of ``found`` asks for above what its caller's job grants."""
+    bad = []
+    for name, spec in sorted(found.items()):
+        for job_id, job in (spec.get('jobs') or {}).items():
+            target = str(job.get('uses', ''))
+            if not target.startswith(LOCAL):
+                continue
+            granted, callee = scopes(spec, job), found[target.removeprefix(LOCAL)]
+            for called_id, called in (callee.get('jobs') or {}).items():
+                for scope, level in sorted(scopes(callee, called).items()):
+                    if LEVELS.index(level) > LEVELS.index(granted.get(scope, 'none')):
+                        bad.append(f"{name}'s {job_id} grants {scope}: {granted.get(scope, 'none')}, and "
+                                   f"{target.removeprefix(LOCAL)}'s {called_id} asks {level}")
+    return bad
+
+
 def setting(name: str, *path: str | int, value: Any) -> Callable[[dict[str, dict[str, Any]]], None]:
     """A fault: set ``path`` of workflow ``name``, keys and list indices, to ``value``, or delete it where ``value``
     is :data:`None`."""
@@ -291,6 +316,28 @@ class TestPermissions(unittest.TestCase):
                 with self.subTest(workflow=name, job=job_id):
                     scopes = job.get('permissions', workflow(name)['permissions'])
                     self.assertNotIn('write', dict(scopes).values())
+
+    def test_each_call_grants_what_its_called_jobs_ask(self) -> None:
+        self.assertEqual(ungranted(specs()), [])
+
+    def test_the_scan_finds_each_call_and_its_faults(self) -> None:
+        """Not vacuous: Create Release calls Unit Tests and Conda Dry Run, and GitHub Pages Unit Tests."""
+        calls = sorted((name, job['uses'].removeprefix(LOCAL)) for name, spec in specs().items()
+                       for job in spec['jobs'].values() if str(job.get('uses', '')).startswith(LOCAL))
+        self.assertEqual(calls, [('create-release.yml', 'conda-dry-run.yml'), ('create-release.yml', 'unit-tests.yml'),
+                                 ('deploy-pages.yml', 'unit-tests.yml')])
+        caught(self, ungranted, {
+            "Create Release's conda-dry-run granting nothing": setting(
+                'create-release.yml', 'jobs', 'conda-dry-run', 'permissions', value={}),
+            "Create Release's conda-dry-run granting no scope of its own": setting(
+                'create-release.yml', 'jobs', 'conda-dry-run', 'permissions', value=None),
+            "Conda Dry Run's conda-test asking a write": setting(
+                'conda-dry-run.yml', 'jobs', 'conda-test', 'permissions', value={'contents': 'write'}),
+            "Conda Dry Run's conda-build asking another scope": setting(
+                'conda-dry-run.yml', 'jobs', 'conda-build', 'permissions', 'actions', value='read'),
+            "Create Release's gate granting nothing": setting(
+                'create-release.yml', 'jobs', 'unit-tests', 'permissions', value={'contents': 'none'}),
+        })
 
     def test_the_coverage_comment_job_writes_pull_requests_alone(self) -> None:
         jobs = workflow('coverage-comment.yml')['jobs']

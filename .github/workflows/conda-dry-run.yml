@@ -1,10 +1,15 @@
 name: Conda Dry Run
 
 # Create Release's conda build and install test, before a release, publishing
-# nothing (#138). Its jobs are Create Release's `python-versions`,
-# `version_check`, `conda-build` and `conda-test`, less the steps checking the
-# release tags, which name no commit before the release, and less the jobs no
-# dry run has: the release test gate, `github`'s approval and `tag`.
+# nothing (#138). Create Release calls it as its `conda-dry-run` job, which
+# `github` needs, so the release's approval is requested only once it passes
+# (#203). Its jobs are Create Release's `python-versions`, `version_check`,
+# `conda-build` and `conda-test`, less the steps checking the release tags,
+# which name no commit before the release, and less the jobs no dry run has:
+# the release test gate, `github`'s approval and `tag`. Its artifact is named
+# `conda-dry-run-package-<attempt>`, as a called workflow uploads into its
+# caller's run, where Create Release's conda jobs upload and read
+# `conda-package-<attempt>`.
 # tests/project/test_ci_conda_dry_run.py holds each job to Create Release's, so
 # an edit to one goes in both, and an `if:` on a job or step in neither but the
 # checkout's second attempt, which runs only when the first fails. Nothing, in
@@ -39,18 +44,26 @@ on:
       - util/release_conda.py
   # On the commit to be tagged, before the tag.
   workflow_dispatch:
+  # Create Release's `conda-dry-run`. A called workflow's github context is its
+  # caller's, so each checkout reads the commit Create Release releases.
+  workflow_call:
 
 # No scopes for a job without `permissions:` of its own. Each job has one.
 permissions: {}
 
 # Only a pull request's runs are superseded, as in the validation workflows: a
 # group shared by dispatches would drop a pending one when another joins it.
+# Called, it keys on Create Release's run id, as Create Release runs on no
+# pull request, and the prefix keeps it out of its caller's group, where it
+# would wait behind its caller.
 concurrency:
   group: conda-dry-run-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Create Release's: `latest`, and the `conda-test` axis.
+  # Create Release's: `latest`, and the `conda-test` axis. Its `if:`, which
+  # filters a `workflow_run`, is left out: Create Release calls this workflow
+  # only past its own `python-versions`.
   python-versions:
     name: Read the Python versions
     runs-on: ubuntu-latest
@@ -135,8 +148,9 @@ jobs:
           EOF
           cat "$GITHUB_OUTPUT"
 
-  # Create Release's, less its tag check, on the dispatched commit or a pull
-  # request's merge commit. It uploads its package as the run's artifact alone.
+  # Create Release's, less its tag check, on the dispatched commit, a pull
+  # request's merge commit, or the commit Create Release releases. It uploads
+  # its package as the run's artifact alone.
   conda-build:
     name: Conda build
     runs-on: ubuntu-latest
@@ -180,14 +194,14 @@ jobs:
           LOREM_PYTHON_VERSION: ${{ needs.python-versions.outputs.latest }}
         run: python util/release_conda.py build
 
-      # The file `conda-test` installs and `conda` publishes. The default
-      # retention, so that a re-run of `conda` still finds it. Named by attempt:
-      # a re-run's upload lands beside the earlier attempt's, and a download by
-      # name takes the higher artifact id, which need not be the newer upload.
+      # The file `conda-test` installs. Named by attempt: a re-run's upload
+      # lands beside the earlier attempt's, and a download by name takes the
+      # higher artifact id, which need not be the newer upload. Named apart
+      # from Create Release's, whose run it uploads into when called.
       - name: Upload the conda package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: conda-package-${{ github.run_attempt }}
+          name: conda-dry-run-package-${{ github.run_attempt }}
           path: ${{ steps.conda_build.outputs.packages }}
           if-no-files-found: error
 
@@ -218,7 +232,7 @@ jobs:
       - name: Download the conda package
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: conda-package-*
+          pattern: conda-dry-run-package-*
           path: conda-download
 
       # The highest attempt's up to this run's, whether this attempt re-ran
@@ -230,9 +244,9 @@ jobs:
         run: |
           dir=conda-download
           attempt=0
-          for part in conda-download/conda-package-*/; do
+          for part in conda-download/conda-dry-run-package-*/; do
             n=${part%/}
-            n=${n##*/conda-package-}
+            n=${n##*/conda-dry-run-package-}
             case "$n" in
               ''|*[!0-9]*) continue ;;
             esac

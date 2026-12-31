@@ -2,11 +2,12 @@
 """Create Release (#138): :file:`.github/workflows/create-release.yml` publishes nothing ungated, unapproved or off
 its commit, and the release credentials reach only the jobs naming their environment.
 
-* :class:`TestTheGates`: every publisher needs the release test gate and ``github``, whose approval in
-  ``github-release`` is the only one, through jobs whose ``if:`` calls no status-check function, so GitHub's
-  implicit ``success()`` holds each until both have succeeded. A ``.devN`` version, the release App's push of the
-  tag ``github`` created, and a ``workflow_run`` whose version is tagged already skip the gate and ``github``, and
-  so everything after them.
+* :class:`TestTheGates`: every publisher needs the release test gate, the conda dry run and ``github``, whose
+  approval in ``github-release`` is the only one, through jobs whose ``if:`` calls no status-check function, so
+  GitHub's implicit ``success()`` holds each until all three have succeeded, and ``github`` asks for its approval
+  only once the gate and the dry run have (#203). A ``.devN`` version, the release App's push of the tag
+  ``github`` created, and a ``workflow_run`` whose version is tagged already skip the gate, the dry run and
+  ``github``, and so everything after them.
 * :class:`TestTheWorkflowRun`: a ``workflow_run`` of Unit Tests goes ahead only for a green push run of ``main``
   that tested ``github.sha``; any other skips every job, ``release_status`` included.
 * :class:`TestOneCommit`: every job checks out ``github.sha``, and each publisher checks that the tags it publishes
@@ -418,22 +419,26 @@ SKIP_TAGGED = {'LOREM_SKIP_TAGGED': 'true'}
 CREATED_STEP = "Check the created tag names this run's commit"
 TARGET = "${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run') && github.sha || '' }}"
 UNTAGGED_EVENTS = "${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}"
-#: Each job's ``needs``: what it reads, and for a publisher the gate and the approval. ``conda-build`` and
-#: ``conda`` check the ``conda-<version>+0`` that ``tag`` pushes; ``conda`` publishes the package ``conda-build``
-#: built once every ``conda-test`` leg installed it.
+#: Each job's ``needs``: what it reads, and for a publisher the gate and the approval, which waits for the conda dry
+#: run too. ``conda-build`` and ``conda`` check the ``conda-<version>+0`` that ``tag`` pushes; ``conda`` publishes
+#: the package ``conda-build`` built once every ``conda-test`` leg installed it.
 NEEDS = {
     'python-versions': set(),
     'version_check': {'python-versions'},
     'unit-tests': {'version_check'},
-    'github': {'unit-tests', 'version_check'},
+    'conda-dry-run': {'version_check'},
+    'github': {'conda-dry-run', 'unit-tests', 'version_check'},
     'tag': {'github', 'unit-tests', 'version_check'},
     'pypi': {'github', 'python-versions', 'unit-tests', 'version_check'},
     'conda-build': {'github', 'python-versions', 'tag', 'unit-tests', 'version_check'},
     'conda-test': {'conda-build', 'python-versions', 'version_check'},
     'conda': {'conda-build', 'conda-test', 'github', 'tag', 'unit-tests', 'version_check'},
-    'release_status': {'version_check', 'unit-tests', 'github', 'tag', 'pypi', 'conda-build', 'conda-test', 'conda'},
+    'release_status': {'version_check', 'unit-tests', 'conda-dry-run', 'github', 'tag', 'pypi', 'conda-build',
+                       'conda-test', 'conda'},
 }
-REPORTED = ('version_check', 'unit-tests') + tuple(PUBLISHERS) + ('conda-build', 'conda-test')
+REPORTED = ('version_check', 'unit-tests', 'conda-dry-run') + tuple(PUBLISHERS) + ('conda-build', 'conda-test')
+#: The jobs sharing the gate's ``if:``: the gate, the conda dry run and ``github``.
+GATED_JOBS = ('unit-tests', 'conda-dry-run', 'github')
 GATE_IF = ("${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' && "
            "!(github.event_name == 'push' && github.actor_id == vars.RELEASE_APP_BOT_ID) && "
            "(github.event_name != 'workflow_run' || needs.version_check.outputs.LOREM_TAG_EXISTS == 'false') }}")
@@ -506,7 +511,7 @@ class TestTheGates(unittest.TestCase):
         for name in PUBLISHERS:
             with self.subTest(job=name):
                 path = {name} | closure(spec, name)
-                self.assertLessEqual({'unit-tests', 'version_check', 'github'}, path)
+                self.assertLessEqual({'unit-tests', 'conda-dry-run', 'version_check', 'github'}, path)
                 for job in path - {'python-versions'}:
                     self.assertIsNone(STATUS_CHECK.search(str(spec[job].get('if', ''))), job)
 
@@ -519,7 +524,7 @@ class TestTheGates(unittest.TestCase):
 
     def test_a_dev_release_skips_the_gate_and_github(self):
         spec = jobs()
-        for name in ('unit-tests', 'github'):
+        for name in GATED_JOBS:
             with self.subTest(job=name):
                 self.assertEqual(spec[name]['if'], GATE_IF)
         for name in ('tag', 'pypi', 'conda-build', 'conda-test', 'conda'):
@@ -559,6 +564,18 @@ class TestTheGates(unittest.TestCase):
         self.assertEqual(gate['needs'], ['version_check'])
         self.assertEqual(gate['permissions'], {'contents': 'read'})
         self.assertNotIn('secrets', gate)
+
+    def test_the_approval_waits_for_the_conda_dry_run(self):
+        """#203: ``github`` needs Conda Dry Run, called as the gate calls Unit Tests, so the approval is requested
+        only once the conda package built and installed on every platform."""
+        spec = jobs()
+        dry = spec['conda-dry-run']
+        self.assertEqual(dry['uses'], './.github/workflows/conda-dry-run.yml')
+        self.assertEqual({key: dry.get(key) for key in ('needs', 'if', 'permissions')},
+                         {key: spec['unit-tests'][key] for key in ('needs', 'if', 'permissions')})
+        self.assertFalse({'with', 'secrets', 'environment'} & set(dry))
+        self.assertIn('conda-dry-run', needs(spec['github']))
+        self.assertIn('workflow_call', load('conda-dry-run.yml')['on'])
 
     def test_each_secret_is_read_by_one_publisher(self):
         """By name, by index or whole, in a step, a job's other keys or the workflow's own."""
@@ -648,7 +665,7 @@ class TestTheWorkflowRun(unittest.TestCase):
         job = jobs()['version_check']
         self.assertEqual(step(job, CHECK_STEP)['id'], 'tags')
         self.assertEqual(job['outputs']['LOREM_TAG_EXISTS'], '${{ steps.tags.outputs.LOREM_TAG_EXISTS }}')
-        for job_id in ('unit-tests', 'github'):
+        for job_id in GATED_JOBS:
             with self.subTest(job=job_id):
                 self.assertIn('needs.version_check.outputs.LOREM_TAG_EXISTS', jobs()[job_id]['if'])
 
@@ -1144,7 +1161,7 @@ class TestSecretEnvironments(unittest.TestCase):
     def test_no_reusable_workflow_holds_a_write_scope(self):
         """A called workflow's token is its caller's, so no workflow taking ``workflow_call`` asks to write."""
         called = [name for name, spec in self.specs.items() if 'workflow_call' in (spec['on'] or {})]
-        self.assertEqual(called, ['unit-tests.yml'])
+        self.assertEqual(called, ['conda-dry-run.yml', 'unit-tests.yml'])
         for name in called:
             spec = self.specs[name]
             scopes = [spec.get('permissions')] + [job.get('permissions') for job in spec['jobs'].values()]
