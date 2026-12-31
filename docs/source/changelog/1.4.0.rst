@@ -143,8 +143,8 @@ Packaging
   every Python from 3.5 to 3.15, where they stopped at 3.8, and the CPython and PyPy
   implementations (:issue:`136`).
 
-* The source distribution carries the test suite, ``tests/``, where it carried
-  ``test_lorem.py``, beside ``CHANGELOG.md``, ``CITATION.cff`` and the changelog pages
+* The source distribution carries ``CHANGELOG.md``, ``CITATION.cff``, the changelog
+  pages and the test suite, ``tests/``, in place of ``test_lorem.py``
   (:issue:`136`, :issue:`140`).
 
 * The ``docs`` extra installs ``sphinxext-opengraph``, where it named

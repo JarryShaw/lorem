@@ -56,7 +56,7 @@
 
 - PyPI shows the README as the package's description, where it showed `setup.py`'s docstring, whose usage gave `v0.1.0`'s signatures, and its *Changelog* link reaches this changelog, where it reached the GitHub releases. The classifiers name every Python from 3.5 to 3.15, where they stopped at 3.8, and the CPython and PyPy implementations ([#136](https://github.com/JarryShaw/lorem/issues/136)).
 
-- The source distribution carries the test suite, `tests/`, where it carried `test_lorem.py`, beside `CHANGELOG.md`, `CITATION.cff` and the changelog pages ([#136](https://github.com/JarryShaw/lorem/issues/136), [#140](https://github.com/JarryShaw/lorem/issues/140)).
+- The source distribution carries `CHANGELOG.md`, `CITATION.cff`, the changelog pages and the test suite, `tests/`, in place of `test_lorem.py` ([#136](https://github.com/JarryShaw/lorem/issues/136), [#140](https://github.com/JarryShaw/lorem/issues/140)).
 
 - The `docs` extra installs `sphinxext-opengraph`, where it named `sphinx-opengraph`, adds `sphinxcontrib-mermaid`, and requires Sphinx 9.0 or later ([#136](https://github.com/JarryShaw/lorem/issues/136)).
 

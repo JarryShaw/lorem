@@ -1,7 +1,8 @@
 1.3.0 -- 2023-04-23
 ===================
 
-*Reconstructed from the git history and the GitHub Release.*
+*Reconstructed from the git history, the GitHub Release and the jarryshaw conda
+channel.*
 
 ``pool`` moved after the other parameters, so positional calls read as they did
 before 1.2.0, packaging moved to ``pyproject.toml``, and the first conda package.
