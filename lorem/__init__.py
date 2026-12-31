@@ -29,13 +29,13 @@ The :mod:`lorem` module provides two different ways for getting random words.
 
    .. code-block:: python
 
-      word(count=1, func=None, args=(), kwargs={}, *, pool=_TEXT) -> Iterator[str]
+      word(count=1, *, func=None, args=(), kwargs={}, pool=_TEXT) -> Iterator[str]
 
 2. :func:`get_word` -- return random words
 
    .. code-block:: python
 
-      get_word(count=1, sep=' ', func=None, args=(), kwargs={}, pool=_TEXT) -> str
+      get_word(count=1, *, sep=' ', func=None, args=(), kwargs={}, pool=_TEXT) -> str
 
 Get Random Sentences
 --------------------
@@ -46,13 +46,13 @@ The :mod:`lorem` module provides two different ways for getting random sentences
 
    .. code-block:: python
 
-      sentence(count=1, comma=(0, 2), word_range=(4, 8), *, pool=_TEXT) -> Iterator[str]
+      sentence(count=1, *, comma=(0, 2), word_range=(4, 8), pool=_TEXT) -> Iterator[str]
 
 2. :func:`get_sentence` -- return random sentences
 
    .. code-block:: python
 
-      get_sentence(count=1, sep=' ', comma=(0, 2), word_range=(4, 8), *, pool=_TEXT) -> str
+      get_sentence(count=1, *, sep=' ', comma=(0, 2), word_range=(4, 8), pool=_TEXT) -> str
 
 Get Random Paragraphs
 ---------------------
@@ -63,18 +63,17 @@ The :mod:`lorem` module provides two different ways for getting random paragraph
 
    .. code-block:: python
 
-      paragraph(count=1, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10), *,
+      paragraph(count=1, *, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10),
                 pool=_TEXT) -> Iterator[str]
 
 2. :func:`get_paragraph` -- return random paragraphs
 
    .. code-block:: python
 
-      get_paragraph(count=1, sep=os.linesep, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10), *,
+      get_paragraph(count=1, *, sep=os.linesep, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10),
                     pool=_TEXT) -> str
 
 """
-import functools
 import inspect
 import itertools
 import operator
@@ -82,8 +81,7 @@ import os
 import random
 import warnings
 from collections.abc import Sequence, Sized
-from typing import (Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple, TypeVar, Union,
-                    cast)
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple, Union
 
 __all__ = [
     'LoremGenerator',
@@ -102,9 +100,6 @@ _TEXT = ('ad', 'adipiscing', 'aliqua', 'aliquip', 'amet', 'anim', 'aute', 'cillu
          'laborum', 'lorem', 'magna', 'minim', 'mollit', 'nisi', 'non', 'nostrud', 'nulla',
          'occaecat', 'officia', 'pariatur', 'proident', 'qui', 'quis', 'reprehenderit', 'sed',
          'sint', 'sit', 'sunt', 'tempor', 'ullamco', 'ut', 'velit', 'veniam', 'voluptate')
-
-#: A function or method :func:`_deprecate_positional` wraps.
-_F = TypeVar('_F', bound=Callable[..., Any])
 
 
 def _random_cycle(iterable: Iterable[Any]) -> Iterator[Any]:
@@ -212,7 +207,7 @@ def _warn_changes(name: str, pool: Any = None, word_range: Any = None, sentence_
 
 
 def _warn_unless_lorem(messages: List[str]) -> None:
-    """Warn ``messages``, unless the method calling this was called by lorem itself, past its positional wrapper.
+    """Warn ``messages``, unless the method calling this was called by lorem itself.
 
     lorem passes a method the ranges its own caller gave, and warned for already (:issue:`187`). A call from
     anywhere else warns, a subclass's override included, and so does every call where no frame can be read.
@@ -221,11 +216,8 @@ def _warn_unless_lorem(messages: List[str]) -> None:
     if not messages:
         return
     frame = inspect.currentframe()
-    for _ in range(2):  # the method, then its caller or the positional wrapper between
+    for _ in range(2):  # the method, then its caller
         frame = frame.f_back if frame is not None else None
-    # NOTE: lorem's only function named `wrapper` is the one _deprecate_positional() returns.
-    while frame is not None and frame.f_globals is globals() and frame.f_code.co_name == 'wrapper':
-        frame = frame.f_back
     if frame is not None and frame.f_globals is globals():
         return
     for message in messages:
@@ -246,37 +238,6 @@ def _warn_capital(first: Optional[str], text: str) -> None:
                   'only its first letter, giving {!r}'.format(first, text, kept))
 
 
-def _deprecate_positional(keep: int = 1) -> Callable[[_F], _F]:
-    """Warn with :exc:`DeprecationWarning` when a call passes a parameter after the first ``keep`` by position.
-
-    ``keep`` counts ``self`` and the primary input. The wrapper keeps the function's signature, for
-    :func:`inspect.signature` through ``__wrapped__`` and for a type checker through ``_F``, so the deprecation is
-    runtime-only (:issue:`179`). The warning is attributed to the caller, so it names the line to change, and only
-    a call that binds warns, so one raising :exc:`TypeError` raises it alone, even under ``-W error``.
-
-    """
-    def decorate(func: _F) -> _F:
-        signature = inspect.signature(func)
-        params = list(signature.parameters)
-        name = '{}.{}()'.format(func.__module__, func.__qualname__.replace('.__init__', ''))
-
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            names = params[keep:len(args)]
-            if names:
-                try:
-                    signature.bind(*args, **kwargs)
-                except TypeError:
-                    pass  # func raises it, unwarned
-                else:
-                    warnings.warn('passing {} to {} by position is deprecated; lorem 2.0.0 makes {} keyword-only'
-                                  .format(', '.join(map(repr, names)), name, 'it' if len(names) == 1 else 'them'),
-                                  DeprecationWarning, stacklevel=2)
-            return func(*args, **kwargs)
-        return cast(_F, wrapper)
-    return decorate
-
-
 class LoremGenerator:
     """Generate random words.
 
@@ -288,10 +249,12 @@ class LoremGenerator:
 
     .. deprecated:: 1.4.0
 
-       Passing ``dupe`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes it keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``dupe`` as a keyword-only parameter, so passing it by position raises :exc:`TypeError`.
 
     """
 
@@ -307,8 +270,7 @@ class LoremGenerator:
         _warn('reading lorem.LoremGenerator.pool is deprecated; lorem 2.0.0 makes it private')
         return self._pool
 
-    @_deprecate_positional(keep=2)
-    def __init__(self, pool: Iterable[str] = _TEXT, dupe: int = 1) -> None:
+    def __init__(self, pool: Iterable[str] = _TEXT, *, dupe: int = 1) -> None:
         self._text = pool
         self._pool = self._gen_pool(dupe)
         #: The word :meth:`gen_word` drew last, before ``func``, which :meth:`gen_sentence` reads (:issue:`187`).
@@ -336,8 +298,7 @@ class LoremGenerator:
                 yield text
             random.shuffle(pool)
 
-    @_deprecate_positional()
-    def gen_word(self,  # pylint: disable=dangerous-default-value
+    def gen_word(self, *,  # pylint: disable=dangerous-default-value
                  func: Optional[Union[str, Callable[..., str]]] = None,
                  args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {}) -> str:
         """Generate random word.
@@ -358,10 +319,10 @@ class LoremGenerator:
 
            Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
 
-        .. deprecated:: 1.4.0
+        .. versionchanged:: 2.0.0
 
-           Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 2.0.0
-           makes them keyword-only.
+           Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises
+           :exc:`TypeError`.
 
         """
         # NOTE: an overridden or patched `pool` is read, as before; this one's own is read past its warning.
@@ -378,8 +339,7 @@ class LoremGenerator:
                 text = func(text, *args, **kwargs)
         return text
 
-    @_deprecate_positional()
-    def gen_sentence(self, comma: Tuple[int, int],
+    def gen_sentence(self, *, comma: Tuple[int, int],
                      word_range: Tuple[int, int]) -> str:
         """Generate random sentence.
 
@@ -402,15 +362,17 @@ class LoremGenerator:
 
         .. deprecated:: 1.4.0
 
-           Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes
-           them keyword-only.
-
            A ``word_range`` whose low bound is below 1 emits a :exc:`DeprecationWarning`; 2.0.0 gives every
            clause at least one word.
 
            A sentence whose first word has a capital after its first letter emits a
            :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
            as ``Iphone``); 2.0.0 capitalises only the first letter.
+
+        .. versionchanged:: 2.0.0
+
+           Takes ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
+           :exc:`TypeError`.
 
         """
         self._drawn = None
@@ -430,8 +392,7 @@ class LoremGenerator:
         _warn_unless_lorem(_changes('LoremGenerator.gen_sentence', word_range=word_range))
         return text + '.'
 
-    @_deprecate_positional()
-    def gen_paragraph(self, comma: Tuple[int, int],
+    def gen_paragraph(self, *, comma: Tuple[int, int],
                       word_range: Tuple[int, int],
                       sentence_range: Tuple[int, int]) -> str:
         """Generate random paragraph.
@@ -457,9 +418,6 @@ class LoremGenerator:
 
         .. deprecated:: 1.4.0
 
-           Passing ``comma``, ``word_range`` or ``sentence_range`` by position emits a
-           :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
-
            A ``word_range`` or ``sentence_range`` whose low bound is below 1 emits a
            :exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low bound
            of 1 or more.
@@ -467,6 +425,11 @@ class LoremGenerator:
            A sentence whose first word has a capital after its first letter emits a
            :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
            as ``Iphone``); 2.0.0 capitalises only the first letter.
+
+        .. versionchanged:: 2.0.0
+
+           Takes ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing one by
+           position raises :exc:`TypeError`.
 
         """
         text = self.gen_sentence(comma=comma, word_range=word_range)
@@ -481,10 +444,9 @@ class LoremGenerator:
 _POOL = vars(LoremGenerator)['pool']
 
 
-@_deprecate_positional()
 # pylint: disable-next=dangerous-default-value
-def word(count: Optional[int] = 1, func: Optional[Union[str, Callable[..., str]]] = None,
-         args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {}, *,
+def word(count: Optional[int] = 1, *, func: Optional[Union[str, Callable[..., str]]] = None,
+         args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {},
          pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over random words indefinitely, repeating ``count`` of them in order, or drawing afresh.
 
@@ -537,11 +499,13 @@ def word(count: Optional[int] = 1, func: Optional[Union[str, Callable[..., str]]
 
     .. deprecated:: 1.4.0
 
-       Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes
-       them keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises
+       :exc:`TypeError`.
 
     """
     if count is not None:
@@ -570,9 +534,8 @@ def _word(count: Optional[int], func: Optional[Union[str, Callable[..., str]]], 
     return generate()
 
 
-@_deprecate_positional()
-def sentence(count: Optional[int] = 1, comma: Tuple[int, int] = (0, 2),
-             word_range: Tuple[int, int] = (4, 8), *,
+def sentence(count: Optional[int] = 1, *, comma: Tuple[int, int] = (0, 2),
+             word_range: Tuple[int, int] = (4, 8),
              pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over random sentences indefinitely, repeating ``count`` of them in random order, or drawing afresh.
 
@@ -622,9 +585,6 @@ def sentence(count: Optional[int] = 1, comma: Tuple[int, int] = (0, 2),
 
     .. deprecated:: 1.4.0
 
-       Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes them
-       keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
@@ -634,6 +594,11 @@ def sentence(count: Optional[int] = 1, comma: Tuple[int, int] = (0, 2),
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
+       :exc:`TypeError`.
 
     """
     if count is not None:
@@ -660,10 +625,9 @@ def _sentence(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[in
     return generate()
 
 
-@_deprecate_positional()
-def paragraph(count: Optional[int] = 1, comma: Tuple[int, int] = (0, 2),
+def paragraph(count: Optional[int] = 1, *, comma: Tuple[int, int] = (0, 2),
               word_range: Tuple[int, int] = (4, 8),
-              sentence_range: Tuple[int, int] = (5, 10), *,
+              sentence_range: Tuple[int, int] = (5, 10),
               pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over random paragraphs indefinitely, repeating ``count`` of them in random order, or drawing afresh.
 
@@ -723,9 +687,6 @@ def paragraph(count: Optional[int] = 1, comma: Tuple[int, int] = (0, 2),
 
     .. deprecated:: 1.4.0
 
-       Passing ``comma``, ``word_range`` or ``sentence_range`` by position emits a
-       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
@@ -736,6 +697,11 @@ def paragraph(count: Optional[int] = 1, comma: Tuple[int, int] = (0, 2),
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing one by
+       position raises :exc:`TypeError`.
 
     """
     if count is not None:
@@ -768,9 +734,8 @@ def _paragraph(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[i
     return generate()
 
 
-@_deprecate_positional()
 # pylint: disable-next=dangerous-default-value
-def get_word(count: Union[int, Tuple[int, int]] = 1,
+def get_word(count: Union[int, Tuple[int, int]] = 1, *,
              sep: str = ' ',
              func: Optional[Union[str, Callable[..., str]]] = None,
              args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {},
@@ -829,11 +794,13 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
 
     .. deprecated:: 1.4.0
 
-       Passing ``sep``, ``func``, ``args``, ``kwargs`` or ``pool`` by position emits a
-       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``sep``, ``func``, ``args``, ``kwargs`` and ``pool`` as keyword-only parameters, so passing one by
+       position raises :exc:`TypeError`.
 
     """
     count = _draw_count(count)
@@ -842,11 +809,10 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
     return text
 
 
-@_deprecate_positional()
-def get_sentence(count: Union[int, Tuple[int, int]] = 1,
+def get_sentence(count: Union[int, Tuple[int, int]] = 1, *,
                  sep: str = ' ',
                  comma: Tuple[int, int] = (0, 2),
-                 word_range: Tuple[int, int] = (4, 8), *,
+                 word_range: Tuple[int, int] = (4, 8),
                  pool: Iterable[str] = _TEXT) -> str:
     """Return random sentences.
 
@@ -894,9 +860,6 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
 
     .. deprecated:: 1.4.0
 
-       Passing ``sep``, ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0
-       makes them keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
@@ -906,6 +869,11 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``sep``, ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
+       :exc:`TypeError`.
 
     """
     count = _draw_count(count)
@@ -917,12 +885,11 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
     return text
 
 
-@_deprecate_positional()
-def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
+def get_paragraph(count: Union[int, Tuple[int, int]] = 1, *,
                   sep: str = os.linesep,
                   comma: Tuple[int, int] = (0, 2),
                   word_range: Tuple[int, int] = (4, 8),
-                  sentence_range: Tuple[int, int] = (5, 10), *,
+                  sentence_range: Tuple[int, int] = (5, 10),
                   pool: Iterable[str] = _TEXT) -> str:
     r"""Return random paragraphs.
 
@@ -980,9 +947,6 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
 
     .. deprecated:: 1.4.0
 
-       Passing ``sep``, ``comma``, ``word_range`` or ``sentence_range`` by position emits a
-       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
-
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
@@ -993,6 +957,11 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``sep``, ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing
+       one by position raises :exc:`TypeError`.
 
     """
     count = _draw_count(count)

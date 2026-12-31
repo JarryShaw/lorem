@@ -236,14 +236,14 @@ class TestCapital(Recording):
 class Bang(lorem.LoremGenerator):
     """Each sentence ends in ``!``."""
 
-    def gen_sentence(self, comma: Tuple[int, int], word_range: Tuple[int, int]) -> str:
+    def gen_sentence(self, *, comma: Tuple[int, int], word_range: Tuple[int, int]) -> str:
         return super().gen_sentence(comma=comma, word_range=word_range)[:-1] + '!'
 
 
 class Upper(lorem.LoremGenerator):
     """Each word in capitals."""
 
-    def gen_word(self, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
+    def gen_word(self, *, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
         return super().gen_word(func=func, args=args, kwargs=kwargs or {}).upper()
 
 
@@ -266,7 +266,7 @@ class Spy(lorem.LoremGenerator):
 class Fixed(lorem.LoremGenerator):
     """A sentence's first word of its own, which draws nothing."""
 
-    def gen_word(self, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
+    def gen_word(self, *, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
         if func == 'capitalize':
             return 'Iphone'
         return super().gen_word(func=func, args=args, kwargs=kwargs or {})
@@ -324,6 +324,22 @@ class TestDispatch(Recording):
         _, messages = self.record(lambda: lorem.LoremGenerator().gen_paragraph(comma=(0, 0), word_range=(0, 1),
                                                                                sentence_range=(3, 3)))
         self.assertEqual(messages, [range_message('LoremGenerator.gen_paragraph', 'word_range')])
+
+    def test_lorem_skips_its_own_calls_and_warns_for_a_users(self) -> None:
+        """A range lorem passes a method on warns nothing more, and one a user passes warns at the user's line."""
+        generator = lorem.LoremGenerator()
+        sentence = range_message('LoremGenerator.gen_sentence', 'word_range')
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            line = inspect.currentframe().f_lineno + 1
+            generator.gen_sentence(comma=(0, 0), word_range=(0, 1))
+            generator.gen_paragraph(comma=(0, 0), word_range=(0, 1), sentence_range=(3, 3))
+            sentences = lorem.sentence(count=None, word_range=(0, 1))
+            list(islice(sentences, 3))
+        self.assertEqual([(str(warning.message), warning.lineno) for warning in caught],
+                         [(sentence, line), (range_message('LoremGenerator.gen_paragraph', 'word_range'), line + 1),
+                          (range_message('sentence', 'word_range'), line + 2)])
+        self.assertTrue(all(os.path.samefile(warning.filename, __file__) for warning in caught))
 
     def test_no_frame_warns_more_not_less(self) -> None:
         """Where no frame can be read, lorem's own call warns too, attributed to lorem."""
@@ -413,7 +429,7 @@ class TestDocs(unittest.TestCase):
             with self.subTest(target=doc.splitlines()[0]):
                 head, _, note = doc.partition('.. deprecated:: 1.4.0')
                 self.assertNotIn('.. deprecated::', note)
-                note = ' '.join(note.split())
+                note = ' '.join(note.split('\n.. ')[0].split())
                 self.assertEqual({change for change, text in self.NOTES.items() if text in note}, expected)
                 self.assertFalse(any(text in ' '.join(head.split()) for text in self.NOTES.values()))
 
