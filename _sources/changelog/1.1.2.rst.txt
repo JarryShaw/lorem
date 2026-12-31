@@ -1,0 +1,10 @@
+1.1.2 -- 2020-02-15
+===================
+
+*Reconstructed from the git history and the GitHub Release.*
+
+Sphinx documentation, on Read the Docs. The package behaves as 1.1.1 does. The
+``v0.1.2`` tag marks the same code under a mistyped version.
+
+* **Added** -- Sphinx documentation, built from docstrings rewritten in
+  reStructuredText.

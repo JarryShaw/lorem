@@ -1,23 +1,56 @@
-.. lorem documentation master file, created by
-   sphinx-quickstart on Sat Feb 15 10:18:25 2020.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
+.. The root document carries the root ``toctree`` directives, which populate the
+   global sidebar on every page.
 
-Pythonic Lorem Ipsum Generator
-==============================
+======================================
+lorem - Pythonic Lorem Ipsum Generator
+======================================
+
+lorem is an open source Python library that generates lorem ipsum placeholder
+text -- words, sentences and paragraphs -- from the words of the original passage,
+or from a word pool of your own.
+
+.. important::
+
+   lorem supports **Python 3.5** or later. CI blocks on the Pythons that are not
+   end-of-life and runs the older ones as non-blocking legs (:ref:`process`).
+
+.. .. contents::
+..    :depth: 2
+..    :local:
 
 .. toctree::
-   :maxdepth: 3
+   :maxdepth: 1
+   :caption: API Reference
+   :hidden:
 
    lorem
-   test_lorem
 
-In publishing and graphic design, lorem ipsum is a placeholder text commonly
-used to demonstrate the visual form of a document or a typeface without
-relying on meaningful content.
+.. toctree::
+   :maxdepth: 1
+   :caption: Changelog
+   :hidden:
 
-The :mod:`lorem` module provides a generic access to generating the lorem ipsum
-text from its very original text::
+   changelog
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Contributing
+   :hidden:
+
+   contributing/testing
+   contributing/conventions/index
+   contributing/releasing
+   contributing/workflows
+   contributing/maintenance
+
+About
+=====
+
+In publishing and graphic design, lorem ipsum is a placeholder text commonly used
+to demonstrate the visual form of a document or a typeface without relying on
+meaningful content. :mod:`lorem` draws its words from the original passage:
+
+.. code-block:: text
 
    Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod
    tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim
@@ -27,62 +60,84 @@ text from its very original text::
    cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id
    est laborum.
 
-Usage of the :mod:`lorem` module is rather simple. Depending on your needs, the
-:mod:`lorem` module provides generation of *words*, *sentences*, and
-*paragraphs*.
+Each kind of text has a generator, which yields without end, and a function that
+joins a number of them into one string:
 
-Get Random Words
-----------------
+.. list-table::
+   :header-rows: 1
 
-The :mod:`lorem` module provides two different ways for getting random words.
+   * - Text
+     - Generator
+     - String
+   * - words
+     - :func:`~lorem.word`
+     - :func:`~lorem.get_word`
+   * - sentences
+     - :func:`~lorem.sentence`
+     - :func:`~lorem.get_sentence`
+   * - paragraphs
+     - :func:`~lorem.paragraph`
+     - :func:`~lorem.get_paragraph`
 
-1. :func:`~lorem.word` -- generate a list of random words
+.. code-block:: python
 
-   .. code-block:: python
+   import itertools
+   import lorem
 
-      def word(count=1, func=None, args=(), kwargs={}) -> Iterator[str]: ...
+   lorem.get_sentence(count=2)                            # two sentences, joined by a space
+   lorem.get_word(count=(3, 5), func='upper')             # three to five upper-cased words
+   list(itertools.islice(lorem.paragraph(), 3))           # one paragraph, three times over
+   lorem.get_word(count=4, pool=['spam', 'ham', 'eggs'])  # words of your own
 
-2. :func:`~lorem.get_word` -- return random words
+How the functions build on each other is drawn on :doc:`lorem`.
 
-   .. code-block:: python
+Installation
+============
 
-      def get_word(count=1, sep=' ', func=None, args=(), kwargs={}) -> str: ...
+Install the current version from PyPI:
 
-Get Random Sentences
---------------------
+.. code-block:: shell
 
-The :mod:`lorem` module provides two different ways for getting random sentences.
+   pip install python-lorem
 
-1. :func:`~lorem.sentence` -- generate a list of random sentences
+Or the development version from the repository's ``develop`` branch (a plain
+clone is the released ``main``):
 
-   .. code-block:: python
+.. code-block:: shell
 
-      def sentence(count=1, comma=(0, 2), word_range=(4, 8)) -> Iterator[str]: ...
+   git clone -b develop https://github.com/JarryShaw/lorem.git
+   cd lorem
+   pip install -e .
 
-2. :func:`~lorem.get_sentence` -- return random sentences
+From conda:
 
-   .. code-block:: python
+.. code-block:: shell
 
-      def get_sentence(count=1, sep=' ', comma=(0, 2), word_range=(4, 8)) -> Union[str]: ...
+   conda install -c jarryshaw lorem
 
-Get Random Paragraphs
----------------------
+.. _extras:
 
-The :mod:`lorem` module provides two different ways for getting random paragraphs.
+Extras
+------
 
-1. :func:`~lorem.paragraph` -- generate a list of random paragraphs
+The extras are for working on :mod:`lorem` itself, installed from a clone as
+``pip install -e '.[docs]'``:
 
-   .. code-block:: python
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 46
 
-      def paragraph(count=1, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10)) -> Iterator[str]: ...
+   * - Extra
+     - Installs
+     - For
+   * - ``docs``
+     - ``Sphinx>=9.0``, ``furo``, ``sphinx-autodoc-typehints``,
+       ``sphinxext-opengraph``, ``sphinx-copybutton`` and ``sphinxcontrib-mermaid``
+     - building these docs
 
-2. :func:`~lorem.get_paragraph` -- return random paragraphs
+The test suite needs nothing beyond the standard library (:doc:`contributing/testing`).
 
-   .. code-block:: python
-
-      def get_paragraph(count=1, sep=os.linesep, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10)) -> Union[str]: ...
-
-Indices and tables
+Indices and Tables
 ==================
 
 * :ref:`genindex`

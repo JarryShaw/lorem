@@ -1,0 +1,1307 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta property="og:title" content="Maintenance Workflow" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://jarryshaw.github.io/lorem/contributing/maintenance.html" />
+<meta property="og:site_name" content="lorem" />
+<meta property="og:description" content="Actors and Roles:,,, Actor, Responsible for, Never,,, Owner, Rulings and merges, given in GitHub comments on the issue or pull request. Merges, tags and releases are the owner’s alone., Asked to de..." />
+<meta name="description" content="Actors and Roles:,,, Actor, Responsible for, Never,,, Owner, Rulings and merges, given in GitHub comments on the issue or pull request. Merges, tags and releases are the owner’s alone., Asked to de..." />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="prev" title="GitHub Actions Workflows" href="workflows.html">
+        <link rel="canonical" href="https://jarryshaw.github.io/lorem/contributing/maintenance.html">
+        <link rel="prefetch" href="../_static/Lorem.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/Lorem.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Maintenance Workflow - lorem</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/mermaid.css?v=10b7d883" />
+    <link rel="stylesheet" type="text/css" href="../_static/versions.css?v=8271b9ab" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --font-stack: Georgia, serif;
+  --font-stack--monospace: 'Consolas', 'Menlo', 'DejaVu Sans Mono', 'Bitstream Vera Sans Mono', monospace;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --font-stack: Georgia, serif;
+  --font-stack--monospace: 'Consolas', 'Menlo', 'DejaVu Sans Mono', 'Bitstream Vera Sans Mono', monospace;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --font-stack: Georgia, serif;
+  --font-stack--monospace: 'Consolas', 'Menlo', 'DejaVu Sans Mono', 'Bitstream Vera Sans Mono', monospace;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">lorem</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/Lorem.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">lorem</span>
+  
+</a><nav class="sidebar-versions" aria-label="Documentation versions">
+  <p>Version <strong>1.4.0a1 (stable)</strong></p>
+  <ul>
+    <li><a href="https://lorem.jarryshaw.me/en/stable/contributing/maintenance.html">stable</a></li>
+    <li><a href="https://lorem.jarryshaw.me/en/latest/contributing/maintenance.html">latest (develop)</a></li>
+    <li><a href="../changelog.html">all releases</a></li>
+  </ul>
+  <p class="sidebar-versions-note">latest and each release are on Read the Docs</p>
+</nav><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../lorem.html">Lorem Ipsum Generator</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.4.0.html">1.4.0 – unreleased</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.1.2.html">1.1.2 – 2020-02-15</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.1.1.html">1.1.1 – 2019-10-06</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.1.0.html">1.1.0 – 2019-10-06</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/1.0.0.html">1.0.0 – 2019-09-27</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="conventions/process.html">Running the Repository</a></li>
+<li class="toctree-l2"><a class="reference internal" href="conventions/documentation.html">Writing the Documentation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="conventions/test-coverage.html">Testing a Change</a></li>
+<li class="toctree-l2"><a class="reference internal" href="conventions/public-signatures.html">Public Signatures</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="releasing.html">Release Process</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workflows.html">GitHub Actions Workflows</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Maintenance Workflow</a></li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/JarryShaw/lorem/blob/main/docs/source/contributing/maintenance.rst?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/JarryShaw/lorem/edit/main/docs/source/contributing/maintenance.rst" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="maintenance-workflow">
+<span id="id1"></span><h1>Maintenance Workflow<a class="headerlink" href="#maintenance-workflow" title="Link to this heading">¶</a></h1>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>Between releases a <strong>coordinator</strong> session maintains the repository: it sweeps the
+board, project <code class="docutils literal notranslate"><span class="pre">lorem</span></code> (<code class="docutils literal notranslate"><span class="pre">#4</span></code>), dispatches agents to do the work, verifies what
+they return, and, but for a worker’s own branch and pull request, alone writes to
+GitHub. lorem is run as DictDumper and PyPCAPKit are (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>), and a rule
+here that names no issue is carried over from DictDumper’s page of the same name.
+This page is that loop, as a brief another agent can take over. The labels are on
+<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>, CI on <a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a> and the release on <a class="reference internal" href="releasing.html"><span class="doc">Release Process</span></a>.</p>
+</div>
+<section id="actors-and-roles">
+<h2>Actors and Roles<a class="headerlink" href="#actors-and-roles" title="Link to this heading">¶</a></h2>
+<pre  class="mermaid">
+        flowchart TD
+    accTitle: Maintenance actors
+    accDescr: Flowchart: the owner comments and merges on GitHub, which the coordinator reads on every sweep, and to which it posts comments, labels and links and pushes direct changes. A worker briefed by the coordinator pushes a branch, opens a pull request and reports back, or hands a direct change back as local commits. The coordinator gives a read-only reviewer on another model the head sha and claims to test, and the reviewer returns a verdict. GitHub Actions answers GitHub's push and pull request events with check runs and reports.
+
+    OWNER[&quot;Owner&lt;br/&gt;rules and merges&quot;]
+    GH[&quot;GitHub&lt;br/&gt;issues, pull requests, labels&quot;]
+    COORD[&quot;Coordinator&lt;br/&gt;main thread&quot;]
+    WORKER[&quot;Worker&lt;br/&gt;up to three issues,&lt;br/&gt;one worktree&quot;]
+    REVIEW[&quot;Reviewer&lt;br/&gt;another model, read-only&quot;]
+    CI[&quot;GitHub Actions&quot;]
+
+    OWNER --&gt;|&quot;comments, merges&quot;| GH
+    GH --&gt;|&quot;every channel,&lt;br/&gt;every sweep&quot;| COORD
+    COORD --&gt;|&quot;brief&quot;| WORKER
+    WORKER --&gt;|&quot;branch push,&lt;br/&gt;pull request&quot;| GH
+    WORKER --&gt;|&quot;report, or a&lt;br/&gt;direct change's&lt;br/&gt;local commits&quot;| COORD
+    COORD --&gt;|&quot;head sha,&lt;br/&gt;claims to test&quot;| REVIEW
+    REVIEW --&gt;|&quot;verdict&quot;| COORD
+    COORD --&gt;|&quot;direct pushes,&lt;br/&gt;comments,&lt;br/&gt;labels, links&quot;| GH
+    GH --&gt;|&quot;push and pull&lt;br/&gt;request events&quot;| CI
+    CI --&gt;|&quot;check runs,&lt;br/&gt;reports&quot;| GH
+    CI ~~~ COORD
+    REVIEW ~~~ WORKER
+    </pre><div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 14.0%" />
+<col style="width: 46.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Actor</p></th>
+<th class="head"><p>Responsible for</p></th>
+<th class="head"><p>Never</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Owner</p></td>
+<td><p>Rulings and merges, given in GitHub comments on the issue or pull request.
+Merges, tags and releases are the owner’s alone.</p></td>
+<td><p>Asked to decide in the session: a question goes on the item it concerns.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Coordinator</p></td>
+<td><p>The session’s main thread. Runs the sweep below, dispatches, verifies every
+agent claim before acting on it, and <strong>alone</strong> sets labels, links issues,
+posts comments and pushes straight to <code class="docutils literal notranslate"><span class="pre">main</span></code> or <code class="docutils literal notranslate"><span class="pre">develop</span></code>.</p></td>
+<td><p>Does the hands-on work itself, or merges, tags or releases. The exception is a
+nit in a pull request body or commit message, which it fixes itself.</p></td>
+</tr>
+<tr class="row-even"><td><p>Worker</p></td>
+<td><p>One issue, or a same-lane pair (<a class="reference internal" href="#the-pull-request-lifecycle">The Pull Request Lifecycle</a>), in its own
+worktree, ending in one commit pushed to its own branch, its pull request
+opened, and a report; a direct change stops at its local commits.</p></td>
+<td><p>Pushes anywhere but its own branch, labels, links, comments, edits the
+changelog outside the release’s central changelog pull request or
+<a class="reference internal" href="#maintenance-direct-changes"><span class="std std-ref">a direct change</span></a> fixing a nit in it, or
+spawns agents of its own.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Reviewer</p></td>
+<td><p>A cross-review of one head on a model other than the author’s, read-only,
+returning a verdict.</p></td>
+<td><p>Edits, commits or pushes.</p></td>
+</tr>
+<tr class="row-even"><td><p>CI</p></td>
+<td><p>The workflows on <a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>, read at job level.</p></td>
+<td><p>Settles readiness by itself: green is necessary, not sufficient.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>The coordinator writes to GitHub as a GitHub App</strong>, the agent App, installed on this
+repository alone and a bypass actor on the <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">develop</span> <span class="pre">branch</span></code> and
+<code class="docutils literal notranslate"><span class="pre">release</span> <span class="pre">tags</span></code> rulesets, though not on <code class="docutils literal notranslate"><span class="pre">main</span> <span class="pre">history</span></code> and <code class="docutils literal notranslate"><span class="pre">develop</span> <span class="pre">history</span></code>,
+which refuse a force-push or a deletion (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/131">#131</a>). Its
+comments, labels, issues and pull requests, its cancels and re-runs of Actions runs,
+and its pushes, to <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">develop</span></code> or a pull request’s branch, go out as
+<code class="docutils literal notranslate"><span class="pre">lorem-agent[bot]</span></code>, so a reader tells its posts from the owner’s by their author.
+Every commit the coordinator or an agent writes names the bot as author and
+committer. The coordinator acts with an installation token minted on its host from
+the App’s private key, which never leaves the host. Labels are set by hand, so no
+agent reads them as automation. The coordinator knows its own posts by their ids,
+which it records.</p>
+</section>
+<section id="the-board-sweep">
+<h2>The Board Sweep<a class="headerlink" href="#the-board-sweep" title="Link to this heading">¶</a></h2>
+<p>Each sweep runs its reads before it reports: a report of <em>nothing changed</em> is honest
+only once that sweep’s enumeration has returned.</p>
+<ol class="arabic simple">
+<li><p><strong>Read every channel first</strong>: the repository’s issue and pull request comments of
+the last day, and each open pull request’s inline comments and review bodies. A
+comment whose id is neither the coordinator’s own nor already handled is unhandled,
+whatever a watermark says; a watermark advanced to the coordinator’s own post ids
+has skipped rulings. On a ruling, run <a class="reference internal" href="#the-decision-loop">The Decision Loop</a>.</p></li>
+<li><p><strong>Enumerate, never remember.</strong> List every pull request, with <code class="docutils literal notranslate"><span class="pre">state</span></code> and
+<code class="docutils literal notranslate"><span class="pre">mergedAt</span></code>, and every open issue of the milestone, on every sweep.</p></li>
+<li><p><strong>Labels.</strong> Every open issue carries one state label, or the legal pair; an issue
+with none is a gap to close. Re-check each <code class="docutils literal notranslate"><span class="pre">blocked</span></code> issue’s condition, and on the
+sweep it clears, swap the label and dispatch. Strip state and <code class="docutils literal notranslate"><span class="pre">review:</span></code> labels
+from closed items.</p></li>
+<li><p><strong>A new pull request</strong>: the coordinator gives it its type label (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>)
+once it opens, whoever opened it – Sync Develop from <code class="docutils literal notranslate"><span class="pre">sync/main</span></code> and Python
+Versions from <code class="docutils literal notranslate"><span class="pre">bot/python-versions</span></code> included – except Dependabot’s, which take
+no type label, only the labels Dependabot puts on them. <strong>A worker’s</strong>: check its
+base is <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release
+upkeep, and <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), its head
+sha, and that its diff touches only the files its brief gave it; set its
+milestone; link each issue it closes (<a class="reference internal" href="#label-state-machines">Label State Machines</a>); set
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">running</span></code> for the cross-review begun on the worker’s first sha,
+dispatching one on its head where none was begun. <strong>A fix round’s squashed push</strong>,
+once verified, takes the delta verdict held for it where its
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">patch-id</span> <span class="pre">--stable</span></code> matches the stack that verdict reviewed. Otherwise it gets
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">running</span></code> while the delta review begun on the round’s first sha is still
+in flight, dispatching one on its head where none was begun, and
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code> once that review has ended, whether its verdict was held for
+another stack or it ended without one, so the next wave reviews the pushed head.</p></li>
+<li><p><strong>A verdict landed</strong>: swap to <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">good-to-go</span></code> or <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">needs-changes</span></code>
+where the pushed patch’s <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">patch-id</span> <span class="pre">--stable</span></code> matches the reviewed stack’s,
+and to <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code> where it does not, as when the head holds commits the
+review never read, so the next wave reviews the head; a fix round’s delta verdict
+that lands before the round’s squashed push is held for that push. <strong>Read the
+head’s checks at job level before calling it ready</strong>: a red job means it is not,
+whatever the verdict, but for Unit Tests’ <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> and <code class="docutils literal notranslate"><span class="pre">platforms</span></code> legs,
+which are non-blocking (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>): a red one holds no pull request, and is
+named and fixed in a change of its own. A failed <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> step leaves its leg
+green, so read the <code class="docutils literal notranslate"><span class="pre">KTLO</span> <span class="pre">summary</span></code> warnings too.
+A <code class="docutils literal notranslate"><span class="pre">NEEDS</span> <span class="pre">CHANGES</span></code> that takes <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">needs-changes</span></code> goes back to the original
+worker, which holds its context, and the pull request’s CI runs are cancelled
+(<a class="reference internal" href="#after-a-merge">After a Merge</a>); one on a stack the pushed patch does not match only takes
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code>, cancelling nothing. <strong>A review whose reviewer
+ended without a verdict</strong>, or was stopped past its budget, returns the label to
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code>, so the next wave dispatches one afresh on the head. During a
+fix round the label stays the verdict the round began from, so a delta review that
+ends so leaves it there until the round’s squashed push, which takes
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code>.</p></li>
+<li><p><strong>A merge into</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code> <strong>or</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="reference internal" href="#after-a-merge">After a Merge</a>).</p></li>
+<li><p><strong>CI</strong>: read <code class="docutils literal notranslate"><span class="pre">main</span></code>’s and <code class="docutils literal notranslate"><span class="pre">develop</span></code>’s runs at job level, and fix a red one on
+the same sweep: straight to it where
+<a class="reference internal" href="#maintenance-direct-changes"><span class="std std-ref">a direct change</span></a> is allowed, and through a pull
+request otherwise. A run cancelled as superseded (<a class="reference internal" href="#after-a-merge">After a Merge</a>) needs no fix.</p></li>
+<li><p><strong>Dispatch the next wave</strong> that the throttles allow: a reviewer for each pull
+request at <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code> on its head, moving its label to
+<code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">running</span></code>; a worker for each <code class="docutils literal notranslate"><span class="pre">pending</span></code> issue or same-lane pair, and for
+each <code class="docutils literal notranslate"><span class="pre">blocked</span></code> follow-up whose parent pull request is at <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">good-to-go</span></code>,
+stacked on that parent’s head (<a class="reference internal" href="#throttles-and-guards">Throttles and Guards</a>).</p></li>
+<li><p><strong>Keep in step with DictDumper and PyPCAPKit</strong> (<a class="reference internal" href="#following-dictdumper-and-pypcapkit">Following DictDumper and
+PyPCAPKit</a>).</p></li>
+</ol>
+</section>
+<section id="label-state-machines">
+<h2>Label State Machines<a class="headerlink" href="#label-state-machines" title="Link to this heading">¶</a></h2>
+<p>The meanings, and the one legal pair of state labels, are on <a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>; these
+are the sweep’s moves.</p>
+<pre  class="mermaid">
+        stateDiagram-v2
+    accTitle: Issue state labels
+    accDescr: State diagram: an issue is filed pending, or blocked behind other work. From pending, dispatching a worker moves it to wip, a deferral to blocked and a question for the owner to needs: decision, from which the owner's ruling moves it to wip, pending or blocked. A cleared condition moves blocked to wip or pending, a blocked follow-up moves to wip once its parent pull request is at good-to-go, abandoned work returns wip to pending, and the issue closes from wip when its covering pull request merges or its direct change is pushed.
+
+    direction TB
+    state &quot;pending&quot; as P
+    state &quot;wip&quot; as W
+    state &quot;blocked&quot; as B
+    state &quot;needs: decision&quot; as D
+    [*] --&gt; P : filed, nothing&lt;br/&gt;blocks it
+    [*] --&gt; B : filed behind&lt;br/&gt;other work
+    P --&gt; W : worker&lt;br/&gt;dispatched
+    W --&gt; P : work&lt;br/&gt;abandoned,&lt;br/&gt;issue open
+    P --&gt; B : deferred&lt;br/&gt;behind a&lt;br/&gt;checkable&lt;br/&gt;condition
+    B --&gt; W : condition&lt;br/&gt;cleared or&lt;br/&gt;parent good&lt;br/&gt;to go, worker&lt;br/&gt;dispatched
+    B --&gt; P : condition&lt;br/&gt;cleared,&lt;br/&gt;nobody&lt;br/&gt;dispatched
+    P --&gt; D : question&lt;br/&gt;posted for&lt;br/&gt;the owner
+    D --&gt; W : ruled, work&lt;br/&gt;dispatched
+    D --&gt; P : ruled,&lt;br/&gt;accepted,&lt;br/&gt;unstarted
+    D --&gt; B : ruled,&lt;br/&gt;deferred
+    W --&gt; [*] : covering pull request&lt;br/&gt;merged or direct&lt;br/&gt;change pushed,&lt;br/&gt;issue closed
+    </pre><p><strong>A merge into</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code> <strong>closes nothing</strong>, since GitHub acts on a closing keyword
+only in a pull request into the default branch, and links nothing either. So the
+coordinator links each issue a pull request closes when it opens, through the GraphQL
+<code class="docutils literal notranslate"><span class="pre">addCloseIssueReferences</span></code> mutation, which is what the sidebar’s Development section
+does, and reads the link back; once it merges, it closes each issue as completed with
+a comment naming the pull request. <strong>An issue’s own status is never set by hand</strong>:
+where it drifts, the coordinator dispatches Project Status rather than correcting it.</p>
+<pre  class="mermaid">
+        stateDiagram-v2
+    accTitle: Pull request review labels
+    accDescr: State diagram: a pull request opens at review: running with its review dispatched, or at review: pending without one, which moves to running once a reviewer is dispatched on its head. The verdict moves running to review: good-to-go or review: needs-changes, and running returns to pending when the head moves mid-review, when the verdict is on a stack the pushed patch does not match, or when the reviewer ends without a verdict or is stopped past its budget. A fix round pushed and verified with its delta review running moves needs-changes, or good-to-go for a red job, to running. One pushed and verified with its delta verdict held on its patch moves straight to that verdict: needs-changes to good-to-go on GOOD TO GO, and a red job's good-to-go to needs-changes on NEEDS CHANGES. One pushed and verified once its delta review has ended, with no verdict held on its patch, moves needs-changes, or a red job's good-to-go, to pending. Any other new head that changes the patch returns good-to-go to pending. The owner merges from good-to-go.
+
+    direction TB
+    state &quot;review: pending&quot; as RP
+    state &quot;review: running&quot; as RR
+    state &quot;review: good-to-go&quot; as RG
+    state &quot;review: needs-changes&quot; as RN
+    [*] --&gt; RR : opened&lt;br/&gt;with its&lt;br/&gt;review&lt;br/&gt;dispatched
+    [*] --&gt; RP : opened&lt;br/&gt;without&lt;br/&gt;one
+    RP --&gt; RR : reviewer&lt;br/&gt;dispatched&lt;br/&gt;on this&lt;br/&gt;head
+    RR --&gt; RG : GOOD&lt;br/&gt;TO GO
+    RR --&gt; RN : NEEDS&lt;br/&gt;CHANGES
+    RR --&gt; RP : head&lt;br/&gt;moved&lt;br/&gt;mid-review
+    RR --&gt; RP : verdict on&lt;br/&gt;a stack the&lt;br/&gt;pushed patch&lt;br/&gt;does not&lt;br/&gt;match
+    RR --&gt; RP : reviewer&lt;br/&gt;ended without&lt;br/&gt;a verdict, or&lt;br/&gt;stopped past&lt;br/&gt;its budget
+    RN --&gt; RR : fix round&lt;br/&gt;pushed and&lt;br/&gt;verified, its&lt;br/&gt;delta review&lt;br/&gt;running
+    RN --&gt; RG : fix round&lt;br/&gt;pushed and&lt;br/&gt;verified, its&lt;br/&gt;delta GOOD&lt;br/&gt;TO GO held&lt;br/&gt;on its patch
+    RN --&gt; RP : fix round&lt;br/&gt;pushed and&lt;br/&gt;verified, its&lt;br/&gt;delta review&lt;br/&gt;ended, no&lt;br/&gt;verdict held&lt;br/&gt;on its patch
+    RG --&gt; RR : red job's&lt;br/&gt;fix round&lt;br/&gt;pushed and&lt;br/&gt;verified, its&lt;br/&gt;delta review&lt;br/&gt;running
+    RG --&gt; RN : red job's&lt;br/&gt;fix round&lt;br/&gt;pushed and&lt;br/&gt;verified, its&lt;br/&gt;delta NEEDS&lt;br/&gt;CHANGES held&lt;br/&gt;on its patch
+    RG --&gt; RP : red job's&lt;br/&gt;fix round&lt;br/&gt;pushed and&lt;br/&gt;verified, its&lt;br/&gt;delta review&lt;br/&gt;ended, no&lt;br/&gt;verdict held&lt;br/&gt;on its patch
+    RG --&gt; RP : any other&lt;br/&gt;new head,&lt;br/&gt;patch&lt;br/&gt;changed
+    RG --&gt; [*] : owner&lt;br/&gt;merges
+    </pre></section>
+<section id="the-pull-request-lifecycle">
+<h2>The Pull Request Lifecycle<a class="headerlink" href="#the-pull-request-lifecycle" title="Link to this heading">¶</a></h2>
+<pre  class="mermaid">
+        flowchart TD
+    accTitle: Pull request lifecycle, issue to cross-review or direct push
+    accDescr: Flowchart: from a pending issue, a dispatched worker's commits go on top in its own worktree, each sha sent before its report. A change that may go straight to main or develop goes to the coordinator, which verifies it and either pushes it straight to the branch it targets, closing any issue, or sends it back to the worker. For any other change, once the Actions queue is under 20, the coordinator checks merge-tree, rebasing only on a conflict, and the worker squashes its commits, pushes its branch and opens a pull request into main for a fix to the released line or main's CI and release upkeep, or into develop for a minor or major release, where CI runs. The coordinator verifies it, then labels and links the pull request, whose cross-review began on the first sha, unless new tests that neither fail on the base nor, where the behaviour already holds, catch a named mutation send it back to the original worker, which adds commits on top in its kept worktree. The cross-review, CI and that fix round continue in the next flowchart.
+
+    I[&quot;Issue labelled pending&quot;] --&gt; D[&quot;Dispatch a worker&lt;br/&gt;issue becomes wip&quot;]
+    D --&gt; W[&quot;Worker: commits on&lt;br/&gt;top in its worktree,&lt;br/&gt;new tests, each sha&lt;br/&gt;sent, then a report&quot;]
+    W --&gt; K{&quot;May it go straight&lt;br/&gt;to main or develop?&quot;}
+    K --&gt;|no| Q{&quot;Actions queue&lt;br/&gt;under 20?&quot;}
+    Q --&gt;|no| H[&quot;Worker reports held&quot;] --&gt; Q
+    Q --&gt;|yes| P[&quot;Coordinator checks&lt;br/&gt;merge-tree, rebasing&lt;br/&gt;only on a conflict;&lt;br/&gt;worker squashes, pushes&lt;br/&gt;its branch and opens&lt;br/&gt;the pull request&lt;br/&gt;into main for a fix&lt;br/&gt;to the released line&lt;br/&gt;or main's CI and&lt;br/&gt;release upkeep, or&lt;br/&gt;into develop for a&lt;br/&gt;minor or major release,&lt;br/&gt;from the repository&lt;br/&gt;template&quot;]
+    P --&gt; V{&quot;Coordinator verifies&lt;br/&gt;the diff and the tests;&lt;br/&gt;do the new tests fail&lt;br/&gt;on the base, or catch&lt;br/&gt;a named mutation&lt;br/&gt;where the behaviour&lt;br/&gt;already holds?&quot;}
+    K --&gt;|yes| V
+    V --&gt;|&quot;no, a pull request&quot;| FX[&quot;The original worker&lt;br/&gt;adds commits on top&lt;br/&gt;in its kept worktree&quot;]
+    V --&gt;|&quot;yes, a pull request&quot;| R[&quot;Labels, milestone,&lt;br/&gt;issue links, then&lt;br/&gt;review: running for&lt;br/&gt;the cross-review on&lt;br/&gt;another model, begun&lt;br/&gt;on the first sha&quot;]
+    V --&gt;|&quot;yes, a direct change&quot;| DEV[&quot;Coordinator pushes it&lt;br/&gt;straight to the branch&lt;br/&gt;it targets,&lt;br/&gt;closes any issue&quot;]
+    V --&gt;|&quot;no, a direct change&quot;| W
+    P --&gt; CI[&quot;CI runs&quot;]
+    </pre><p>From the cross-review to the merge:</p>
+<pre  class="mermaid">
+        flowchart TD
+    accTitle: Pull request lifecycle, cross-review to merge
+    accDescr: Flowchart, continuing the previous one from its cross-review, CI and fix round: a NEEDS CHANGES verdict on the pushed patch, which labels the pull request review: needs-changes and cancels its CI runs, or a red job other than a test-ktlo or platforms leg sends it back to the original worker, which adds commits on top in its kept worktree. A delta review by the resumed previous reviewer, of 12 to 15 min, begins on the round's first sha and returns the next verdict, while the commits are squashed, pushed under a queue of 40 and verified by the coordinator. A delta verdict that lands before the push is held for it, the label staying the round's verdict until then. Where a delta verdict is held for the push's patch, its git patch-id --stable matching, the label goes straight to it. Otherwise the push puts the pull request at review: running to wait on the delta review's verdict while that review is still running, and at review: pending once it has ended, so the next wave reviews the head. Either verdict landing on a pushed head, on a stack the pushed patch does not match, puts it at review: pending too. GOOD TO GO on the pushed patch with every job but the test-ktlo and platforms legs green is reported ready, the owner merges and the steps after a merge follow.
+
+    R[&quot;Labels, milestone,&lt;br/&gt;issue links, then&lt;br/&gt;review: running for&lt;br/&gt;the cross-review on&lt;br/&gt;another model, begun&lt;br/&gt;on the first sha&quot;] --&gt; VD{&quot;Verdict&quot;}
+    VD --&gt;|&quot;NEEDS CHANGES&lt;br/&gt;on the pushed patch&quot;| NC[&quot;review: needs-changes,&lt;br/&gt;its CI runs cancelled&quot;]
+    NC --&gt; FX[&quot;The original worker&lt;br/&gt;adds commits on top&lt;br/&gt;in its kept worktree&quot;]
+    FX --&gt;|&quot;delta review by the&lt;br/&gt;resumed previous&lt;br/&gt;reviewer, begun on&lt;br/&gt;the first sha,&lt;br/&gt;12 to 15 min&quot;| HD[&quot;A verdict landing&lt;br/&gt;before the push is&lt;br/&gt;held for it, the label&lt;br/&gt;left at the round's&lt;br/&gt;verdict&quot;]
+    FX --&gt; PU[&quot;Squashed and pushed&lt;br/&gt;at queue under 40,&lt;br/&gt;verified by the&lt;br/&gt;coordinator&quot;]
+    PU --&gt; HV{&quot;Delta verdict held&lt;br/&gt;for the push's patch,&lt;br/&gt;its git patch-id&lt;br/&gt;--stable matching?&quot;}
+    HD --&gt;|&quot;at the push&quot;| HV
+    HV --&gt;|&quot;yes, the label&lt;br/&gt;goes straight to it&quot;| VD
+    HV --&gt;|no| SR{&quot;Delta review&lt;br/&gt;still running?&quot;}
+    SR --&gt;|yes| RUN[&quot;review: running for&lt;br/&gt;the delta review&quot;]
+    SR --&gt;|no| PE[&quot;review: pending,&lt;br/&gt;so the next wave&lt;br/&gt;reviews the head&quot;]
+    RUN --&gt; VD
+    PE --&gt; VD
+    VD --&gt;|&quot;either verdict landing&lt;br/&gt;on a pushed head, on&lt;br/&gt;a stack the pushed&lt;br/&gt;patch does not match&quot;| PE
+    VD --&gt;|&quot;GOOD TO GO&lt;br/&gt;on the pushed patch&quot;| GG[&quot;review: good-to-go&quot;]
+    GG --&gt; RDY{&quot;Every job but the&lt;br/&gt;test-ktlo and&lt;br/&gt;platforms legs&lt;br/&gt;green at the head?&quot;}
+    CI[&quot;CI runs&quot;] --&gt; RDY
+    RDY --&gt;|no| FX
+    RDY --&gt;|yes| M[&quot;Reported ready;&lt;br/&gt;the owner merges&quot;]
+    M --&gt; PM[&quot;After a merge&quot;]
+    </pre><p id="maintenance-direct-changes"><strong>What may go straight to</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code> <strong>or</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code>. A change that touches only
+docs – pages, docstrings and comments wherever they live, under <code class="file docutils literal notranslate"><span class="pre">lorem/</span></code>, in a
+workflow under <code class="file docutils literal notranslate"><span class="pre">.github/</span></code> and in a packaging or configuration file as anywhere
+else, conventions and process pages included – or only tests, or only the scripts
+under <code class="file docutils literal notranslate"><span class="pre">util/</span></code>, or only a mix of these, and nothing of the changelog
+(<code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> and <code class="file docutils literal notranslate"><span class="pre">docs/source/changelog/</span></code>) but a nit in an entry it
+already has, its wording or a claim the entry gets wrong, with <code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>
+regenerated from the page, and nothing but comments in <code class="file docutils literal notranslate"><span class="pre">.github/</span></code>, packaging or
+configuration, is a <em>direct change</em> unless it needs the owner’s review, as a rule the
+owner has not ruled on does. An entry added to the changelog, or moved between kinds
+or sections, goes through the release’s central changelog pull request
+(<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>). A change to comments qualifies where only comment lines change
+and the file parses the same, a workflow’s <code class="docutils literal notranslate"><span class="pre">run:</span></code> script compared without its
+comment lines. A direct change needs no issue and no pull request: the coordinator
+alone pushes it straight to the branch it targets, <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released
+line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release,
+first checking that no open pull request edits the same hunk, and closes any issue it
+covers; every other change goes through a pull request. Sync Develop carries a push to
+<code class="docutils literal notranslate"><span class="pre">main</span></code> into <code class="docutils literal notranslate"><span class="pre">develop</span></code> (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>). A red <code class="docutils literal notranslate"><span class="pre">main</span></code> is fixed on the same sweep
+(<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>): straight to it where the fix is a direct change, freeze or not,
+and through a pull request otherwise. Every other direct push to <code class="docutils literal notranslate"><span class="pre">main</span></code> waits out
+<a class="reference internal" href="releasing.html#release-freeze"><span class="std std-ref">the release freeze</span></a>, which does not hold <code class="docutils literal notranslate"><span class="pre">develop</span></code>. A direct
+push lands as one commit per logical change, never a stack of worker or fix commits,
+its squashed tree checked against the verified tree. All of <code class="docutils literal notranslate"><span class="pre">tests/project/</span></code> runs
+first, with what <code class="docutils literal notranslate"><span class="pre">project-tests</span></code> installs, not only the docs tests, and the Docs
+build (<a class="reference internal" href="testing.html"><span class="doc">Testing</span></a>) where Sphinx renders the change. Where it touches
+<code class="file docutils literal notranslate"><span class="pre">lorem/</span></code>, <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">pycodestyle</span></code> runs
+too, with <code class="docutils literal notranslate"><span class="pre">RUN=</span></code> outside pipenv, and where it touches a workflow, <code class="docutils literal notranslate"><span class="pre">actionlint</span></code>, as
+Lint runs it, since a comment in a <code class="docutils literal notranslate"><span class="pre">run:</span></code> script can hold a shellcheck directive:
+each is a blocking step of Lint, and no push runs Lint, so a finding of either would
+turn the next pull request’s <code class="docutils literal notranslate"><span class="pre">Lint</span></code> red. Lint lints nothing under <code class="file docutils literal notranslate"><span class="pre">util/</span></code>, so
+before the push a script there is checked by its tests in <code class="docutils literal notranslate"><span class="pre">tests/project/</span></code> alone.
+For a direct change that adds a test, the proof that it fails without its fix, or
+catches a named mutation (<a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a>), goes in its worker’s report, since no
+pull request carries it.</p>
+<ul class="simple">
+<li><p><strong>Verifying a worker</strong> means reading its diff with three dots against the merge
+base, re-running its tests from inside its tree, and watching the new tests fail
+on the base, or catch a named mutation where the behaviour already holds, as
+<a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a> asks.</p></li>
+<li><p><strong>The pull request</strong> targets <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s
+CI and release upkeep, and <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release
+(<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), follows <code class="file docutils literal notranslate"><span class="pre">.github/PULL_REQUEST_TEMPLATE.md</span></code> verbatim,
+ticking only what holds and exactly one commit type, and ends with a
+<code class="docutils literal notranslate"><span class="pre">Closes</span> <span class="pre">#N</span></code> line per issue, which a pull request into <code class="docutils literal notranslate"><span class="pre">develop</span></code> keeps for the
+reader rather than for GitHub.</p></li>
+<li><p><strong>At push time the work is checked against its base branch’s head</strong> with
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span></code>, and rebased only on a conflict, so a worker never restacks
+mid-round. A push to an existing branch uses <code class="docutils literal notranslate"><span class="pre">--force-with-lease</span></code>.</p></li>
+<li><p><strong>The verdict</strong> is posted as its own short comment: the verdict, the head sha it
+covers, and what most needs knowing. A reviewer’s correction of an earlier number
+is itself a claim, re-derived before it is relayed.</p></li>
+<li><p><strong>A cross-review’s follow-up on an unmerged pull request is folded into it</strong> by its
+original worker, which still holds the context, and is filed as an issue of its
+own, linked to the pull request. A separate pull request is for a follow-up on one
+already merged, or a concern genuinely apart from it (PyPCAPKit’s rule).</p></li>
+<li><p><strong>A nit is fixed where it is found</strong> (<a class="reference internal" href="releasing.html#sweep-rounds"><span class="std std-ref">what counts as one</span></a>),
+in the same round, rather than filed, since a fix now saves a round trip. The fix
+is delegated – to the original worker while it holds the context, or to a fresh
+agent – never made by the coordinator itself, whose context is kept for
+coordinating, except for one in a pull request body or commit message (<a class="reference internal" href="#actors-and-roles">Actors
+and Roles</a>). A nit that cannot be fixed on the spot is filed together with the
+other nits of its area, in one issue, never one issue each.</p></li>
+<li><p><strong>Two or three queued issues of one lane may be paired in one pull request</strong> –
+issues editing the same files, which would otherwise be serialised – in one
+commit whose subject ends <code class="docutils literal notranslate"><span class="pre">(#A,</span> <span class="pre">#B)</span></code>. A pull request is capped at three issues
+and about 1,000 changed lines, so one cross-review can cover it. A pair of
+different types takes the larger change’s type, and the release’s
+<code class="file docutils literal notranslate"><span class="pre">docs/source/changelog/&lt;version&gt;.rst</span></code>, from which <code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> is
+generated, files each issue under its own section. A whole lane is not one pull
+request, since a fix round on any item would re-run CI for all of them
+(PyPCAPKit’s rule).</p></li>
+</ul>
+</section>
+<section id="the-decision-loop">
+<h2>The Decision Loop<a class="headerlink" href="#the-decision-loop" title="Link to this heading">¶</a></h2>
+<p><strong>The loop never blocks on the owner.</strong> A question is posted on the issue or pull
+request it concerns – never asked in the session – and the work that does not
+depend on it carries on.</p>
+<pre  class="mermaid">
+        ---
+config:
+  sequence:
+    wrap: true
+    width: 110
+    actorMargin: 15
+---
+sequenceDiagram
+    accTitle: Decision loop
+    accDescr: Sequence diagram: the coordinator posts what needs deciding, the options and a recommendation on the issue or pull request and labels it needs: decision, and work that does not wait on the answer carries on. The owner rules there, and on the next sweep the coordinator reads the ruling, paraphrases and reconciles it, swaps the label for pending, wip or blocked and dispatches the work to the agents.
+
+    participant C as Coordinator
+    participant G as Issue or pull request
+    participant O as Owner
+    participant A as Agents
+    C-&gt;&gt;G: what needs deciding, the options, a recommendation and its reason
+    C-&gt;&gt;G: label needs: decision
+    Note over C,A: work that does not wait on the answer carries on
+    O-&gt;&gt;G: ruling, often one line
+    C-&gt;&gt;G: read on the next sweep
+    C-&gt;&gt;G: paraphrase the ruling and reconcile it against the current state
+    C-&gt;&gt;G: swap the label for pending, wip or blocked
+    C-&gt;&gt;A: dispatch the work
+    </pre><ul class="simple">
+<li><p><strong>A one-line ruling is not tentative</strong>, when one proposal is in play; with two,
+name both, recommend one and ask which.</p></li>
+<li><p><strong>Record a ruling paraphrased, never quoted</strong> (<a class="reference internal" href="conventions/documentation.html#documentation"><span class="std std-ref">Writing the Documentation</span></a>), on the item
+it concerns: what it answers, what it leaves open, what it changes. A ruling given
+in the session is recorded the same way, in the same turn, and a ruling that
+settles a convention is written onto its conventions page in the change that
+implements it.</p></li>
+</ul>
+</section>
+<section id="after-a-merge">
+<h2>After a Merge<a class="headerlink" href="#after-a-merge" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p><strong>Issues</strong>: close each the pull request closes, as completed, naming the pull
+request, and strip their state labels; unblock any whose condition was this merge,
+and dispatch them on the same sweep.</p></li>
+<li><p><strong>Superseded runs</strong>: cancel the queued and running push runs of Unit Tests, Python
+Compatibility and CodeQL on every sha of <code class="docutils literal notranslate"><span class="pre">develop</span></code> or <code class="docutils literal notranslate"><span class="pre">main</span></code> older than its
+head, whose results the head makes moot. The head is read afresh from the API in the
+same script, since a stale local <code class="docutils literal notranslate"><span class="pre">origin/main</span></code> or <code class="docutils literal notranslate"><span class="pre">origin/develop</span></code> would cancel
+the real head’s runs. Under a head that changes code, every older sha’s results are
+moot; under one that changes only docs or tests, as <code class="file docutils literal notranslate"><span class="pre">util/classify_changes.py</span></code>
+sorts files, the newest code-changing commit keeps its runs, which test the code the
+head carries, so pushing docs or tests does not restart the code’s verdict. An older
+run stays until the head’s own run of its workflow appears, so the branch is never
+left without one, and on <code class="docutils literal notranslate"><span class="pre">main</span></code> nothing is cancelled while a Create Release run is
+live: its gate runs <code class="docutils literal notranslate"><span class="pre">latest</span></code> alone, so the release relies on its commit’s push
+runs for the other Pythons (<a class="reference internal" href="releasing.html"><span class="doc">Release Process</span></a>).
+<strong>This step never cancels</strong>: Project Status, Project Status on Release, Milestone,
+CI Reports, Coverage Comment, Create Release, Sync Develop, any scheduled run and
+the head’s own runs. One dispatch of Project Status repairs what a cancelled run of
+it left unsynced, reconciling every open item and the recently closed ones, though
+a cancelled run on a pull request stays on its head as a failed Sync Status check.</p></li>
+<li><p><strong>Rebases</strong>: a pull request the merge made conflicting is rebased by its worker,
+under the fix-round queue threshold. A rebase or a branch update keeps the verdict
+when the patch’s <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">patch-id</span> <span class="pre">--stable</span></code> is unchanged, and, when it is not,
+resets the label to <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code> until a re-review is dispatched on the new
+head. Pushed while a review runs, it returns the label to <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">pending</span></code>
+whatever the patch, and the next review is dispatched on the new head
+(<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>). Sync Develop’s pull request from <code class="docutils literal notranslate"><span class="pre">sync/main</span></code> is neither rebased
+nor updated: it merges with a merge commit, never a squash, so <code class="docutils literal notranslate"><span class="pre">develop</span></code> keeps
+<code class="docutils literal notranslate"><span class="pre">main</span></code>’s history (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p></li>
+<li><p><strong>The changelog fold</strong>: the merged pull request’s entry, or each issue’s for a
+pair, goes into the release’s central changelog pull request (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>).</p></li>
+<li><p><strong>Worktrees and branches</strong>: the merged pull request’s worktree is removed, and its
+local branch deleted. The repository deletes a merged pull request’s head branch
+itself, <code class="docutils literal notranslate"><span class="pre">develop</span></code> included, so <code class="docutils literal notranslate"><span class="pre">develop</span></code> is never a pull request’s head: a
+minor or major release merges a copy of it into <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>).
+The branch of one closed unmerged is deleted through the REST API, one branch per
+call. <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">develop</span></code>, <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code>, <code class="docutils literal notranslate"><span class="pre">stable</span></code> and <code class="docutils literal notranslate"><span class="pre">rtd/*</span></code> are never
+deleted, nor a branch an open pull request heads, which deleting it closes, such as
+<code class="docutils literal notranslate"><span class="pre">sync/main</span></code>, or <code class="docutils literal notranslate"><span class="pre">bot/python-versions</span></code> once its workflow has opened a pull
+request from the branch of one closed unmerged (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p></li>
+</ol>
+<p><strong>The coordinator cancels no run on a pull request</strong>, as a cancelled run leaves a red
+mark on its commit. <strong>A</strong> <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">needs-changes</span></code> <strong>pull request is the exception</strong>,
+since the fix round replaces its head: its unfinished runs of Unit Tests, Python
+Compatibility, CodeQL, GitHub Pages, Lint and Conda Dry Run are cancelled on every
+sha of its head branch, except one pushed after the verdict.</p>
+</section>
+<section id="throttles-and-guards">
+<h2>Throttles and Guards<a class="headerlink" href="#throttles-and-guards" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 30.0%" />
+<col style="width: 46.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Guard</p></th>
+<th class="head"><p>Threshold</p></th>
+<th class="head"><p>Applies to</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Actions queue, new work</p></td>
+<td><p>queued runs &lt; 20</p></td>
+<td><p>opening a new pull request; finishing the open ones comes first</p></td>
+</tr>
+<tr class="row-odd"><td><p>Actions queue, open work</p></td>
+<td><p>queued runs &lt; 40</p></td>
+<td><p>a push to an existing pull request: a fix round or a rebase</p></td>
+</tr>
+<tr class="row-even"><td><p>Host load</p></td>
+<td><p>load, free memory and disk</p></td>
+<td><p>a dispatch wave, staggered or held when the host is tight</p></td>
+</tr>
+<tr class="row-odd"><td><p>Worker box, new work</p></td>
+<td><p>45 to 60 min</p></td>
+<td><p>a new pull request, for one issue or a same-lane pair</p></td>
+</tr>
+<tr class="row-even"><td><p>Worker box, fix round</p></td>
+<td><p>30 min</p></td>
+<td><p>a worker’s fix round</p></td>
+</tr>
+<tr class="row-odd"><td><p>Review budget</p></td>
+<td><p>about 20 to 25 min</p></td>
+<td><p>a reviewer, which checks its decisive claims first and marks any it has not
+finished unverified</p></td>
+</tr>
+<tr class="row-even"><td><p>Review budget, delta</p></td>
+<td><p>12 to 15 min</p></td>
+<td><p>a delta review, of a fix round’s changes alone</p></td>
+</tr>
+<tr class="row-odd"><td><p>Prose budget</p></td>
+<td><p>comments of 8 lines or fewer, bodies of 15 or fewer</p></td>
+<td><p>every comment and pull request or issue body, as a recommendation rather than a
+hard limit</p></td>
+</tr>
+<tr class="row-even"><td><p>Processes</p></td>
+<td><p>a known pid only</p></td>
+<td><p>never kill by pattern</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>A held push or dispatch is said on the item it concerns</strong>, and retried first on the
+next sweep rather than dropped.</p>
+</section>
+<section id="briefs">
+<h2>Briefs<a class="headerlink" href="#briefs" title="Link to this heading">¶</a></h2>
+<p><strong>A worker brief carries</strong>: the conventions pages to read first and follow over its
+own inference, with unsettled questions brought back as options and a
+recommendation; the base sha to branch from and stay on for the whole round; the
+issue, read in full; the test recipe, <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">unittest</span> <span class="pre">discover</span> <span class="pre">-s</span> <span class="pre">tests</span> <span class="pre">-t</span> <span class="pre">.</span></code>
+run from inside its worktree with <code class="docutils literal notranslate"><span class="pre">lorem.__file__</span></code> asserted to resolve there, and
+the new tests shown to fail on the base, or to catch a named mutation where the
+behaviour already holds; the rules – one commit on its own branch, its conventional
+subject ending <code class="docutils literal notranslate"><span class="pre">(#N)</span></code>, or <code class="docutils literal notranslate"><span class="pre">(#A,</span> <span class="pre">#B)</span></code> for a pair, later commits, a fix round’s
+included, going on top until whoever pushes squashes them into it just before the
+push, so a delta review reads a fix round’s alone, the queue threshold before the
+push and the pull request from the template into <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released
+line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, or into <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major
+release (a direct change stops at its local commits), and no label, link, comment or
+sub-agent, and no changelog edit outside the release’s central changelog pull
+request or a direct change fixing a nit in it; the files each parallel worker owns,
+which are off limits; and what to report: each commit’s sha as soon as it exists, so
+the cross-review starts on it while the worker finishes verifying, then the report,
+once the work is checked against the reviewer’s checklist the brief carries.</p>
+<p><strong>A reviewer brief carries</strong>: the head sha and the tree to read, read-only; a model
+other than the author’s; the load-bearing claims, ranked, with an instruction to
+falsify rather than bless; and a report that opens with <code class="docutils literal notranslate"><span class="pre">GOOD</span> <span class="pre">TO</span> <span class="pre">GO</span></code> or
+<code class="docutils literal notranslate"><span class="pre">NEEDS</span> <span class="pre">CHANGES</span></code> at the sha, with each claim marked confirmed, refuted or
+unverified. A delta review goes to the previous round’s reviewer, resumed with its
+context.</p>
+<p><strong>Treat an agent’s report of an action as a finding.</strong> What a worker did beyond its
+brief is verified and owned by the coordinator, and the next brief repeats the rule.</p>
+</section>
+<section id="following-dictdumper-and-pypcapkit">
+<h2>Following DictDumper and PyPCAPKit<a class="headerlink" href="#following-dictdumper-and-pypcapkit" title="Link to this heading">¶</a></h2>
+<p><strong>The coordinator keeps lorem’s process in step with DictDumper’s and PyPCAPKit’s</strong>
+from the session, never through a repository workflow. Each sweep compares
+DictDumper’s <code class="docutils literal notranslate"><span class="pre">main</span></code>, then PyPCAPKit’s, with the commit last ported from; a change to
+either’s contributing pages, <code class="docutils literal notranslate"><span class="pre">CONTRIBUTING.md</span></code>, <code class="file docutils literal notranslate"><span class="pre">.github/</span></code>, <code class="file docutils literal notranslate"><span class="pre">util/</span></code>,
+<code class="file docutils literal notranslate"><span class="pre">tests/project/</span></code>, <code class="file docutils literal notranslate"><span class="pre">tests/_tiers.py</span></code>, <code class="file docutils literal notranslate"><span class="pre">tests/_workflows.py</span></code>,
+<code class="file docutils literal notranslate"><span class="pre">tests/_bash.py</span></code>, <code class="file docutils literal notranslate"><span class="pre">tests/_util_floors.py</span></code>, <code class="file docutils literal notranslate"><span class="pre">Makefile</span></code> or tool
+configuration, such as <code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, <code class="file docutils literal notranslate"><span class="pre">mypy.ini</span></code>, <code class="file docutils literal notranslate"><span class="pre">vermin.ini</span></code> and
+<code class="file docutils literal notranslate"><span class="pre">.readthedocs.yaml</span></code>, is read, and what applies to lorem is ported. Matter of
+their own – DictDumper’s dumpers, PyPCAPKit’s protocols, vendor crawlers and engines –
+is not. A port that is <a class="reference internal" href="#maintenance-direct-changes"><span class="std std-ref">a direct change</span></a> goes
+straight to the branch it targets; any other port to a page or workflow already
+ported gets an issue and a pull request.</p>
+</section>
+<section id="failure-modes-and-their-guards">
+<h2>Failure Modes and Their Guards<a class="headerlink" href="#failure-modes-and-their-guards" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 55.0%" />
+<col style="width: 45.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Failure</p></th>
+<th class="head"><p>Guard</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A watermark moved to the coordinator’s own post skipped rulings</p></td>
+<td><p>per-comment handled ids (<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>A pull request merged with a red job</p></td>
+<td><p>job-level checks before ready, a red <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> or <code class="docutils literal notranslate"><span class="pre">platforms</span></code> leg fixed
+in a change of its own (<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p>Cancelled Project Status runs left the board stale</p></td>
+<td><p>never-cancelled list (<a class="reference internal" href="#after-a-merge">After a Merge</a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Superseded runs held the queue above the push threshold</p></td>
+<td><p>superseded-run cancelling (<a class="reference internal" href="#after-a-merge">After a Merge</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p>A closing keyword into <code class="docutils literal notranslate"><span class="pre">develop</span></code> linked and closed nothing</p></td>
+<td><p>links and closes by hand (<a class="reference internal" href="#label-state-machines">Label State Machines</a>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          <a class="prev-page" href="workflows.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">GitHub Actions Workflows</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2019-2026, Jarry Shaw
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link " href="https://github.com/JarryShaw/lorem" aria-label="GitHub">
+                <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 16 16">
+                    <path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+                </svg>
+            </a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Maintenance Workflow</a><ul>
+<li><a class="reference internal" href="#actors-and-roles">Actors and Roles</a></li>
+<li><a class="reference internal" href="#the-board-sweep">The Board Sweep</a></li>
+<li><a class="reference internal" href="#label-state-machines">Label State Machines</a></li>
+<li><a class="reference internal" href="#the-pull-request-lifecycle">The Pull Request Lifecycle</a></li>
+<li><a class="reference internal" href="#the-decision-loop">The Decision Loop</a></li>
+<li><a class="reference internal" href="#after-a-merge">After a Merge</a></li>
+<li><a class="reference internal" href="#throttles-and-guards">Throttles and Guards</a></li>
+<li><a class="reference internal" href="#briefs">Briefs</a></li>
+<li><a class="reference internal" href="#following-dictdumper-and-pypcapkit">Following DictDumper and PyPCAPKit</a></li>
+<li><a class="reference internal" href="#failure-modes-and-their-guards">Failure Modes and Their Guards</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=0ab9e137"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: fit-content;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: fit-content;\n}\n\n.mermaid-container > pre > svg {\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "securityLevel": "strict", "layout": "dagre", "look": "classic", "flowchart": {"useMaxWidth": false, "wrappingWidth": 200, "minNodeWidth": 0}, "state": {"useMaxWidth": false, "wrappingWidth": 200, "minNodeWidth": 0}, "sequence": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "securityLevel": "strict", "layout": "dagre", "look": "classic", "flowchart": {"useMaxWidth": false, "wrappingWidth": 200, "minNodeWidth": 0}, "state": {"useMaxWidth": false, "wrappingWidth": 200, "minNodeWidth": 0}, "sequence": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    </body>
+</html>
