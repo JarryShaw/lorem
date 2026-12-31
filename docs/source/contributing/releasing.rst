@@ -143,7 +143,12 @@ entry, where a version's line is out of step with its page's title, and a stale
 **An** ``X.Y.0`` **release's commit also moves the supported versions in**
 :file:`SECURITY.md`: its ``current stable`` row names the new ``X.Y.x`` line, and its
 ``no longer patched`` row the line before it and older. A patch release leaves the
-table as it is.
+table as it is. **2.0.0's commit keeps a 1.4.x row** (`The 1.x Line`_): its note
+becomes ``security fixes only``, and its ``YYYY-MM-DD`` the date 12 months after the
+bump's. The first final release on or after that date moves 1.4.x into the ``no
+longer patched`` row. ``RepositoryCitationTests`` in
+:file:`tests/project/test_bump_version.py` fails any release from 2.0.0 on whose row
+keeps the placeholder, names another date or leaves early.
 
 **A pre-release's bump dates no changelog entry and moves no** :file:`SECURITY.md`
 **row**, since a pre-release has no page of its own (:doc:`/changelog`). Once it is
@@ -153,6 +158,38 @@ Release's publication, and :ref:`a direct change <maintenance-direct-changes>` t
 the pinned copy in :file:`tests/project/test_pages_versions.py`, or GitHub Pages'
 version switch links it to a page Read the Docs never builds
 (`Documentation Hosting`_).
+
+The 1.x Line
+------------
+
+**1.4.x gets security fixes only, for 12 months after 2.0.0 ships** (:issue:`185`),
+and a user on a Python older than 2.0.0's floor pins ``python-lorem<2``, as
+:file:`README.md` and :file:`SECURITY.md` say.
+
+**A** ``maint/1.x`` **branch is cut only when an accepted report needs a 1.4.N
+release**, from the newest ``v1.4.N`` tag. No workflow names ``maint/1.x``, so before
+that release:
+
+#. **CI's branch filters.** Unit Tests and Python Compatibility filter ``push`` and
+   ``pull_request`` to ``main`` and ``develop``, CodeQL both and Lint
+   ``pull_request``, so neither a push to ``maint/1.x`` nor a pull request into it
+   runs them. A ``push`` or ``pull_request`` run reads the workflow files of the
+   commit it tests, so ``maint/1.x``'s copies change.
+#. **The other branch filters**, in Create Release, Sync Develop, Stable Branch, Unit
+   Tests Re-run and GitHub Pages: each takes ``maint/1.x`` or is shown to skip it. A
+   ``workflow_run`` runs ``main``'s copy of its file, so the ``workflow_run`` filters
+   of Unit Tests Re-run and GitHub Pages change there.
+#. **Their test pins** under :file:`tests/project/`, ``BRANCHES`` in
+   :file:`tests/project/test_workflow_hardening.py` among them.
+#. **The table on** :doc:`workflows`, under *At a Glance*, which
+   :file:`tests/project/test_workflows_at_a_glance.py` holds to the files.
+#. **The release starts from a pushed** ``v1.4.N`` **tag.** Create Release's
+   ``workflow_run`` start goes ahead only for a push run of ``main``, as
+   ``python-versions``'s ``if:`` checks, and ``version_check`` refuses a dispatch off
+   ``main``. A tag's ``push`` runs the tagged commit's copy of
+   :file:`create-release.yml`, so ``maint/1.x``'s copy sets ``make_latest: false`` on
+   ``github``'s "Create Release" step, or GitHub marks 1.4.N its latest release over
+   2.x.
 
 The Release App
 ---------------
