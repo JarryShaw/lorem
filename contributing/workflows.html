@@ -434,7 +434,7 @@ ported from DictDumper’s (<a class="extlink-issue reference external" href="ht
 <td><p>–</p></td>
 <td><p>any branch</p></td>
 <td><p>–</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">workflow_dispatch</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">workflow_dispatch</span></code>, <code class="docutils literal notranslate"><span class="pre">workflow_call</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -916,8 +916,10 @@ its <code class="docutils literal notranslate"><span class="pre">github</span></
 <code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> releases only an untagged version, so a push leaving
 <code class="docutils literal notranslate"><span class="pre">__version__</span></code> alone skips the gate and asks for no approval; the pipeline, job by
 job, is on <a class="reference internal" href="releasing.html"><span class="doc">Release Process</span></a>. Its release test gate calls Unit Tests with
-<code class="docutils literal notranslate"><span class="pre">gate-only</span></code> (<a class="reference internal" href="#project-tests">Project Tests</a>), and no job publishes before its <code class="docutils literal notranslate"><span class="pre">github</span></code> job is
-approved in the <code class="docutils literal notranslate"><span class="pre">github-release</span></code> environment. Every job but <code class="docutils literal notranslate"><span class="pre">conda-test</span></code>, which
+<code class="docutils literal notranslate"><span class="pre">gate-only</span></code> (<a class="reference internal" href="#project-tests">Project Tests</a>), its <code class="docutils literal notranslate"><span class="pre">conda-dry-run</span></code> job calls Conda Dry Run
+(<a class="reference internal" href="#conda-dry-run">Conda Dry Run</a>), and its <code class="docutils literal notranslate"><span class="pre">github</span></code> job needs both, so the <code class="docutils literal notranslate"><span class="pre">github-release</span></code>
+approval is requested only once both have passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). No job publishes
+before that approval. Every job but <code class="docutils literal notranslate"><span class="pre">conda-test</span></code>, which
 installs the package <code class="docutils literal notranslate"><span class="pre">conda-build</span></code> built, checks out <code class="docutils literal notranslate"><span class="pre">github.sha</span></code>, and each
 publisher first checks that the tags it publishes under name that commit. <code class="docutils literal notranslate"><span class="pre">tag</span></code>,
 declaring <code class="docutils literal notranslate"><span class="pre">conda-tag</span></code>, pushes <code class="docutils literal notranslate"><span class="pre">conda-&lt;version&gt;+0</span></code> alone through the maintenance
@@ -930,21 +932,28 @@ goes ahead, runs at a time, and none is cancelled in progress.</p>
 <section id="conda-dry-run">
 <h2>Conda Dry Run<a class="headerlink" href="#conda-dry-run" title="Link to this heading">¶</a></h2>
 <p><strong>Conda Dry Run</strong> runs Create Release’s conda build and install test before a release,
-publishing nothing (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/138">#138</a>). Its jobs are Create Release’s <code class="docutils literal notranslate"><span class="pre">python-versions</span></code>,
+publishing nothing (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/138">#138</a>). Create Release calls it as its <code class="docutils literal notranslate"><span class="pre">conda-dry-run</span></code>
+job, which <code class="docutils literal notranslate"><span class="pre">github</span></code> needs, so the release’s approval is requested only once it has
+passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). Its jobs are Create Release’s <code class="docutils literal notranslate"><span class="pre">python-versions</span></code>,
 <code class="docutils literal notranslate"><span class="pre">version_check</span></code>, <code class="docutils literal notranslate"><span class="pre">conda-build</span></code> and <code class="docutils literal notranslate"><span class="pre">conda-test</span></code>, less the steps checking the
 release tags, which name no commit before the release, and with none of the jobs a
-dry run has no use for: the test gate, <code class="docutils literal notranslate"><span class="pre">github</span></code>’s approval and <code class="docutils literal notranslate"><span class="pre">tag</span></code>.
+dry run has no use for: the test gate, <code class="docutils literal notranslate"><span class="pre">github</span></code>’s approval and <code class="docutils literal notranslate"><span class="pre">tag</span></code>. A called
+workflow uploads into its caller’s run, so its package is the
+<code class="docutils literal notranslate"><span class="pre">conda-dry-run-package-&lt;attempt&gt;</span></code> artifact, apart from the
+<code class="docutils literal notranslate"><span class="pre">conda-package-&lt;attempt&gt;</span></code> that Create Release’s conda jobs upload and read.
 <code class="file docutils literal notranslate"><span class="pre">tests/project/test_ci_conda_dry_run.py</span></code> holds each job to Create Release’s, so
 an edit to one goes in both, and fails anything that tags, pushes, uploads, posts or
 refers to a secret or the job’s token, a job naming an environment or passing on
 secrets, and a scope beyond <code class="docutils literal notranslate"><span class="pre">contents:</span> <span class="pre">read</span></code>.</p>
-<p>It runs on a dispatch, on the commit to be tagged, and on a pull request into any
-branch that changes a file its jobs read: <code class="file docutils literal notranslate"><span class="pre">conda/</span></code>, the <code class="file docutils literal notranslate"><span class="pre">LICENSE</span></code> the
-recipe names, <code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, <code class="file docutils literal notranslate"><span class="pre">lorem/__init__.py</span></code>, whose
-<code class="docutils literal notranslate"><span class="pre">__version__</span></code> the package is built and tested at, either workflow,
-<code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code>, and the <code class="file docutils literal notranslate"><span class="pre">util/</span></code> scripts the jobs run with
-<code class="file docutils literal notranslate"><span class="pre">util/_actions.py</span></code>, which they import. No ruleset requires its checks: a pull
-request it does not run on would wait on them.</p>
+<p>Called, it sees Create Release’s <code class="docutils literal notranslate"><span class="pre">github</span></code> context, so it builds the commit that run
+releases, and its concurrency group keys on that run’s id. A dispatch runs it alone,
+on the commit to be tagged. It also runs on a pull request into any branch that
+changes a file its jobs read: <code class="file docutils literal notranslate"><span class="pre">conda/</span></code>, the <code class="file docutils literal notranslate"><span class="pre">LICENSE</span></code> the recipe names,
+<code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, <code class="file docutils literal notranslate"><span class="pre">lorem/__init__.py</span></code>, whose <code class="docutils literal notranslate"><span class="pre">__version__</span></code> the package
+is built and tested at, either workflow, <code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code>, and
+the <code class="file docutils literal notranslate"><span class="pre">util/</span></code> scripts the jobs run with <code class="file docutils literal notranslate"><span class="pre">util/_actions.py</span></code>, which they
+import. No ruleset requires its checks: a pull request it does not run on would wait
+on them.</p>
 </section>
 <section id="workflow-hardening">
 <h2>Workflow Hardening<a class="headerlink" href="#workflow-hardening" title="Link to this heading">¶</a></h2>
@@ -969,7 +978,9 @@ a workflow here held to the same rule.</p></li>
 the scopes it uses. Only Unit Tests, which Create Release and GitHub Pages call,
 and Python Compatibility grant <code class="docutils literal notranslate"><span class="pre">contents:</span> <span class="pre">read</span></code> at the top, and none of their
 jobs asks for a write scope: a called job may ask no more than its caller grants,
-and Python Compatibility runs a pull request’s code.</p></li>
+and Python Compatibility runs a pull request’s code. Each call grants every scope
+its called jobs ask, as Create Release’s <code class="docutils literal notranslate"><span class="pre">conda-dry-run</span></code> grants Conda Dry Run’s
+<code class="docutils literal notranslate"><span class="pre">contents:</span> <span class="pre">read</span></code>.</p></li>
 <li><p><strong>No expression in a script.</strong> A <code class="docutils literal notranslate"><span class="pre">run:</span></code> reads a value through <code class="docutils literal notranslate"><span class="pre">env:</span></code>, never
 through <code class="docutils literal notranslate"><span class="pre">${{</span> <span class="pre">}}</span></code> in its text, where a branch name or a matrix value would become
 code.</p></li>

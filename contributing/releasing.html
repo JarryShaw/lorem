@@ -306,8 +306,9 @@ them. A patch release adds turning <code class="docutils literal notranslate"><s
 and off once it is published, unless another is planned. Create Release publishes
 the release, started by the bump’s push once it passes Unit Tests on <code class="docutils literal notranslate"><span class="pre">main</span></code>, by a
 pushed <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag, or by a dispatch on <code class="docutils literal notranslate"><span class="pre">main</span></code>. Every publisher waits for
-a reviewer of the <code class="docutils literal notranslate"><span class="pre">github-release</span></code> environment to approve the run, and off a tag
-push the approved run creates the <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag at the commit it releases.</p>
+a reviewer of the <code class="docutils literal notranslate"><span class="pre">github-release</span></code> environment to approve the run, which Create
+Release asks for only once its test gate and its Conda Dry Run have passed. Off a
+tag push the approved run creates the <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag at the commit it releases.</p>
 </div>
 <section id="release-lines">
 <span id="id1"></span><h2>Release Lines<a class="headerlink" href="#release-lines" title="Link to this heading">¶</a></h2>
@@ -356,10 +357,11 @@ already, with that line’s scope issue in it.</p></li>
 <li><p><strong>The version-bump push, which dates the release’s changelog entry</strong>
 (<a class="reference internal" href="#the-version-bump">The Version Bump</a>), with the changelog pull request merged no later, <strong>which
 starts Create Release once it passes Unit Tests on</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code>, <strong>then the
-approval</strong>, once a Conda Dry Run dispatched on <code class="docutils literal notranslate"><span class="pre">main</span></code> has passed. Pushing the
-<code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag on that commit, or dispatching Create Release on <code class="docutils literal notranslate"><span class="pre">main</span></code>,
-starts it by hand. A Unit Tests start whose <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> is tagged already, at
-any commit, releases nothing.</p>
+approval</strong>, which the run asks for once its Conda Dry Run of that commit has
+passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). Pushing the <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag on that commit, or
+dispatching Create Release on <code class="docutils literal notranslate"><span class="pre">main</span></code>, starts Create Release by hand. A Unit
+Tests start whose <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> is tagged already, at any commit, releases
+nothing.</p>
 <p id="release-freeze"><strong>The release freeze</strong> holds <code class="docutils literal notranslate"><span class="pre">main</span></code> from the bump until the release has started:
 nothing else lands on it, so the release ships the commit the docs sweep checked.
 If the bump leaves <code class="docutils literal notranslate"><span class="pre">main</span></code> red, its fix goes straight to it where it is
@@ -383,14 +385,13 @@ tagged already.</p></li>
 <li><p><strong>The bump’s pull request</strong> into <code class="docutils literal notranslate"><span class="pre">main</span></code> sets the pre-release’s version
 (<a class="reference internal" href="#the-version-bump">The Version Bump</a>). <a class="reference internal" href="#release-freeze"><span class="std std-ref">The release freeze</span></a> holds <code class="docutils literal notranslate"><span class="pre">main</span></code>
 from this bump too.</p></li>
-<li><p><strong>Unit Tests passes on the bump’s push</strong>, which starts Create Release, waiting on
-the <code class="docutils literal notranslate"><span class="pre">github-release</span></code> approval, given once a Conda Dry Run dispatched on
-<code class="docutils literal notranslate"><span class="pre">main</span></code> has passed, as for a final release. The approved run creates the
-<code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag and the GitHub pre-release, and uploads to PyPI and to
-conda’s <code class="docutils literal notranslate"><span class="pre">dev</span></code> label: no tag is pushed by hand. <code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> opens
-with the undated <code class="docutils literal notranslate"><span class="pre">X.Y.0</span></code> entry, so <code class="docutils literal notranslate"><span class="pre">github</span></code>’s “Select release body” step
-warns “Release body generated”, as expected, and the pre-release’s body is the
-generated notes alone.</p></li>
+<li><p><strong>Unit Tests passes on the bump’s push</strong>, which starts Create Release, asking for
+the <code class="docutils literal notranslate"><span class="pre">github-release</span></code> approval once its Conda Dry Run has passed, as for a final
+release. The approved run creates the <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag and the GitHub
+pre-release, and uploads to PyPI and to conda’s <code class="docutils literal notranslate"><span class="pre">dev</span></code> label: no tag is pushed
+by hand. <code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> opens with the undated <code class="docutils literal notranslate"><span class="pre">X.Y.0</span></code> entry, so
+<code class="docutils literal notranslate"><span class="pre">github</span></code>’s “Select release body” step warns “Release body generated”, as
+expected, and the pre-release’s body is the generated notes alone.</p></li>
 </ol>
 <p>From the merge until <code class="docutils literal notranslate"><span class="pre">X.Y.0</span></code>, the <code class="docutils literal notranslate"><span class="pre">stable</span></code> branch mirrors <code class="docutils literal notranslate"><span class="pre">main</span></code>, so <code class="docutils literal notranslate"><span class="pre">stable</span></code>
 documents the new line ahead of the newest final release (<a class="reference internal" href="#id2">Documentation Hosting</a>).</p>
