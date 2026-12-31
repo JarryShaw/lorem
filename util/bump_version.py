@@ -10,6 +10,10 @@ its line ending, and the ``version`` and ``date-released`` fields of
 would not read back as the new version, or a citation file with no top-level
 ``version`` field, is refused before anything is written.
 
+The citation rewrite is line-oriented rather than a YAML round trip, which would
+reorder keys, normalise quoting and drop the comment header. Each field keeps its
+quoting; an inline comment after either value is lost.
+
 ``--print-version`` prints the current version and writes nothing. Standard
 library and :mod:`packaging` only, in Python 3.5 syntax, so the tests can load it
 on every leg.
@@ -32,6 +36,17 @@ INIT = os.path.join(ROOT, 'lorem', '__init__.py')
 #: Citation metadata, in Citation File Format 1.2.0.
 CITATION = os.path.join(ROOT, 'CITATION.cff')
 
+#: Top-level citation key naming the version. Matched at column zero, so neither
+#: an indented key nor ``cff-version`` matches it.
+VERSION_KEY = 'version:'
+
+#: Top-level citation key naming the release date, optional in the format.
+RELEASED_KEY = 'date-released:'
+
+
+class CitationFieldError(RuntimeError):
+    """The citation file has no top-level ``version`` field."""
+
 
 def read_version(text):
     """Return the string the last module-level ``__version__`` assignment in ``text`` holds."""
@@ -39,7 +54,10 @@ def read_version(text):
               and any(isinstance(target, ast.Name) and target.id == '__version__' for target in node.targets)]
     if not values:
         raise RuntimeError('cannot find version: no module-level __version__ assignment')
-    version = ast.literal_eval(values[-1])
+    try:
+        version = ast.literal_eval(values[-1])
+    except ValueError:      # a name or a call, which no literal is
+        version = None
     if not isinstance(version, str):
         raise RuntimeError('cannot find version: __version__ is not a string literal')
     return version
@@ -73,6 +91,43 @@ def rewrite(text, fields):
     return ''.join(lines)
 
 
+def _restyle(key, body, value):
+    """Return ``key`` with ``value``, in the quoting ``body`` already gives it."""
+    current = body[len(key):].strip()
+    quote = ''
+    if len(current) > 1 and current[0] in ('"', "'") and current[0] in current[1:]:
+        quote = current[0]
+    return '{} {}{}{}'.format(key, quote, value, quote)
+
+
+def plan_citation(text, version, released=None, filename='<unknown>'):
+    """Return citation ``text`` with its ``version`` and ``date-released`` fields moved on, each keeping its quoting.
+
+    Every other line, and each line's ending, is kept. ``released`` defaults to
+    today in UTC, and is written only where the field is already there.
+
+    Raises:
+        CitationFieldError: If ``text`` has no top-level ``version`` field;
+            ``filename`` names the file in the message.
+
+    """
+    if released is None:
+        released = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    found = False
+    lines = []
+    for line in text.splitlines(True):
+        body = line.rstrip('\r\n')
+        if body.startswith(VERSION_KEY):
+            line = _restyle(VERSION_KEY, body, version) + line[len(body):]
+            found = True
+        elif body.startswith(RELEASED_KEY):
+            line = _restyle(RELEASED_KEY, body, released) + line[len(body):]
+        lines.append(line)
+    if not found:
+        raise CitationFieldError('refusing to bump: {} has no top-level version field'.format(filename))
+    return ''.join(lines)
+
+
 def main(argv=None):
     """Command line entry point; failures raise rather than return a code."""
     parser = argparse.ArgumentParser(prog='bump_version.py', description=__doc__.splitlines()[0])
@@ -89,16 +144,20 @@ def main(argv=None):
         return 0
 
     new_ver = bump(version)
-    released = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     planned = {args.init: rewrite(init, (('__version__', "__version__ = '{}'".format(new_ver)),))}
-    if read_version(planned[args.init]) != new_ver:
+    try:
+        written = read_version(planned[args.init])
+    except SyntaxError:     # a value spanning lines, which the rewrite cut
+        written = None
+    if written != new_ver:
         raise RuntimeError('refusing to bump {} to {}: it would not read back'.format(args.init, new_ver))
     if os.path.isfile(args.citation):
         with open(args.citation, 'r', encoding='utf-8', newline='') as file:
-            planned[args.citation] = rewrite(file.read(), (('version:', 'version: {}'.format(new_ver)),
-                                                           ('date-released:', "date-released: '{}'".format(released))))
-        if '\nversion: {}'.format(new_ver) not in planned[args.citation]:
-            raise RuntimeError('refusing to bump: {} has no top-level version field'.format(args.citation))
+            text = file.read()
+        if not any(line.startswith(RELEASED_KEY) for line in text.splitlines()):
+            print('{} carries no {!r} field, so no release date was written'.format(args.citation, RELEASED_KEY),
+                  file=sys.stderr)
+        planned[args.citation] = plan_citation(text, new_ver, filename=args.citation)
     else:
         print('{} is absent, so no citation metadata was moved'.format(args.citation), file=sys.stderr)
 
