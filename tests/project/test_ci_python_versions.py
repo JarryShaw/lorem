@@ -4,7 +4,9 @@
 The tier file is read with a line pattern, as the file is laid out one version a
 line, so the tiers are pinned on every leg. Its reader and updater need
 :mod:`tomllib`, so their tests run from 3.11, and the ones reading the workflows
-need PyYAML. An sdist ships no ``.github/``, so every test here skips there.
+need PyYAML. Every file is read with LF line ends, as the updater's ubuntu runner
+checks it out, whatever this checkout's are. An sdist ships no ``.github/``, so
+every test here skips there.
 
 """
 
@@ -74,10 +76,27 @@ def load(name):
     return module
 
 
+def checked_out(path):
+    """The text file at ``path`` as the updater reads it on its ubuntu runner.
+
+    The updater reads bytes, keeping line ends, and the runner checks them out as
+    the LF that git holds. A Windows checkout writes them as CRLF (``* text=auto``
+    in :file:`.gitattributes`), so CRLF is read as LF here.
+
+    """
+    with open(path, 'rb') as file:
+        return file.read().decode('utf-8').replace('\r\n', '\n')
+
+
 def read(root, path):
-    """The file at ``path`` under ``root``, line endings kept, as the updater reads it."""
-    with open(os.path.join(root, path), encoding='utf-8', newline='') as file:
-        return file.read()
+    """The file at ``path`` under ``root``, as :func:`checked_out` reads it."""
+    return checked_out(os.path.join(root, path))
+
+
+def copy_checked_out(source, target):
+    """Copy ``source`` to ``target`` as :func:`checked_out` reads it, LF line ends and all."""
+    with open(target, 'wb') as file:
+        file.write(checked_out(source).encode('utf-8'))
 
 
 @needs_tree
@@ -201,13 +220,15 @@ class UpdaterTest(unittest.TestCase):
         self.up = load('update_python_versions')
         self.tmp = tempfile.mkdtemp(prefix='lorem-tiers-')
         self.addCleanup(shutil.rmtree, self.tmp)
-        shutil.copytree(os.path.join(ROOT, '.github'), os.path.join(self.tmp, '.github'))
+        # The runner's checkout, which has LF line ends whatever this one has.
+        shutil.copytree(os.path.join(ROOT, '.github'), os.path.join(self.tmp, '.github'),
+                        copy_function=copy_checked_out)
         for path in (SECURITY, PROCESS):
             os.makedirs(os.path.dirname(os.path.join(self.tmp, path)), exist_ok=True)
-            shutil.copyfile(os.path.join(ROOT, path), os.path.join(self.tmp, path))
+            copy_checked_out(os.path.join(ROOT, path), os.path.join(self.tmp, path))
         classifiers = ''.join('    "Programming Language :: Python :: {}",\n'.format(version)
                               for version in KTLO['cpython'] + SUPPORTED['cpython'])
-        with open(os.path.join(self.tmp, 'pyproject.toml'), 'w', encoding='utf-8') as file:
+        with open(os.path.join(self.tmp, 'pyproject.toml'), 'w', encoding='utf-8', newline='') as file:
             file.write('[project]\nclassifiers = [\n' + classifiers + ']\n')
         self.root = self.up.pathlib.Path(self.tmp)
 
@@ -309,13 +330,35 @@ class ProseTest(unittest.TestCase):
         self.up = load('update_python_versions')
         self.facts = self.up.make_facts(self.up.pv.load())
 
+    def check(self, root):
+        """Regenerating each file under ``root`` from the tier file changes nothing and leaves nothing by hand."""
+        for path in self.up.TARGETS:
+            if path != self.up.TIER_FILE:
+                text = read(root, path)
+                with self.subTest(root=root, path=path):
+                    self.assertEqual(self.up.regenerate(path, text, self.facts), (text, []))
+
     def test_the_prose_states_the_tiers(self):
-        paths = [path for path in self.up.TARGETS if path != self.up.TIER_FILE]
         self.assertEqual(sorted(self.up.CLAIMS), [SECURITY, PROCESS])
-        for path in paths:
-            text = read(ROOT, path)
-            with self.subTest(path=path):
-                self.assertEqual(self.up.regenerate(path, text, self.facts), (text, []))
+        self.check(ROOT)
+
+    def test_a_crlf_checkout_states_the_tiers(self):
+        """A Windows checkout, simulated: each file the updater writes, with CRLF line ends, passes as the LF one does.
+
+        The CRLF text itself would not, which is why :func:`checked_out` reads it as LF.
+
+        """
+        tmp = tempfile.mkdtemp(prefix='lorem-crlf-')
+        self.addCleanup(shutil.rmtree, tmp)
+        for path in self.up.TARGETS:
+            os.makedirs(os.path.dirname(os.path.join(tmp, path)), exist_ok=True)
+            with open(os.path.join(tmp, path), 'wb') as file:
+                file.write(read(ROOT, path).replace('\n', '\r\n').encode('utf-8'))
+        self.assertEqual(self.up.make_facts(self.up.pv.load(os.path.join(tmp, self.up.TIER_FILE))), self.facts)
+        with open(os.path.join(tmp, SECURITY), encoding='utf-8', newline='') as file:
+            crlf = file.read()
+        self.assertNotEqual(self.up.regenerate(SECURITY, crlf, self.facts), (crlf, []))
+        self.check(tmp)
 
     def sentences(self):
         """Each claim, its file's text, and where its sentence and first group sit in that text."""
