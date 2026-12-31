@@ -62,6 +62,16 @@ class TestFreshDraws(unittest.TestCase):
             self.assertEqual(draw(lorem.word, 4, count=1, pool=POOL), ['a', 'a', 'a', 'a'])
             self.assertEqual(draw(lorem.sentence, 3, count=1, pool=POOL, **SHAPE), ['A b.', 'A b.', 'A b.'])
 
+    def test_a_pass_draws_each_word_once(self) -> None:
+        """``count`` does not duplicate the pool, so each pass over it draws every word once."""
+        for seed in range(20):
+            with self.subTest(seed=seed):
+                random.seed(seed)
+                words = draw(lorem.word, 6, count=None, pool=['a', 'b'])
+                sentences = draw(lorem.sentence, 4, count=None, pool=['a', 'b'], comma=(0, 0), word_range=(1, 1))
+                self.assertEqual([sorted(words[index:index + 2]) for index in (0, 2, 4)], [['a', 'b']] * 3)
+                self.assertEqual([sorted(sentences[index:index + 2]) for index in (0, 2)], [['A.', 'B.']] * 2)
+
     def test_lazy(self) -> None:
         """The call draws nothing, as with an integer ``count``; the first ``next()`` does."""
         for func in GENERATORS:
