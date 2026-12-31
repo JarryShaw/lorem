@@ -24,7 +24,7 @@ name: Milestone
 #   * takes nothing from the event payload but the item number, passed through
 #     `env:`, and re-reads the item's state from the API.
 #
-# tests/project/test_ci_workflows.py asserts each of these over this file.
+# tests/project/test_milestone.py asserts each of these over this file.
 #
 # GitHub blocks `pull_request_target` in a public repository unless an Actions
 # policy allows it, so this trigger depends on the repository policy scoped to

@@ -3,7 +3,8 @@
 
 A patch fix sits on the line it ships in, ``lorem v1.10`` for 1.10.x, not on the
 next minor's. That holds while a patch is planned, so each class here that reads
-:data:`milestone.PATCH_PLANNED` runs with it on.
+:data:`milestone.PATCH_PLANNED` runs with it on;
+:mod:`tests.project.test_milestone_patch_planned` runs it off.
 
 * :class:`TestLine` -- the milestone ``__version__`` names, open or closed.
 * :class:`TestShipsInReleasedLine` -- a pull request into ``main`` ships there,

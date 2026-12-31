@@ -378,10 +378,12 @@ class NewestEntryTests(ChangelogTreeMixin):
     """The newest entry is the toctree's head, never a version sort."""
 
     def test_newest_is_the_toctree_head_not_a_version_sort(self):
-        index = self.make_tree(index=INDEX.replace('changelog/{version}', 'changelog/1.9.0\n   changelog/{version}'),
-                               version='1.10.0')
-        (self.tmp / 'changelog' / '1.9.0.rst').write_text(ENTRY, encoding='utf-8')
-        self.assertEqual(self.script.newest(index)[0], '1.9.0')
+        for head, other in (('1.9.0', '1.10.0'), ('1.10.0', '1.9.0')):
+            with self.subTest(head=head):
+                index = self.make_tree(index=INDEX.replace('{version}', '{version}\n   changelog/' + other),
+                                       version=head)
+                (self.tmp / 'changelog' / (other + '.rst')).write_text(ENTRY, encoding='utf-8')
+                self.assertEqual(self.script.newest(index)[0], head)
 
     def test_an_explicit_title_is_reduced_to_the_docname(self):
         index = self.make_tree(index=INDEX.replace('changelog/{version}', 'Nine <changelog/{version}>'))

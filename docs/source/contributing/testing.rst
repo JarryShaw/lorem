@@ -56,9 +56,10 @@ the rest of the suite. :file:`tests/_tiers.py` holds the rule, and
 *  **Which modules are** ``ALL``. lorem's own tests, the modules directly under
    :file:`tests/`, so each Python lorem supports runs them. A project pin gives one
    answer on every interpreter, so it is ``LATEST``, unless it tests what runs on the
-   older Pythons too: the :file:`util/` scripts a KTLO leg runs, and the tier reader.
-   An ``ALL`` module imports no ``LATEST`` one, directly or through a helper, so the
-   readers they share live in a helper such as :file:`tests/_workflow_files.py`.
+   older Pythons too: the :file:`util/` scripts a KTLO leg runs, the README's examples,
+   and the tier reader. An ``ALL`` module imports no ``LATEST`` one, directly or through
+   a helper, so the readers they share live in a helper such as
+   :file:`tests/_workflow_files.py`.
 
 Where ``LOREM_TEST_TIER`` is ``ALL``, as on each leg off ``latest``
 (:ref:`unit-tests-tiers`), the ``load_tests`` hook of :file:`tests/__init__.py` and

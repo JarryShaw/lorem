@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The fixtures :mod:`tests.project.test_milestone_released_line` drives :file:`util/milestone.py` with.
+"""The fixtures the ``tests.project.test_milestone*`` modules drive :file:`util/milestone.py` with.
 
 Items as the REST API returns them, a pull request's branches as
 :data:`milestone.PULL_QUERY` reads them, release milestones, :class:`FakeRest`, a fake

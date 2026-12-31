@@ -44,7 +44,7 @@ ROOT = _tiers.ROOT
 MAKEFILE = os.path.join(ROOT, 'Makefile')
 #: The modules under :file:`tests/project/` that run on every leg, each for the reason its marker gives.
 PROJECT_ALL = frozenset({'tests/project/test_ci_scripts.py', 'tests/project/test_file_size_caps.py',
-                         'tests/project/test_test_tiers.py'})
+                         'tests/project/test_readme_examples.py', 'tests/project/test_test_tiers.py'})
 #: A command that runs the suite: :mod:`unittest`, directly or under coverage, or the base's.
 SUITE = re.compile(r'-m\s+unittest\b|\butil/coverage_report\.py\b[^\n]*--base\b')
 #: Each Unit Tests job running the suite off ``latest``, with what its tests step sets the variable to.

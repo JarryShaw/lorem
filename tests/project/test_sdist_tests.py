@@ -86,6 +86,7 @@ READERS = (
     'tests.project.test_coverage_report',
     'tests.project.test_cron_python_versions',
     'tests.project.test_discussion_report',
+    'tests.project.test_milestone',
     'tests.project.test_project_status_on_release',
     'tests.project.test_requires_python_floor',
     'tests.project.test_secret_environments',

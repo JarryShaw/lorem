@@ -79,8 +79,7 @@ Usage
 
 ``tests/project/test_changelog_md.py`` fails where the committed file has drifted.
 
-The script is standard library only, and runs on every Python lorem supports, so
-the tests that load it run on each of them.
+The script is standard library only, and runs on every Python lorem supports.
 
 """
 
@@ -279,7 +278,9 @@ def read_extlinks(conf: 'pathlib.Path' = CONF) -> 'dict[str, tuple[str, str | No
 
     The assignment alone is evaluated, with :func:`ast.literal_eval`: importing
     ``conf.py`` would import :mod:`lorem`, and parsing it whole fails on a Python
-    older than its syntax. Returns an empty dict if ``conf`` assigns no table.
+    older than its syntax. Reads the one form ``conf.py`` uses, ``extlinks = {``
+    with the table's ``}`` opening a line of its own; returns an empty dict where
+    there is none, so the drift check fails on any other form.
 
     """
     match = _EXTLINKS_TABLE.search(conf.read_text(encoding='utf-8'))

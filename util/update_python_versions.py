@@ -1214,7 +1214,7 @@ def describe_plan(plan: dict[str, Any], audit: tuple[str, list[str]], run_url: s
         out += [f'| `{c["version"]}` | {tier_text(c["before"])} | {tier_text(c["after"])} | {c["reason"]} |'
                 for c in plan['changes']]
         if plan['latest'][0] != plan['latest'][1]:
-            out.append(f'| `latest` | {plan["latest"][0]} | {plan["latest"][1]} | the newest bugfix branch |')
+            out.append(f'| `latest` | {plan["latest"][0]} | {plan["latest"][1]} | the newest supported CPython |')
         out.append('')
     if plan['retire']:
         out.append('**Before merging, retire or remove these jobs by hand** -- the workflow retires nothing and '

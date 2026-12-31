@@ -50,7 +50,7 @@ FAVICON = 'docs/Lorem.png'
 
 #: A fenced code block, of backticks or tildes.
 FENCE = re.compile(r'^(?P<mark>`{3,}|~{3,})[^\n]*\n.*?^(?P=mark)[ \t]*$', re.M | re.S)
-#: A Python fence, and the quoted output shown after it, as ``tests/test_examples_unit.py`` reads them.
+#: A Python fence, and the quoted output shown after it, as ``tests/project/test_readme_examples.py`` reads them.
 PYTHON = re.compile(r'^```python\n(?P<code>.*?)^```\n(?:\n(?P<shown>(?:> [^\n]*\n)+))?', re.M | re.S)
 #: An ATX heading, capturing its level and its text.
 HEADING = re.compile(r'^(?P<level>#{1,6})[ \t]+(?P<text>.+?)[ \t]*$', re.M)
