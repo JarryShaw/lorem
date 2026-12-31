@@ -66,7 +66,8 @@ class TestLorem(unittest.TestCase):
         iter_pool = ['lorem', 'ipsum']
         with self.mock_shuffle:
             inst = lorem.LoremGenerator(pool=iter_pool, dupe=2)
-            list_pool = islice(inst.pool, 10)
+            with self.assertWarns(DeprecationWarning):  # reading ``pool`` (#187)
+                list_pool = islice(inst.pool, 10)
         self.assertEqual(list_pool, ['lorem', 'ipsum', 'lorem', 'ipsum', 'lorem',
                                      'ipsum', 'lorem', 'ipsum', 'lorem', 'ipsum'])
 

@@ -75,6 +75,7 @@ import lorem
 print(lorem.get_paragraph(count=(2, 4)))  # two to four paragraphs, one to a line
 print(lorem.get_word(count=4, func='upper', pool=['spam', 'ham', 'eggs']))  # words of your own
 print(list(itertools.islice(lorem.sentence(count=2), 4)))  # the same two sentences, twice over
+print(list(itertools.islice(lorem.sentence(count=None), 4)))  # four sentences, each drawn afresh
 ```
 
 ## Troubleshooting
