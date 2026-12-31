@@ -1,0 +1,163 @@
+name: Issue and PR Kinds
+
+# #167: keeps tests/project/issue_pr_roles_fixtures/kinds.json current, the
+# snapshot of issue and pull request numbers the roles test checks each :issue:
+# and :pr: role against, and each :discussion: role, whose number it must lack.
+# `detect` regenerates it with util/issue_pr_kinds.py on a checkout of develop,
+# which carries the tests; `pr` proposes a change on `bot/issue-pr-kinds` into
+# develop for the owner to merge, and nothing here pushes develop or main. `pr`
+# pushes with the release App's token, not GITHUB_TOKEN, whose pushes start
+# nothing, so the pull request's own checks run.
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays at 06:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, so two runs cannot race for the branch. A run in progress
+# is never cancelled; a pending one gives way to the next, which regenerates
+# from the tracker and skips what the branch already proposes.
+concurrency:
+  group: issue-pr-kinds
+  cancel-in-progress: false
+
+jobs:
+  # No secret and a read-only token: it reads the tracker and writes only this
+  # checkout. The script runs on the runner's own python3, standard library only.
+  detect:
+    name: Regenerate the issue and pull request kinds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      publish: ${{ steps.regenerate.outputs.publish }}
+      sha: ${{ steps.base.outputs.sha }}
+
+    steps:
+      # develop's script and file, whichever branch the run is on.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          persist-credentials: false
+
+      - name: Record the commit read
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # `publish` is false when nothing changed, or when the open pull request
+      # from `bot/issue-pr-kinds` already holds this file, so an unmerged
+      # proposal is not re-pushed every week.
+      - name: Regenerate the kinds
+        id: regenerate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 util/issue_pr_kinds.py --github-output
+
+      # Named by attempt, as `pr` reads it.
+      - name: Upload the kinds
+        if: ${{ steps.regenerate.outputs.publish == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: issue-pr-kinds-${{ github.run_attempt }}
+          path: tests/project/issue_pr_roles_fixtures/kinds.json
+          retention-days: 30
+
+      - name: Say why no pull request opens
+        if: ${{ steps.regenerate.outputs.publish == 'true' && vars.RELEASE_APP_CLIENT_ID == '' }}
+        run: >-
+          echo "::warning title=No pull request without the release App::vars.RELEASE_APP_CLIENT_ID is unset,
+          so the pr job skips. Set up the release App first (#131)."
+
+  # The release App's key is a secret of `release-app`, which has no reviewer
+  # and deploys from `main` alone. The token has no `workflows` permission, so
+  # the script recreates the branch rather than move it past a workflow change
+  # on develop.
+  pr:
+    name: Open or update the pull request
+    needs: detect
+    if: >-
+      ${{ needs.detect.outputs.publish == 'true' && vars.RELEASE_APP_CLIENT_ID != '' &&
+      github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-app
+    # GITHUB_TOKEN only downloads `detect`'s artifact; the App's token does the rest.
+    permissions:
+      actions: read
+
+    steps:
+      # Without the key in `release-app`, warn and skip the rest rather than fail
+      # at minting. The expression keeps the key itself out of the step's env.
+      - name: Check for the release App's key
+        id: key
+        env:
+          KEY_SET: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          echo "set=$KEY_SET" >> "$GITHUB_OUTPUT"
+          if [ "$KEY_SET" != true ]; then
+            echo "::warning title=No pull request without the release App's key::the release-app environment has no RELEASE_APP_PRIVATE_KEY secret, so the pr job skips. Store the App's key there (#131)."
+          fi
+
+      - name: Mint the release App's token
+        id: app
+        if: ${{ steps.key.outputs.set == 'true' }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # The develop commit `detect` read, so the branch is cut from it. The
+      # token is not kept in the git config; the push step hands it to git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.key.outputs.set == 'true' }}
+        with:
+          ref: ${{ needs.detect.outputs.sha }}
+          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
+
+      # Every attempt's kinds the run holds, and the highest attempt's up to this
+      # run's, as GitHub Pages reads its site.
+      - name: Download the kinds
+        if: ${{ steps.key.outputs.set == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'issue-pr-kinds-*' \
+            --dir "$RUNNER_TEMP/issue-pr-kinds"
+          found=
+          attempt=0
+          for part in "$RUNNER_TEMP"/issue-pr-kinds/issue-pr-kinds-*/; do
+            n=${part%/}
+            n=${n##*/issue-pr-kinds-}
+            case "$n" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            if [ "$n" -le "$GITHUB_RUN_ATTEMPT" ] && [ "$n" -gt "$attempt" ]; then
+              attempt=$n
+              found=${part%/}
+            fi
+          done
+          if [ -z "$found" ]; then
+            echo "::error::Run $GITHUB_RUN_ID has no issue-pr-kinds artifact from attempt $GITHUB_RUN_ATTEMPT or earlier."
+            exit 1
+          fi
+          mv "$found" "$RUNNER_TEMP/kinds"
+
+      # `gh auth setup-git` makes gh git's credential helper, which reads the
+      # token from GH_TOKEN as git asks, so it is never written to disk.
+      - name: Push the kinds and open or update their pull request
+        if: ${{ steps.key.outputs.set == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          APP_BOT_ID: ${{ vars.RELEASE_APP_BOT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh auth setup-git
+          python3 util/issue_pr_kinds.py --publish "$RUNNER_TEMP/kinds/kinds.json" --run-url "$RUN_URL"
