@@ -52,12 +52,12 @@ end-of-life version the file does not list is never added.
 
 The tier file is rewritten line by line: a version whose entry is unchanged keeps
 its line byte for byte, so comments and the layout survive, and a run that changes
-nothing writes nothing. The lists that restate the tiers are regenerated with it
-(:data:`REWRITERS`), but nothing under :file:`.github/workflows/`: an App
-installation token needs the ``workflows`` permission to push a change there, and
-the job's token has contents and pull requests only. Nor does it retire a job
-whose matrix the new tiers leave empty: the proposal names the job as a manual
-step.
+nothing writes nothing. The prose that restates the tiers is regenerated with it
+(:data:`CLAIMS`, :data:`REWRITERS`), but nothing under :file:`.github/workflows/`:
+an App installation token needs the ``workflows`` permission to push a change
+there, and the job's token has contents and pull requests only. Nor does it retire
+a job whose matrix the new tiers leave empty: the proposal names the job as a
+manual step.
 
 Its commands:
 
@@ -127,7 +127,7 @@ BASE = 'main'
 #: The commit trailer naming the proposal, by :func:`fingerprint`.
 TRAILER = 'Python-Versions-Proposal'
 #: The audit the ``detect`` job runs on the rewritten tree: the module that holds
-#: the workflows and the lists to the file.
+#: the workflows and the prose to the file.
 AUDIT = ('tests.project.test_ci_python_versions',)
 #: Tiers :func:`python_versions.load` refuses, so a version in one is reported, not written.
 HELD = ('pre-release',)
@@ -894,9 +894,112 @@ def fingerprint(latest: str, versions: dict[str, Any]) -> str:
 
 
 ###############################################################################
-# The lists that restate the tiers
+# The prose that restates the tiers
 ###############################################################################
 
+
+#: A line break and the indent after it, which the prose view joins as one space.
+SEPARATOR = re.compile(r'[ \t]*\n[ \t]*')
+
+
+def prose_view(text: str) -> tuple[str, list[int]]:
+    """``text`` with its line breaks joined, and each character's offset in ``text`` (-1 for a joined break)."""
+    pieces: list[str] = []
+    origin: list[int] = []
+    position = 0
+    for match in SEPARATOR.finditer(text):
+        pieces.append(text[position:match.start()])
+        origin.extend(range(position, match.start()))
+        pieces.append(' ')
+        origin.append(-1)
+        position = match.end()
+    pieces.append(text[position:])
+    origin.extend(range(position, len(text)))
+    return ''.join(pieces), origin
+
+
+class Claim(NamedTuple):
+    """A sentence restating the tiers: its pattern on the prose view, and each group's value."""
+
+    pattern: str
+    values: Callable[[dict[str, Any]], tuple[str, ...] | None]
+
+
+def apply_claims(text: str, claims: Iterable[Claim], facts: dict[str, Any]) -> tuple[str, list[str]]:
+    """``text`` with each claim's groups rewritten, and what could not be."""
+    view, origin = prose_view(text)
+    edits: list[tuple[int, int, str]] = []
+    problems: list[str] = []
+    for claim in claims:
+        matches = list(re.finditer(claim.pattern, view))
+        if len(matches) != 1:
+            problems.append(f'`{claim.pattern}` matches {len(matches)} times')
+            continue
+        values = claim.values(facts)
+        if values is None:
+            problems.append(f'`{claim.pattern}` cannot state a tier that is empty or has a gap')
+            continue
+        found = []
+        for group, value in enumerate(values, 1):
+            start, end = matches[0].span(group)
+            offsets = origin[start:end]
+            if -1 in offsets:
+                problems.append(f'`{claim.pattern}` group {group} spans a line break')
+                break
+            found.append((offsets[0], offsets[0] + len(offsets), value))
+        else:  # a sentence is rewritten whole or not at all
+            edits += found
+    for start, end, value in sorted(edits, reverse=True):
+        text = text[:start] + value + text[end:]
+    return text, problems
+
+
+def stretch(tier: list[str], connector: str) -> str | None:
+    """A tier as a sentence names it: ``'3.12'``, or ``'3.11 to 3.15'`` with ``connector`` ``' to '``.
+
+    PyPy's versions lose their ``pypy`` prefix. "3.11 to 3.15" says 3.13 is in the
+    tier, so a tier with a version dropped from its middle, or none, is
+    :data:`None`, and its sentence is left for a hand edit.
+
+    """
+    minors = [pv.key(version)[1] for version in tier]
+    if not minors or minors != list(range(minors[0], minors[0] + len(minors))):
+        return None
+    first, last = f'3.{minors[0]}', f'3.{minors[-1]}'
+    return first if first == last else f'{first}{connector}{last}'
+
+
+def stretches(*tiers: str, connector: str) -> Callable[[dict[str, Any]], tuple[str, ...] | None]:
+    """A claim's values: each of ``tiers``, a key of :func:`make_facts`, as :func:`stretch` names it."""
+    def values(facts: dict[str, Any]) -> tuple[str, ...] | None:
+        named = []
+        for name in tiers:
+            value = stretch(facts[name], connector)
+            if value is None:
+                return None
+            named.append(value)
+        return tuple(named)
+    return values
+
+
+#: A tier as :func:`stretch` names it, with each connector the sentences use.
+TO = r'(3\.\d+(?: to 3\.\d+)?)'
+THROUGH = r'(3\.\d+(?: through 3\.\d+)?)'
+#: The sentences restating the tiers, by file: both tiers, for CPython and PyPy
+#: (#168). Never a workflow (see the module docstring).
+CLAIMS: dict[str, tuple[Claim, ...]] = {
+    'SECURITY.md': (
+        Claim(rf'CI blocks on CPython {THROUGH} and PyPy {THROUGH}, and tests CPython {THROUGH} and PyPy '
+              rf'{THROUGH} without blocking\.',
+              stretches('supported', 'pypy-supported', 'ktlo', 'pypy-ktlo', connector=' through ')),
+    ),
+    'docs/source/contributing/conventions/process.rst': (
+        Claim(rf'holds the Pythons that are not end-of-life, CPython {TO} and PyPy {TO}\.',
+              stretches('supported', 'pypy-supported', connector=' to ')),
+        Claim(rf'runs the end-of-life Pythons, CPython {TO} and PyPy {TO}\.',
+              stretches('ktlo', 'pypy-ktlo', connector=' to ')),
+    ),
+}
 
 #: ``"Programming Language :: Python :: 3.N",``, one line per CPython version the file lists.
 CLASSIFIER = re.compile(r'^(?P<indent>[ \t]*)"Programming Language :: Python :: 3\.\d+",$', re.M)
@@ -928,25 +1031,26 @@ def rewrite_bug_template(text: str, facts: dict[str, Any]) -> tuple[str, list[st
     return text[:matches[0].start(2)] + ', '.join(examples) + text[matches[0].end(2):], []
 
 
-#: Rewriters for what restates the tiers, by file. Never a workflow (see the module docstring).
+#: Rewriters for what is a list rather than a sentence, by file. Never a workflow (see the module docstring).
 REWRITERS: dict[str, tuple[Callable[[str, dict[str, Any]], tuple[str, list[str]]], ...]] = {
     'pyproject.toml': (rewrite_classifiers,),
     '.github/ISSUE_TEMPLATE/bug_report.md': (rewrite_bug_template,),
 }
 
 #: Every file this script may write. :func:`command_publish` refuses any other.
-TARGETS = tuple(sorted({TIER_FILE} | set(REWRITERS)))
+TARGETS = tuple(sorted({TIER_FILE} | set(CLAIMS) | set(REWRITERS)))
 
 
 def make_facts(data: dict[str, Any]) -> dict[str, Any]:
-    """What the lists state, from the tier file's data."""
+    """What the prose states, from the tier file's data: each tier, CPython's under its name, PyPy's prefixed."""
     return {'latest': data['latest'], 'supported': pv.tier(data, 'cpython', 'supported'),
-            'cpython': list(data['versions']['cpython'])}
+            'ktlo': pv.tier(data, 'cpython', 'ktlo'), 'pypy-supported': pv.tier(data, 'pypy', 'supported'),
+            'pypy-ktlo': pv.tier(data, 'pypy', 'ktlo'), 'cpython': list(data['versions']['cpython'])}
 
 
 def regenerate(path: str, text: str, facts: dict[str, Any]) -> tuple[str, list[str]]:
-    """``text``, the file at ``path``, with its lists restating ``facts``, and what could not be."""
-    problems: list[str] = []
+    """``text``, the file at ``path``, with its claims and lists restating ``facts``, and what could not be."""
+    text, problems = apply_claims(text, CLAIMS.get(path, ()), facts)
     for rewrite in REWRITERS.get(path, ()):
         text, more = rewrite(text, facts)
         problems += more
@@ -992,7 +1096,7 @@ def title_of(changes: list[dict[str, Any]], latest: tuple[str, str]) -> str:
     if latest[0] != latest[1]:
         phrases.append(f'latest moves to {latest[1]}')
     if not phrases:
-        return 'ci(python): regenerate the lists that restate the Python version tiers (#137)'
+        return 'ci(python): regenerate the prose that restates the Python version tiers (#137)'
     title = f'ci(python): {", ".join(phrases)} (#137)'
     return title if len(title) <= 100 else 'ci(python): update the Python version tiers (#137)'
 
@@ -1100,7 +1204,7 @@ def describe_plan(plan: dict[str, Any], audit: tuple[str, list[str]], run_url: s
     run = f'[Python Versions run]({run_url})' if run_url else 'Python Versions run'
     out = [f'The weekly {run} recomputed `{TIER_FILE}` from python.org\'s release '
            'cycle, PyPy\'s releases, setup-python\'s builds and the hosted runner images (#137), and regenerated '
-           'the lists that restate it.', '']
+           'the prose that restates it.', '']
     if plan['changes'] or plan['latest'][0] != plan['latest'][1]:
         out += ['| Version | Before | After | Why |', '|---|---|---|---|']
         out += [f'| `{c["version"]}` | {tier_text(c["before"])} | {tier_text(c["after"])} | {c["reason"]} |'
@@ -1496,7 +1600,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path = ROOT) -> int:
     """The command line; ``root`` is the checkout it reads and writes."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     commands = parser.add_subparsers(dest='command', required=True)
-    update = commands.add_parser('update', help='recompute the tiers and the lists')
+    update = commands.add_parser('update', help='recompute the tiers and the prose')
     update.add_argument('--sources', type=pathlib.Path, help='read the sources from this directory, not the network')
     update.add_argument('--write', action='store_true', help='rewrite the files in place')
     update.add_argument('--diff', action='store_true', help='print the change as a unified diff')

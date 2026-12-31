@@ -437,7 +437,7 @@ single-interpreter job its version from it.
 
 **Python Versions** proposes the edits. Every Monday, or on dispatch, its ``detect``
 job runs :file:`util/update_python_versions.py`, which recomputes the versions by the
-rules in its docstring and rewrites the file and the lists that restate it; the job
+rules in its docstring and rewrites the file and the prose that restates it; the job
 then runs the audit tests on the rewritten tree. ``pr`` runs only on ``main`` with the
 release App configured, and only when the rewrite changes something the open pull
 request from ``bot/python-versions`` does not already propose: with the App's token,

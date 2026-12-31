@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Python version tiers of #137: the tier file, its reader, and its weekly updater.
+"""The Python version tiers of #137: the tier file, its reader, its weekly updater, and the prose restating them.
 
 The tier file is read with a line pattern, as the file is laid out one version a
 line, so the tiers are pinned on every leg. Its reader and updater need
@@ -39,6 +39,9 @@ PLACES = {'3.5': {'container': 'python:3.5'}, '3.6': {'container': 'python:3.6'}
           '3.7': {'runner': 'ubuntu-22.04'}, '3.8': {'runner': 'ubuntu-24.04'}, '3.9': {'runner': 'ubuntu-24.04'}}
 REQUIRED = ['Required checks passed', 'Compat Python 3.11', 'Compat Python 3.12', 'Compat Python 3.13',
             'Compat Python 3.14', 'Compat Python 3.15']
+#: The files holding sentences that restate the tiers (#168).
+SECURITY = 'SECURITY.md'
+PROCESS = 'docs/source/contributing/conventions/process.rst'
 
 needs_tree = unittest.skipUnless(os.path.isdir(os.path.dirname(TIER_FILE)), 'the sdist ships no .github/')
 needs_tomllib = unittest.skipUnless(sys.version_info >= (3, 11), 'util/python_versions.py needs tomllib (3.11)')
@@ -69,6 +72,12 @@ def load(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def read(root, path):
+    """The file at ``path`` under ``root``, line endings kept, as the updater reads it."""
+    with open(os.path.join(root, path), encoding='utf-8', newline='') as file:
+        return file.read()
 
 
 @needs_tree
@@ -193,6 +202,9 @@ class UpdaterTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix='lorem-tiers-')
         self.addCleanup(shutil.rmtree, self.tmp)
         shutil.copytree(os.path.join(ROOT, '.github'), os.path.join(self.tmp, '.github'))
+        for path in (SECURITY, PROCESS):
+            os.makedirs(os.path.dirname(os.path.join(self.tmp, path)), exist_ok=True)
+            shutil.copyfile(os.path.join(ROOT, path), os.path.join(self.tmp, path))
         classifiers = ''.join('    "Programming Language :: Python :: {}",\n'.format(version)
                               for version in KTLO['cpython'] + SUPPORTED['cpython'])
         with open(os.path.join(self.tmp, 'pyproject.toml'), 'w', encoding='utf-8') as file:
@@ -237,6 +249,12 @@ class UpdaterTest(unittest.TestCase):
         self.assertIn('"3.11" = { tier = "ktlo" }\n', texts[self.up.TIER_FILE])
         self.assertIn('Python Version: [e.g. 3.15, 3.14, 3.12]', texts['.github/ISSUE_TEMPLATE/bug_report.md'])
         self.assertNotIn('pyproject.toml', texts)  # every CPython version keeps its classifier
+        self.assertEqual(texts[SECURITY], read(ROOT, SECURITY).replace(
+            'CPython 3.11 through 3.15', 'CPython 3.12 through 3.15').replace(
+            'CPython 3.5 through 3.10', 'CPython 3.5 through 3.11'))
+        self.assertEqual(texts[PROCESS], read(ROOT, PROCESS).replace(
+            'CPython 3.11 to 3.15', 'CPython 3.12 to 3.15').replace('3.5 to 3.10', '3.5 to 3.11'))
+        self.assertEqual([note for note in plan['notes'] if note['kind'] == 'manual'], [])
         self.assertEqual(plan['title'], 'ci(python): 3.11 moves to KTLO (#137)')
 
     def test_retired_image_moves_to_a_container(self):
@@ -273,6 +291,85 @@ class UpdaterTest(unittest.TestCase):
         step = next(step for step in workflow['jobs']['detect']['steps'] if step.get('id') == 'audit')
         self.assertEqual(step['run'].split()[:4], ['python', '-m', 'unittest', '-v'])
         self.assertEqual(tuple(word for word in step['run'].split() if word.startswith('tests.')), self.up.AUDIT)
+
+
+@needs_tree
+@needs_tomllib
+class ProseTest(unittest.TestCase):
+    """The sentences and lists util/update_python_versions.py rewrites state the tier file (#168).
+
+    Regenerating them from the file as it stands changes nothing and leaves nothing
+    to edit by hand, so an edit to either side that the other does not follow fails
+    :meth:`test_the_prose_states_the_tiers`. The weekly job runs it on the tree it
+    rewrote, in its audit. The other tests prove each fault fails it.
+
+    """
+
+    def setUp(self):
+        self.up = load('update_python_versions')
+        self.facts = self.up.make_facts(self.up.pv.load())
+
+    def test_the_prose_states_the_tiers(self):
+        paths = [path for path in self.up.TARGETS if path != self.up.TIER_FILE]
+        self.assertEqual(sorted(self.up.CLAIMS), [SECURITY, PROCESS])
+        for path in paths:
+            text = read(ROOT, path)
+            with self.subTest(path=path):
+                self.assertEqual(self.up.regenerate(path, text, self.facts), (text, []))
+
+    def sentences(self):
+        """Each claim, its file's text, and where its sentence and first group sit in that text."""
+        for path, claims in sorted(self.up.CLAIMS.items()):
+            text = read(ROOT, path)
+            view, origin = self.up.prose_view(text)
+            for claim in claims:
+                match = re.search(claim.pattern, view)
+                self.assertIsNotNone(match, claim.pattern)
+                yield (path, claim, text, (origin[match.start()], origin[match.end() - 1] + 1),
+                       (origin[match.start(1)], origin[match.end(1) - 1] + 1))
+
+    def test_a_stale_sentence_fails(self):
+        """It is rewritten to the tiers, so the check compares a different text."""
+        for path, claim, text, _, (start, end) in self.sentences():
+            stale = text[:start] + '3.4' + text[end:]
+            with self.subTest(path=path, claim=claim.pattern):
+                self.assertEqual(self.up.regenerate(path, stale, self.facts), (text, []))
+
+    def test_a_missing_sentence_fails(self):
+        for path, claim, text, (start, end), _ in self.sentences():
+            missing = text[:start] + text[end:]
+            with self.subTest(path=path, claim=claim.pattern):
+                self.assertEqual(self.up.regenerate(path, missing, self.facts),
+                                 (missing, ['`{}` matches 0 times'.format(claim.pattern)]))
+
+    def test_a_sentence_matched_twice_fails(self):
+        for path, claim, text, (start, end), _ in self.sentences():
+            doubled = text[:end] + ' ' + text[start:end] + text[end:]
+            with self.subTest(path=path, claim=claim.pattern):
+                self.assertEqual(self.up.regenerate(path, doubled, self.facts),
+                                 (doubled, ['`{}` matches 2 times'.format(claim.pattern)]))
+
+    def test_a_sentence_it_cannot_rewrite_fails(self):
+        """A tier with a gap or none has no span to name, and a span wrapped over a line break is left whole."""
+        (claim,) = self.up.CLAIMS[SECURITY]
+        text = read(ROOT, SECURITY)
+        unstated = '`{}` cannot state a tier that is empty or has a gap'.format(claim.pattern)
+        moved = dict(self.facts, supported=self.facts['supported'][1:],
+                     ktlo=self.facts['ktlo'] + self.facts['supported'][:1])
+        for facts in (dict(self.facts, supported=['3.11', '3.13']), dict(self.facts, **{'pypy-ktlo': []})):
+            with self.subTest(facts=facts):
+                self.assertEqual(self.up.apply_claims(text, [claim], facts), (text, [unstated]))
+        span = 'CPython ' + self.up.stretch(self.facts['ktlo'], ' through ')
+        wrapped = text.replace(span, span.replace(' through ', ' through\n'))
+        self.assertNotEqual(wrapped, text)
+        self.assertEqual(self.up.apply_claims(wrapped, [claim], moved),
+                         (wrapped, ['`{}` group 3 spans a line break'.format(claim.pattern)]))
+
+    def test_a_tier_is_named_by_its_ends(self):
+        for tier, named in ((['pypy3.12'], '3.12'), (['pypy3.12', 'pypy3.13'], '3.12 to 3.13'),
+                            (KTLO['cpython'], '3.5 to 3.10'), (['3.11', '3.13'], None), ([], None)):
+            with self.subTest(tier=tier):
+                self.assertEqual(self.up.stretch(tier, ' to '), named)
 
 
 if __name__ == '__main__':
