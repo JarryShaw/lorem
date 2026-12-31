@@ -2,7 +2,7 @@ name: Python Versions
 
 # #137: keeps .github/python-versions.toml current. `detect` recomputes the
 # versions (util/update_python_versions.py's docstring gives the rules),
-# rewrites the file and the lists that restate it, and runs the audit. `pr`
+# rewrites the file and the prose that restates it, and runs the audit. `pr`
 # proposes any change on `bot/python-versions` for the owner to merge. Nothing
 # here pushes `main` or edits a ruleset: the pull request body lists the
 # required contexts to change by hand.
