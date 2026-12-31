@@ -14,8 +14,9 @@ Release Process
    and off once it is published, unless another is planned. Create Release publishes
    the release, started by the bump's push once it passes Unit Tests on ``main``, by a
    pushed ``v<version>`` tag, or by a dispatch on ``main``. Every publisher waits for
-   a reviewer of the ``github-release`` environment to approve the run, and off a tag
-   push the approved run creates the ``v<version>`` tag at the commit it releases.
+   a reviewer of the ``github-release`` environment to approve the run, which Create
+   Release asks for only once its test gate and its Conda Dry Run have passed. Off a
+   tag push the approved run creates the ``v<version>`` tag at the commit it releases.
 
 .. _release-lines:
 
@@ -70,10 +71,11 @@ A final release runs these steps in order (:issue:`130`):
 #. **The version-bump push, which dates the release's changelog entry**
    (`The Version Bump`_), with the changelog pull request merged no later, **which
    starts Create Release once it passes Unit Tests on** ``main``, **then the
-   approval**, once a Conda Dry Run dispatched on ``main`` has passed. Pushing the
-   ``v<version>`` tag on that commit, or dispatching Create Release on ``main``,
-   starts it by hand. A Unit Tests start whose ``v<version>`` is tagged already, at
-   any commit, releases nothing.
+   approval**, which the run asks for once its Conda Dry Run of that commit has
+   passed (:issue:`203`). Pushing the ``v<version>`` tag on that commit, or
+   dispatching Create Release on ``main``, starts Create Release by hand. A Unit
+   Tests start whose ``v<version>`` is tagged already, at any commit, releases
+   nothing.
 
    .. _release-freeze:
 
@@ -100,14 +102,13 @@ bump:
 #. **The bump's pull request** into ``main`` sets the pre-release's version
    (`The Version Bump`_). :ref:`The release freeze <release-freeze>` holds ``main``
    from this bump too.
-#. **Unit Tests passes on the bump's push**, which starts Create Release, waiting on
-   the ``github-release`` approval, given once a Conda Dry Run dispatched on
-   ``main`` has passed, as for a final release. The approved run creates the
-   ``v<version>`` tag and the GitHub pre-release, and uploads to PyPI and to
-   conda's ``dev`` label: no tag is pushed by hand. :file:`CHANGELOG.md` opens
-   with the undated ``X.Y.0`` entry, so ``github``'s "Select release body" step
-   warns "Release body generated", as expected, and the pre-release's body is the
-   generated notes alone.
+#. **Unit Tests passes on the bump's push**, which starts Create Release, asking for
+   the ``github-release`` approval once its Conda Dry Run has passed, as for a final
+   release. The approved run creates the ``v<version>`` tag and the GitHub
+   pre-release, and uploads to PyPI and to conda's ``dev`` label: no tag is pushed
+   by hand. :file:`CHANGELOG.md` opens with the undated ``X.Y.0`` entry, so
+   ``github``'s "Select release body" step warns "Release body generated", as
+   expected, and the pre-release's body is the generated notes alone.
 
 From the merge until ``X.Y.0``, the ``stable`` branch mirrors ``main``, so ``stable``
 documents the new line ahead of the newest final release (`Documentation Hosting`_).

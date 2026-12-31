@@ -9,7 +9,8 @@
   ``curl --retry 3`` retries, within the ``conda`` job's cap, runs ``build`` against a stand-in ``conda``, and
   ``downloaded`` over a scratch download.
 * :class:`TestReleaseStatus` runs ``release_status.py`` over the shapes a run can end in, a refused dispatch, the
-  release App's tag push and a ``workflow_run`` whose version is tagged already included.
+  release App's tag push, a ``workflow_run`` whose version is tagged already and a conda dry run that did not
+  complete included.
 * :class:`TestTheStandIns` checks what :meth:`Scratch.stub` writes on Windows, simulated (#171).
 
 The scripts need Python 3.8, so each test skips below it. Each repository sets git's automatic maintenance off in
@@ -952,19 +953,22 @@ class TestReleaseConda(Scratch):
 
 
 #: A run that released everything, which each case below changes.
-COMPLETE = {'LOREM_VERSION_CHECK': 'success', 'LOREM_UNIT_TESTS': 'success', 'LOREM_GITHUB_JOB': 'success',
-            'LOREM_TAG_JOB': 'success', 'LOREM_PYPI_JOB': 'success', 'LOREM_CONDA_BUILD_JOB': 'success',
-            'LOREM_CONDA_TEST_JOB': 'success', 'LOREM_CONDA_JOB': 'success', 'LOREM_VERSION': '1.4.0',
-            'LOREM_DEV_RELEASE': 'false', 'LOREM_EVENT_NAME': 'push', 'LOREM_REF': 'refs/tags/v1.4.0',
-            'LOREM_ACTOR_ID': '1000001', 'LOREM_RELEASE_APP_BOT_ID': '2000002', 'LOREM_TAG_EXISTS': ''}
+COMPLETE = {'LOREM_VERSION_CHECK': 'success', 'LOREM_UNIT_TESTS': 'success', 'LOREM_CONDA_DRY_RUN': 'success',
+            'LOREM_GITHUB_JOB': 'success', 'LOREM_TAG_JOB': 'success', 'LOREM_PYPI_JOB': 'success',
+            'LOREM_CONDA_BUILD_JOB': 'success', 'LOREM_CONDA_TEST_JOB': 'success', 'LOREM_CONDA_JOB': 'success',
+            'LOREM_VERSION': '1.4.0', 'LOREM_DEV_RELEASE': 'false', 'LOREM_EVENT_NAME': 'push',
+            'LOREM_REF': 'refs/tags/v1.4.0', 'LOREM_ACTOR_ID': '1000001', 'LOREM_RELEASE_APP_BOT_ID': '2000002',
+            'LOREM_TAG_EXISTS': ''}
 #: A dispatch on ``main``, and one elsewhere, which ``version_check`` refuses.
 ON_MAIN = {'LOREM_EVENT_NAME': 'workflow_dispatch', 'LOREM_REF': 'refs/heads/main'}
 OFF_MAIN = {'LOREM_EVENT_NAME': 'workflow_dispatch', 'LOREM_REF': 'refs/heads/develop'}
+#: What skips the gate skips the conda dry run too, as both share ``github``'s ``if:``.
+UNGATED = {'LOREM_UNIT_TESTS': 'skipped', 'LOREM_CONDA_DRY_RUN': 'skipped'}
 #: The release App's push of the tag ``github`` created, which the gate skips.
-APP_PUSH = {'LOREM_ACTOR_ID': '2000002', 'LOREM_UNIT_TESTS': 'skipped'}
+APP_PUSH = dict(UNGATED, LOREM_ACTOR_ID='2000002')
 #: A ``workflow_run`` on ``main``, and one whose version is tagged already, which the gate skips.
 ON_RUN = {'LOREM_EVENT_NAME': 'workflow_run', 'LOREM_REF': 'refs/heads/main', 'LOREM_TAG_EXISTS': 'false'}
-TAGGED = dict(ON_RUN, LOREM_TAG_EXISTS='true', LOREM_UNIT_TESTS='skipped')
+TAGGED = dict(ON_RUN, LOREM_TAG_EXISTS='true', **UNGATED)
 SKIPPED = {name: 'skipped' for name in ('LOREM_GITHUB_JOB', 'LOREM_TAG_JOB', 'LOREM_PYPI_JOB', 'LOREM_CONDA_BUILD_JOB',
                                         'LOREM_CONDA_TEST_JOB', 'LOREM_CONDA_JOB')}
 #: What a ``tag`` that did not succeed leaves of the conda jobs after it.
@@ -981,14 +985,21 @@ def merged(*changes):
 #: ``(changes to COMPLETE, level, title, status)``, one per outcome the script reports.
 STATUS_CASES = (
     ({}, 'notice', 'Release complete', 0),
-    (merged({'LOREM_VERSION_CHECK': 'failure', 'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED),
-     'warning', 'Release blocked before it could start', 0),
-    (merged({'LOREM_VERSION_CHECK': 'skipped', 'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED),
-     'warning', 'Release blocked before it could start', 0),
-    (merged({'LOREM_DEV_RELEASE': 'true', 'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED), 'notice', 'Nothing to release', 0),
+    (merged({'LOREM_VERSION_CHECK': 'failure'}, UNGATED, SKIPPED), 'warning', 'Release blocked before it could start',
+     0),
+    (merged({'LOREM_VERSION_CHECK': 'skipped'}, UNGATED, SKIPPED), 'warning', 'Release blocked before it could start',
+     0),
+    (merged({'LOREM_DEV_RELEASE': 'true'}, UNGATED, SKIPPED), 'notice', 'Nothing to release', 0),
     (merged({'LOREM_UNIT_TESTS': 'failure'}, SKIPPED), 'warning', 'Release blocked by the test gate', 0),
     (merged({'LOREM_UNIT_TESTS': 'cancelled'}, SKIPPED), 'warning', 'Release blocked by the test gate', 0),
     (merged({'LOREM_UNIT_TESTS': 'abandoned'}, SKIPPED), 'warning', 'Release blocked by the test gate', 0),
+    # A conda dry run that did not complete holds the approval back (#203); the gate's result is named first.
+    (merged({'LOREM_CONDA_DRY_RUN': 'failure'}, SKIPPED), 'warning', 'Release blocked by the conda dry run', 0),
+    (merged({'LOREM_CONDA_DRY_RUN': 'cancelled'}, SKIPPED), 'warning', 'Release blocked by the conda dry run', 0),
+    (merged({'LOREM_CONDA_DRY_RUN': 'abandoned'}, SKIPPED), 'warning', 'Release blocked by the conda dry run', 0),
+    (merged({'LOREM_UNIT_TESTS': 'failure', 'LOREM_CONDA_DRY_RUN': 'failure'}, SKIPPED),
+     'warning', 'Release blocked by the test gate', 0),
+    (merged({'LOREM_CONDA_DRY_RUN': 'skipped'}, SKIPPED), 'error', 'Release skipped without a cause', 1),
     (merged(SKIPPED, {'LOREM_GITHUB_JOB': 'failure'}), 'warning', 'Release did not complete', 0),
     ({'LOREM_PYPI_JOB': 'failure'}, 'warning', 'Release did not complete', 0),
     (merged({'LOREM_TAG_JOB': 'cancelled'}, CONDA_SKIPPED), 'warning', 'Release did not complete', 0),
@@ -998,10 +1009,10 @@ STATUS_CASES = (
     ({'LOREM_CONDA_JOB': 'skipped'}, 'error', 'Release skipped without a cause', 1),
     ({'LOREM_CONDA_TEST_JOB': 'skipped', 'LOREM_CONDA_JOB': 'skipped'}, 'error', 'Release skipped without a cause', 1),
     (merged({'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED), 'error', 'Release skipped without a cause', 1),
+    (merged(UNGATED, SKIPPED), 'error', 'Release skipped without a cause', 1),
     # A dispatch, refused off main; on main, as a tag push.
-    (merged(OFF_MAIN, {'LOREM_VERSION_CHECK': 'failure', 'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED),
-     'warning', 'Dispatch refused', 0),
-    (merged(ON_MAIN, {'LOREM_VERSION_CHECK': 'failure', 'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED),
+    (merged(OFF_MAIN, {'LOREM_VERSION_CHECK': 'failure'}, UNGATED, SKIPPED), 'warning', 'Dispatch refused', 0),
+    (merged(ON_MAIN, {'LOREM_VERSION_CHECK': 'failure'}, UNGATED, SKIPPED),
      'warning', 'Release blocked before it could start', 0),
     (ON_MAIN, 'notice', 'Release complete', 0),
     (merged(ON_MAIN, {'LOREM_PYPI_JOB': 'failure'}), 'warning', 'Release did not complete', 0),
@@ -1056,11 +1067,22 @@ class TestReleaseStatus(Scratch):
         self.assertEqual(result.stdout, '::notice title=Nothing to release::the release App pushed v1.4.0 from the '
                                         'Create Release run that released its commit, so the gate and every publisher '
                                         'skipped on purpose.\n')
-        result = self.status(OFF_MAIN, {'LOREM_VERSION_CHECK': 'failure', 'LOREM_UNIT_TESTS': 'skipped'}, SKIPPED)
+        result = self.status(OFF_MAIN, {'LOREM_VERSION_CHECK': 'failure'}, UNGATED, SKIPPED)
         self.assertEqual(result.stdout, '::warning title=Dispatch refused::this run was dispatched on '
                                         'refs/heads/develop, and Create Release releases a dispatch from '
                                         'refs/heads/main alone, so version_check refused it and nothing was '
                                         'released. Dispatch it on main.\n')
+
+    def test_a_conda_dry_run_that_did_not_complete_says_so(self):
+        result = self.status({'LOREM_CONDA_DRY_RUN': 'failure'}, SKIPPED)
+        self.assertEqual(result.stdout, "::warning title=Release blocked by the conda dry run::the conda dry run "
+                                        "concluded 'failure', so no release job ran for 1.4.0.\n")
+
+    def test_a_skip_without_a_cause_names_the_gate_and_the_dry_run(self):
+        result = self.status({'LOREM_CONDA_DRY_RUN': 'skipped'}, SKIPPED)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("with the gate 'success' and the conda dry run 'skipped': a release job skipped though nothing "
+                      'before it failed.', result.stdout)
 
     def test_a_tagged_workflow_run_says_why(self):
         result = self.status(TAGGED, SKIPPED)
