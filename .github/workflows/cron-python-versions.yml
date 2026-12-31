@@ -75,11 +75,15 @@ jobs:
       # already proposes these versions, so an unmerged proposal is not
       # re-pushed every week. A branch holding commits it did not make that
       # proposes something else fails here rather than in `pr`, as `publish`
-      # would refuse it. The token reads the pull request's state.
+      # would refuse it. A commit is its own by its trailer and the release
+      # App's committer, so a fix amended into it is not (#193); with no App
+      # token here, the script reads the bot's login from its user id. The
+      # token reads the pull request's state and that login.
       - name: Recompute the Python versions
         id: update
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_BOT_ID: ${{ vars.RELEASE_APP_BOT_ID }}
         run: >-
           python util/update_python_versions.py update --write --out "$RUNNER_TEMP/proposal"
           --proposal-branch bot/python-versions --github-output

@@ -522,10 +522,12 @@ change, why, and the ruleset contexts to edit by hand. Its checkout keeps no tok
 so the push goes through ``gh auth setup-git`` (`Workflow Hardening`_). It never
 pushes ``main`` or edits a ruleset. Where ``bot/python-versions`` holds commits it did
 not make and its open pull request proposes something else, ``detect`` fails rather
-than overwrite the branch. With no pull request open, ``pr`` recreates the branch
-from ``main``, and it does so too where moving it would push a workflow file ``main``
-changed since, which the App's token cannot push, closing its open pull request and
-opening a new one.
+than overwrite the branch. A commit is the workflow's own only with its trailer and
+the release App as committer, so a fix amended into it, or GitHub's "Update with
+rebase" of it, holds the branch once the versions move (:issue:`193`). With no pull
+request open, ``pr`` recreates the branch from ``main``, and it does so too where
+moving it would push a workflow file ``main`` changed since, which the App's token
+cannot push, closing its open pull request and opening a new one.
 
 Issue and PR Kinds
 ------------------
