@@ -12,7 +12,7 @@ Bad counts and empty pools refused on the call, positional options deprecated, `
 
 - **Fixed** -- `import lorem` works on Python 3.5, where the trailing comma in 1.3.0's `word()` signature was a `SyntaxError` ([#134](https://github.com/JarryShaw/lorem/issues/134)).
 
-- **Fixed** -- The `comma` documentation of `sentence()`, `paragraph()`, `get_sentence()`, `get_paragraph()` and `LoremGenerator`'s `gen_sentence()` and `gen_paragraph()`: `random.randint()` draws the most commas a sentence takes, not the number it gets ([#184](https://github.com/JarryShaw/lorem/issues/184)).
+- **Fixed** -- The `comma` documentation of `sentence()`, `paragraph()`, `get_sentence()`, `get_paragraph()` and `LoremGenerator`'s `gen_sentence()` and `gen_paragraph()` now says that `random.randint()` draws the most commas a sentence takes, not the number it gets ([#184](https://github.com/JarryShaw/lorem/issues/184)).
 
 - **Deprecated** -- Passing a parameter after `count` by position to `word()`, `sentence()`, `paragraph()`, `get_word()`, `get_sentence()` or `get_paragraph()`, `dupe` to `LoremGenerator`, or any parameter to `gen_word()`, `gen_sentence()` or `gen_paragraph()`, emits a `DeprecationWarning` naming the function and each such parameter; 1.5.0 makes them keyword-only. The call works as before, with the same seeded output. Python shows the warning by default for a call in `__main__` from 3.7 (PEP 565), and under a test runner; 3.5 and 3.6 hide it unless warnings are enabled, as with `python -W default` ([#179](https://github.com/JarryShaw/lorem/issues/179)).
 

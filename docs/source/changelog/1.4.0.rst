@@ -38,8 +38,8 @@ publication, in UTC.
   :func:`~lorem.paragraph`, :func:`~lorem.get_sentence`,
   :func:`~lorem.get_paragraph` and :class:`~lorem.LoremGenerator`'s
   :meth:`~lorem.LoremGenerator.gen_sentence` and
-  :meth:`~lorem.LoremGenerator.gen_paragraph`: :func:`random.randint` draws the
-  most commas a sentence takes, not the number it gets (:issue:`184`).
+  :meth:`~lorem.LoremGenerator.gen_paragraph` now says that :func:`random.randint`
+  draws the most commas a sentence takes, not the number it gets (:issue:`184`).
 
 * **Deprecated** -- Passing a parameter after ``count`` by position to
   :func:`~lorem.word`, :func:`~lorem.sentence`, :func:`~lorem.paragraph`,
