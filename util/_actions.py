@@ -101,8 +101,9 @@ def set_output(name: 'str', value: 'str', *, required: 'bool' = True, environ: '
 
     A ``value`` holding a line break, ``\\n`` or ``\\r``, is written under a fresh
     delimiter, ``name<<EOF_<hex>``, as GitHub's multiline form requires, since the
-    runner reads the file a line at a time. Where ``$GITHUB_OUTPUT`` is unset, a
-    ``required`` write raises :exc:`KeyError` and any other writes nothing.
+    runner reads the file a line at a time. Lines end in ``\\n`` alone, on Windows
+    too. Where ``$GITHUB_OUTPUT`` is unset, a ``required`` write raises
+    :exc:`KeyError` and any other writes nothing.
 
     """
     path = _path('GITHUB_OUTPUT', required, environ)
@@ -113,7 +114,7 @@ def set_output(name: 'str', value: 'str', *, required: 'bool' = True, environ: '
         text = '{0}<<{1}\n{2}\n{1}\n'.format(name, delimiter, value)
     else:
         text = name + '=' + value + '\n'
-    with io.open(str(path), 'a', encoding='utf-8') as file:
+    with io.open(str(path), 'a', encoding='utf-8', newline='\n') as file:
         file.write(text)
     return True
 
@@ -172,7 +173,7 @@ class _Teed:
 
 
 def open_summary(*, environ: 'object' = None) -> 'object':
-    """``$GITHUB_STEP_SUMMARY``, open to append to, in UTF-8; :exc:`KeyError` where it is unset.
+    """``$GITHUB_STEP_SUMMARY``, open to append to, in UTF-8 with ``\\n`` line ends; :exc:`KeyError` where it is unset.
 
     Where ``$JOB_SUMMARY_COPY`` names a file that opens, what is written goes
     there too; one that does not open is left out.
@@ -180,12 +181,12 @@ def open_summary(*, environ: 'object' = None) -> 'object':
     """
     found = os.environ if environ is None else environ
     # Both are the caller's to close, as a plain summary file would be.
-    page = io.open(found['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8')  # type: ignore[index]
+    page = io.open(found['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8', newline='\n')  # type: ignore[index]
     path = found.get(SUMMARY_COPY)  # type: ignore[attr-defined]
     if not path:
         return page
     try:
-        copy = io.open(path, 'a', encoding='utf-8')
+        copy = io.open(path, 'a', encoding='utf-8', newline='\n')
     except OSError:
         return page
     return _Teed(page, copy)

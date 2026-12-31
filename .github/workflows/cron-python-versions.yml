@@ -1,0 +1,344 @@
+name: Python Versions
+
+# #137: keeps .github/python-versions.toml current. `detect` recomputes the
+# versions (util/update_python_versions.py's docstring gives the rules),
+# rewrites the file and the prose that restates it, and runs the audit. `pr`
+# proposes any change on `bot/python-versions` for the owner to merge. Nothing
+# here pushes `main` or edits a ruleset: the pull request body lists the
+# required contexts to change by hand.
+#
+# `pr` pushes with the release App's token, not GITHUB_TOKEN, whose pushes
+# start nothing, so the pull request's own checks run; none of them runs this
+# workflow again. The `discussion` job posts `detect`'s report to its thread
+# in the Discussions category REPORT_CATEGORY names; it alone holds
+# `discussions: write`, and a report it cannot post is a warning.
+on:
+  schedule:
+    - cron: '41 5 * * 1' # Mondays at 05:41 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, so two runs cannot race for the branch. A run in progress
+# is never cancelled; a pending one gives way to the next, which recomputes from
+# the sources and skips what the branch already proposes.
+concurrency:
+  group: python-versions
+  cancel-in-progress: false
+
+# One Discussions category holds every report with no pull request to comment
+# on, one thread per report.
+env:
+  REPORT_CATEGORY: CI reports
+
+jobs:
+  # No secret and a read-only token. The computation reads the network and
+  # writes only this checkout, and the audit is the repository's own tests.
+  detect:
+    name: Recompute the Python versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      publish: ${{ steps.update.outputs.publish }}
+      # `warning` where the run asks for a hand without failing.
+      status: ${{ steps.run-report.outputs.status }}
+      # The attempt whose report this job uploaded, for `discussion` to post.
+      # Empty where it uploaded none: `artifact-id` is empty unless the upload
+      # succeeded, and an empty output is not set.
+      report-attempt: ${{ case(steps.upload-report.outputs.artifact-id != '', github.run_attempt, '') }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      # PyYAML, for the workflow reader and the audit; neither imports lorem.
+      # requests fetches the sources; only `update` imports it, so `pr`'s
+      # `publish` runs without it.
+      - name: Install PyYAML and requests
+        run: python -m pip install PyYAML requests
+
+      # Writes the proposal to $RUNNER_TEMP/proposal. `publish` is false when
+      # nothing changed, or when `bot/python-versions`' open pull request
+      # already proposes these versions, so an unmerged proposal is not
+      # re-pushed every week. A branch holding commits it did not make that
+      # proposes something else fails here rather than in `pr`, as `publish`
+      # would refuse it. A commit is its own by its trailer and the release
+      # App's committer, so a fix amended into it is not (#193); with no App
+      # token here, the script reads the bot's login from its user id. The
+      # token reads the pull request's state and that login.
+      - name: Recompute the Python versions
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_BOT_ID: ${{ vars.RELEASE_APP_BOT_ID }}
+        run: >-
+          python util/update_python_versions.py update --write --out "$RUNNER_TEMP/proposal"
+          --proposal-branch bot/python-versions --github-output
+
+      # The modules that hold the workflows and the prose to the file, on the
+      # rewritten tree. A failure here does not stop the proposal: a version
+      # move can need hand edits, and the body lists what failed.
+      - name: Run the audit tests
+        id: audit
+        continue-on-error: true
+        shell: bash
+        run: >-
+          python -m unittest -v tests.project.test_ci_python_versions
+          2>&1 | tee "$RUNNER_TEMP/audit.log"
+
+      - name: Write the pull request body
+        if: ${{ steps.update.outputs.changed == 'true' }}
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          python util/update_python_versions.py body "$RUNNER_TEMP/proposal"
+          --audit-outcome "$AUDIT_OUTCOME" --audit-log "$RUNNER_TEMP/audit.log" --run-url "$RUN_URL"
+
+      # Kept so a re-run of `pr` can read it, and named by attempt, as `pr` reads
+      # it. The proposal holds files/.github/..., which upload-artifact
+      # leaves out unless told otherwise.
+      - name: Upload the proposal
+        if: ${{ steps.update.outputs.publish == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-versions-proposal-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/proposal
+          include-hidden-files: true
+          retention-days: 30
+
+      - name: Say why no pull request opens
+        if: ${{ steps.update.outputs.publish == 'true' && vars.RELEASE_APP_CLIENT_ID == '' }}
+        run: >-
+          echo "::warning title=No pull request without the release App::vars.RELEASE_APP_CLIENT_ID is unset,
+          so the pr job skips. Set up the release App first (#131)."
+
+      # With nothing changed the tree is main's, so a failing audit is main's own
+      # failure: the run says so rather than passing green over it.
+      - name: Fail on a failing audit of an unchanged tree
+        if: ${{ steps.update.outputs.changed != 'true' && steps.audit.outcome == 'failure' }}
+        run: |
+          echo "::error title=The audit fails on main::the versions need no change, but the audit fails; see above."
+          exit 1
+
+      # What the run found, for the `discussion` job to post, from the plan
+      # `update` wrote: each version that moved and why, the notes it raised,
+      # the audit, and what becomes of the proposal. `status=warning` where a
+      # note asks for a hand edit, the audit of a changed tree failed, or no
+      # pull request can open. `continue-on-error` on both, so a report never
+      # fails the run.
+      - name: Write the run report
+        id: run-report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          UPDATE: ${{ steps.update.outcome }}
+          CHANGED: ${{ steps.update.outputs.changed }}
+          PUBLISH: ${{ steps.update.outputs.publish }}
+          AUDIT: ${{ steps.audit.outcome }}
+          APP: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+        run: >-
+          python3 util/update_python_versions.py report "$RUNNER_TEMP/proposal/plan.json"
+          "$RUNNER_TEMP/python-versions-report.md"
+
+      # Named by attempt, as `discussion` reads it.
+      - name: Upload the run report
+        id: upload-report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-versions-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/python-versions-report.md
+          retention-days: 14
+
+  # The release App's key is a secret of `release-app`, which has no reviewer
+  # and deploys from `main` alone. The token has no `workflows` permission, so
+  # it cannot push a workflow file, and `update` writes none. `publish`
+  # force-pushes `bot/python-versions` alone, refusing while its pull request
+  # is open if it holds commits it did not make; with none open it recreates it
+  # from main. It recreates it too where GitHub refuses the push for lacking
+  # that permission, as main changed a workflow file since the branch was cut:
+  # the open pull request closes and a new one opens.
+  pr:
+    name: Open or update the pull request
+    needs: detect
+    if: >-
+      ${{ needs.detect.outputs.publish == 'true' && vars.RELEASE_APP_CLIENT_ID != '' &&
+      github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-app
+    # GITHUB_TOKEN only downloads `detect`'s artifact; the App's token does the rest.
+    permissions:
+      actions: read
+
+    steps:
+      # Without the key in `release-app`, warn and skip the rest rather than fail
+      # at minting. The expression keeps the key itself out of the step's env.
+      - name: Check for the release App's key
+        id: key
+        env:
+          KEY_SET: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          echo "set=$KEY_SET" >> "$GITHUB_OUTPUT"
+          if [ "$KEY_SET" != true ]; then
+            echo "::warning title=No pull request without the release App's key::the release-app environment has no RELEASE_APP_PRIVATE_KEY secret, so the pr job skips. Store the App's key there (#131)."
+          fi
+
+      - name: Mint the release App's token
+        id: app
+        if: ${{ steps.key.outputs.set == 'true' }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # The commit `detect` read, with full history for the branch's merge base.
+      # The token is not kept in the git config; the push step hands it to git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.key.outputs.set == 'true' }}
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
+
+      # Every attempt's proposal the run holds, and the highest attempt's up to
+      # this run's, as GitHub Pages reads its site.
+      - name: Download the proposal
+        if: ${{ steps.key.outputs.set == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'python-versions-proposal-*' \
+            --dir "$RUNNER_TEMP/proposals"
+          proposal=
+          attempt=0
+          for part in "$RUNNER_TEMP"/proposals/python-versions-proposal-*/; do
+            n=${part%/}
+            n=${n##*/python-versions-proposal-}
+            case "$n" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            if [ "$n" -le "$GITHUB_RUN_ATTEMPT" ] && [ "$n" -gt "$attempt" ]; then
+              attempt=$n
+              proposal=${part%/}
+            fi
+          done
+          if [ -z "$proposal" ]; then
+            echo "::error::Run $GITHUB_RUN_ID has no python-versions-proposal artifact from attempt $GITHUB_RUN_ATTEMPT or earlier."
+            exit 1
+          fi
+          mv "$proposal" "$RUNNER_TEMP/proposal"
+
+      # `gh auth setup-git` makes gh git's credential helper, which reads the
+      # token from GH_TOKEN as git asks, so it is never written to disk.
+      - name: Push the proposal and open or update its pull request
+        if: ${{ steps.key.outputs.set == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          APP_BOT_ID: ${{ vars.RELEASE_APP_BOT_ID }}
+        run: |
+          gh auth setup-git
+          python3 util/update_python_versions.py publish "$RUNNER_TEMP/proposal"
+
+  # Posts `detect`'s report, on `always()` so a run failed by the audit or the
+  # script is posted too. Not after `pr`, whose pull request is its own record.
+  # util/discussion_report.py writes a warning rather than failing;
+  # `continue-on-error` covers the rest.
+  discussion:
+    name: Post the Python version report
+    needs: [ detect ]
+    if: ${{ always() && needs.detect.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      discussions: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/discussion_report.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/discussion_report.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Every attempt's report the run holds. A run that never wrote a
+      # report uploaded none; the script then warns.
+      - name: Download the report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: python-versions-report-*
+          path: report
+
+      # The report of the attempt `detect` names, where the next step reads it,
+      # or none where it names none. The attempt is `detect`'s output,
+      # not the highest one: a re-run that skips `detect` keeps its outputs, and
+      # one that re-runs it posts what that run uploaded. download-artifact
+      # writes a lone match, then the named one, into `path` itself, and each of
+      # several into `path/<name>`.
+      - name: Pick the latest attempt's report
+        continue-on-error: true
+        env:
+          ATTEMPT: ${{ needs.detect.outputs.report-attempt }}
+        run: |
+          dir=report/python-versions-report-$ATTEMPT
+          if [ -z "$ATTEMPT" ]; then
+            rm -f report/python-versions-report.md
+          elif [ -d "$dir" ]; then
+            cp "$dir/python-versions-report.md" report/
+          fi
+
+      # `scheduled` on dispatch too: a manual run is a deliberate report. A
+      # green `detect` that asked for a hand reports `warning`.
+      - name: Post the report to Discussions
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DETECT_RESULT: ${{ needs.detect.result }}
+          DETECT_STATUS: ${{ needs.detect.outputs.status }}
+        run: |
+          status="$DETECT_RESULT"
+          if [ "$DETECT_RESULT" = success ] && [ -n "$DETECT_STATUS" ]; then
+            status="$DETECT_STATUS"
+          fi
+          python3 util/discussion_report.py --category "$REPORT_CATEGORY" \
+            --title 'cron-python-versions: Python version update report' \
+            --report report/python-versions-report.md --mode scheduled --status "$status"

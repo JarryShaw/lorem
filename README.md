@@ -1,79 +1,83 @@
-# Lorem ipsum generator
+<p align="center"><img src="https://raw.githubusercontent.com/JarryShaw/lorem/main/docs/Lorem.svg" alt="lorem logo" width="160"></p>
 
-[![PyPI - Downloads](https://pepy.tech/badge/python-lorem)](https://pepy.tech/count/python-lorem)
-[![PyPI - Version](https://img.shields.io/pypi/v/python-lorem.svg)](https://pypi.org/project/python-lorem)
-[![PyPI - Format](https://img.shields.io/pypi/format/python-lorem.svg)](https://pypi.org/project/python-lorem)
-[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/python-lorem.svg)](https://pypi.org/project/python-lorem)
+# lorem -- Pythonic Lorem Ipsum Generator
 
-<!-- [![Travis CI - Status](https://travis-ci.com/JarryShaw/lorem.svg)](https://travis-ci.com/JarryShaw/lorem) -->
-[![Codecov - Coverage](https://codecov.io/gh/JarryShaw/lorem/branch/master/graph/badge.svg)](https://codecov.io/gh/JarryShaw/lorem)
-[![License](https://img.shields.io/github/license/jarryshaw/lorem.svg)](https://opensource.org/licenses/BSD-3-Clause)
-[![LICENSE](https://img.shields.io/badge/license-Anti%20996-blue.svg)](https://github.com/996icu/996.ICU/blob/master/LICENSE)
+> For technical and maintenance information, see the
+> **[Official Documentation](https://jarryshaw.github.io/lorem/)**.
 
-* [Installation](#installation)
-* [Usage](#usage)
-* [Troubleshooting](#troubleshooting)
-* [Testing](#testing)
+lorem is an open-source Python library that generates *lorem ipsum* placeholder text -- words,
+sentences and paragraphs -- from the words of the original passage, or from a word pool of your own.
+It installs as `python-lorem`, imports as `lorem`, and needs nothing outside the standard library.
 
--------------------------------------------------------------------------------
+Requires **Python 3.5** or later. CI blocks on the Pythons that are not end-of-life, and tests the
+end-of-life ones without letting a failure block anything.
 
-> NB: uses [semantic versioning](https://semver.org).
+## Features
 
-In publishing and graphic design, *lorem ipsum* is a placeholder text commonly
-used to demonstrate the visual form of a document or a typeface without
-relying on meaningful content.
-
-The `lorem` module provides a generic access to generating the *lorem ipsum*
-text from its very original text:
-
-> Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod
-> tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim
-> veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea
-> commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit
-> esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat
-> cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id
-> est laborum.
+| Feature | What it does |
+|---|---|
+| 📝 **Text as a string** | [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word), [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) and [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) return a number of random words, sentences or paragraphs, joined by `sep`. |
+| 🔁 **Endless generators** | [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word), [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) and [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) yield their `count` texts over and over, or a fresh one on every `next()` with `count=None`, so a caller takes as many as it needs. |
+| 🎲 **Random shapes** | A `get_*` function's `count` is a number or a `(low, high)` range to draw one from, and `comma`, `word_range` and `sentence_range` are `(low, high)` ranges for the most commas a sentence takes, the words in each of its clauses, and the sentences in a paragraph. |
+| 📚 **Your own words** | `pool` takes words of your own in place of the original passage's, and the `func` of `word()` and `get_word()` transforms each word, as the name of a `str` method or a function. |
+| 🌱 **Seeded output** | What a call returns under a given `random.seed()` is part of the 1.x contract, so a test or a fixture can rely on it. |
 
 ## Installation
 
-> Note that the `lorem` module only supports Python versions __since 3.5__ 🐍
-
-Simply run the following to install the current version from PyPI:
-
-```sh
+```shell
 pip install python-lorem
 ```
 
-The project installs as `python-lorem` and imports as `lorem`. `pip install lorem`
-installs a different project, whose own `lorem` package shadows this one: see
-[Troubleshooting](#troubleshooting).
+The project installs as `python-lorem` and imports as `lorem`. `pip install lorem` installs a
+different project, whose own `lorem` package shadows this one: see [Troubleshooting](#troubleshooting).
 
-Or install the latest version from the git repository:
+Or from a clone of `develop` (a plain clone is the released `main`), for unreleased changes and
+development:
 
-```sh
-git clone https://github.com/JarryShaw/lorem.git
+```shell
+git clone -b develop https://github.com/JarryShaw/lorem.git
 cd lorem
 pip install -e .
-# and to update at any time
-git pull
+```
+
+The `docs` extra is for working on lorem itself, and is listed under
+[Extras](https://jarryshaw.github.io/lorem/#extras) in the documentation.
+
+From conda:
+
+```shell
+conda install -c jarryshaw lorem
 ```
 
 ## Usage
 
-Usage of the `lorem` module is rather simple. Depending on your needs, the
-`lorem` module provides generation of **word**s, **sentence**s, and
-**paragraph**s:
+A call seeded with `random.seed()` returns the same text on every run:
 
 ```python
+import random
+
 import lorem
 
-print(lorem.get_sentence(count=3))
+random.seed(0)
+print(lorem.get_sentence())
 ```
 
-> Eu consectetur ad et, exercitation fugiat occaecat exercitation cillum non ullamco, elit mollit est consectetur. In ex proident esse est aute est mollit, id minim lorem tempor sunt elit. Dolor aliqua non eiusmod officia esse adipiscing.
+> Sed mollit aliquip velit ipsum.
 
-Please refer to the [documentation](https://jarryshaw.github.io/lorem/)
-for more details.
+A `get_*` function takes its `count` as a number or as a range, and a generator yields its
+`count` texts without end, or fresh ones with `count=None`, so `itertools.islice` takes as many
+as are needed:
+
+```python
+import itertools
+
+import lorem
+
+print(lorem.get_paragraph(count=(2, 4)))  # two to four paragraphs, one to a line
+print(lorem.get_word(count=4, func='upper', pool=['spam', 'ham', 'eggs']))  # words of your own
+print(list(itertools.islice(lorem.sentence(count=2), 4)))  # the same two sentences, twice over
+print(list(itertools.islice(lorem.sentence(count=None), 4)))  # four sentences, each drawn afresh
+```
 
 ## Troubleshooting
 
@@ -100,9 +104,24 @@ If `lorem.__file__` is under neither the `Location` nor, for an editable install
 the `Editable project location` that `pip show python-lorem` prints, `import lorem`
 loads another file, such as a `lorem.py` of your own next to your script.
 
-## Testing
+## Documentation
 
-The `lorem` module utilised `unittest.mock` to *patch* the builtin functions
-from `random` module. Test cases can be found in
-[`test_lorem.py`](https://github.com/JarryShaw/lorem/blob/main/test_lorem.py).
-**Contributions are welcome.**
+The [official documentation](https://jarryshaw.github.io/lorem/) has the
+[API reference](https://jarryshaw.github.io/lorem/lorem.html), which draws how the functions call
+each other and has an entry for each name:
+
+| Name | Gives | Parameters |
+|---|---|---|
+| [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word) | random words, joined by `sep` | `count, sep, func, args, kwargs, pool` |
+| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) | random sentences, joined by `sep` | `count, sep, comma, word_range, *, pool` |
+| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) | random paragraphs, joined by `sep` | `count, sep, comma, word_range, sentence_range, *, pool` |
+| [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word) | `count` random words, repeated in order without end, or each drawn afresh with `count=None` | `count, func, args, kwargs, *, pool` |
+| [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) | `count` random sentences, repeated in random order without end, or each drawn afresh with `count=None` | `count, comma, word_range, *, pool` |
+| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) | `count` random paragraphs, repeated in random order without end, or each drawn afresh with `count=None` | `count, comma, word_range, sentence_range, *, pool` |
+| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem.html#lorem.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, dupe` |
+
+Release notes are in the [changelog](https://jarryshaw.github.io/lorem/changelog.html);
+contribution guidelines are in
+[CONTRIBUTING.md](https://github.com/JarryShaw/lorem/blob/main/CONTRIBUTING.md), and
+reporting a vulnerability is covered in
+[SECURITY.md](https://github.com/JarryShaw/lorem/blob/main/SECURITY.md).

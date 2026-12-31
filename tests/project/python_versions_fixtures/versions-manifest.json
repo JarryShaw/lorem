@@ -1,0 +1,435 @@
+[
+ {
+  "version": "3.16.0-alpha.2",
+  "stable": false,
+  "files": [
+   {
+    "filename": "python-3.16.0-alpha.2-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.16.0-alpha.2-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.16.0-alpha.2-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.16.0-alpha.2-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   },
+   {
+    "filename": "python-3.16.0-alpha.2-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.15.3",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.15.3-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.15.3-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.15.3-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.15.3-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   },
+   {
+    "filename": "python-3.15.3-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.14.11",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.14.11-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.14.11-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.14.11-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.14.11-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   },
+   {
+    "filename": "python-3.14.11-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.13.18",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.13.18-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.13.18-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.13.18-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   }
+  ]
+ },
+ {
+  "version": "3.13.17",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.13.17-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.13.17-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.12.16",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.12.16-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.12.16-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.12.16-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   }
+  ]
+ },
+ {
+  "version": "3.12.10",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.12.10-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.12.10-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.11.18",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.11.18-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.11.18-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.11.18-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   }
+  ]
+ },
+ {
+  "version": "3.11.9",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.11.9-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.11.9-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.10.22",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.10.22-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.10.22-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   },
+   {
+    "filename": "python-3.10.22-linux-26.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "26.04"
+   }
+  ]
+ },
+ {
+  "version": "3.10.11",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.10.11-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.10.11-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.9.25",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.9.25-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.9.25-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   }
+  ]
+ },
+ {
+  "version": "3.9.13",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.9.13-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.9.13-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.8.18",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.8.18-linux-20.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "20.04"
+   },
+   {
+    "filename": "python-3.8.18-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   },
+   {
+    "filename": "python-3.8.18-linux-24.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "24.04"
+   }
+  ]
+ },
+ {
+  "version": "3.8.10",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.8.10-darwin-arm64.tar.gz",
+    "arch": "arm64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.8.10-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.7.17",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.7.17-linux-20.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "20.04"
+   },
+   {
+    "filename": "python-3.7.17-linux-22.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "22.04"
+   }
+  ]
+ },
+ {
+  "version": "3.7.9",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.7.9-darwin-x64.tar.gz",
+    "arch": "x64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.7.9-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.6.15",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.6.15-linux-18.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "18.04"
+   },
+   {
+    "filename": "python-3.6.15-linux-20.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "20.04"
+   }
+  ]
+ },
+ {
+  "version": "3.6.8",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.6.8-darwin-x64.tar.gz",
+    "arch": "x64",
+    "platform": "darwin"
+   },
+   {
+    "filename": "python-3.6.8-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ },
+ {
+  "version": "3.5.10",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.5.10-linux-18.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "18.04"
+   },
+   {
+    "filename": "python-3.5.10-linux-20.04-x64.tar.gz",
+    "arch": "x64",
+    "platform": "linux",
+    "platform_version": "20.04"
+   }
+  ]
+ },
+ {
+  "version": "3.5.4",
+  "stable": true,
+  "files": [
+   {
+    "filename": "python-3.5.4-win32-x64.zip",
+    "arch": "x64",
+    "platform": "win32"
+   }
+  ]
+ }
+]

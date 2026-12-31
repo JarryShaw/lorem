@@ -1,0 +1,362 @@
+name: "Lint"
+
+# The Python linters over lorem/ (vermin over what every test leg imports, #172),
+# then actionlint over the workflows (#137).
+#
+# bandit, mypy, vermin and pylint are advisory (`continue-on-error: true`): a
+# finding annotates the run without failing it. pycodestyle and actionlint block.
+# Promote an advisory step by deleting its `continue-on-error`, and move it below
+# the advisory steps, as a failed step skips every step after it. Each step's
+# verdict is in the run summary, which the `discussion` job posts to Discussions
+# outside a pull request (#137).
+
+on:
+  # No `push`: the pull request already linted the commit. The schedule covers
+  # drift from new tool releases on an unchanged tree.
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Saturdays, at an hour no other Saturday job uses.
+    - cron: '0 6 * * 6'
+  workflow_dispatch:
+
+# No scopes by default. Each job declares the ones it needs.
+permissions: {}
+
+# Only pull-request runs may be superseded (see unit-tests.yml): a shared group
+# drops a *pending* run when a newer one joins, so other events key on the run id.
+concurrency:
+  group: lint-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# One Discussions category holds every report with no pull request to comment
+# on, one thread per report.
+env:
+  REPORT_CATEGORY: CI reports
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.run-report.outputs.status }}
+      # The attempt whose report this job uploaded, for `discussion` to post.
+      # Empty where it uploaded none: `artifact-id` is empty unless the upload
+      # succeeded, and an empty output is not set.
+      report-attempt: ${{ case(steps.upload-report.outputs.artifact-id != '', github.run_attempt, '') }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One interpreter, not a matrix: these tools read the source, so more
+      # interpreters would repeat the same findings. pylint and vermin are told
+      # the floor instead, by the Makefile's `--py-version` and vermin.ini.
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      # lorem depends on nothing, so the tools read it from the checkout.
+      - name: Install lint tools
+        run: python -m pip install -U bandit mypy pycodestyle pylint vermin
+
+      # Each step runs its Makefile target with `RUN=` emptying the `pipenv run`
+      # prefix, so CI and a local `make pylint` cannot drift apart. `set +e` and
+      # `status=` keep the summary lines running under the default `bash -e`;
+      # each block also goes to lint-summary.md for the run report. A summary
+      # leaves out make's own `make: ***` line, which ends a failed target's log.
+
+      # sed exits 0 matching nothing, so an empty block is caught by its output.
+      - name: bandit
+        id: bandit
+        continue-on-error: true
+        run: |
+          set +e
+          make bandit RUN= 2>&1 | tee bandit.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          metrics=$(sed -n '/^Run metrics:/,$p' bandit.log | sed '/^make: \*\*\* /d')
+          {
+            echo '### bandit'
+            echo '```'
+            printf '%s\n' "${metrics:-no run metrics in output}"
+            echo '```'
+          } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      - name: mypy
+        id: mypy
+        continue-on-error: true
+        run: |
+          set +e
+          make mypy RUN= 2>&1 | tee mypy.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          {
+            echo '### mypy'
+            echo '```'
+            grep -E '^(Success: |Found [0-9]+ errors? in )' mypy.log || echo 'no verdict in output'
+            echo '```'
+          } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      # `vermin-ci`, not `vermin`: that target redirects the report into temp/,
+      # out of this log.
+      - name: vermin
+        id: vermin
+        continue-on-error: true
+        run: |
+          set +e
+          make vermin-ci RUN= 2>&1 | tee vermin.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          {
+            echo '### vermin'
+            echo '```'
+            grep -E '^(Minimum required versions|Incompatible versions|Target versions not met):' vermin.log \
+              || echo 'no verdict in output'
+            echo '```'
+          } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      # Last of the advisory steps as the slowest, so quick verdicts land first.
+      # Without pipefail a pipeline's status is uniq's, so an empty count is
+      # caught by its output, not its status.
+      - name: pylint
+        id: pylint
+        continue-on-error: true
+        run: |
+          set +e
+          make pylint RUN= 2>&1 | tee pylint.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          classes=$(grep -oE ': [A-Z][0-9]{4}:' pylint.log | grep -oE '[A-Z]' | sort | uniq -c)
+          {
+            echo '### pylint'
+            echo '```'
+            printf 'messages by class (C/E/R/W):\n%s\n' "${classes:-none}"
+            echo '```'
+          } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      # Blocks, so it sits below the advisory steps.
+      - name: pycodestyle
+        id: pycodestyle
+        run: |
+          set +e
+          make pycodestyle RUN= 2>&1 | tee pycodestyle.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          codes=$(grep -oE ':[0-9]+:[0-9]+: [EW][0-9]+ ' pycodestyle.log | grep -oE '[EW][0-9]+' | sort | uniq -c)
+          {
+            echo '### pycodestyle'
+            echo '```'
+            printf 'findings by code:\n%s\n' "${codes:-none}"
+            echo '```'
+          } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      # actionlint checks every workflow, running the image's shellcheck over
+      # each `run:` block. It blocks, and the `develop` ruleset requires `Lint`,
+      # so a finding holds a merge into `develop`. It runs after the other
+      # linters so a finding skips none of them, and on `!cancelled()` so a
+      # failed Python setup does not skip it.
+      #
+      # The image's shellcheck is not pinned, so a new runner image can flag
+      # unchanged code; fix the script it flags.
+      #
+      # The binary is pinned by version and sha256 from the release's checksums
+      # file; Dependabot does not see it, so bump both together.
+      #
+      # Each `-ignore` hides a false positive on a name GitHub documents.
+      # milestone.yml and project-status.yml set `concurrency.queue`; the pinned
+      # actionlint does not know the key (reported in rhysd/actionlint#657;
+      # rhysd/actionlint#654 proposes a fix). project-status.yml listens for the
+      # `status_changed` type of `issues` (#137); the pinned actionlint does not
+      # know the type. Drop each once a pinned release knows it.
+      - name: actionlint
+        id: actionlint
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -version
+
+          set +e
+          "$RUNNER_TEMP/actionlint" -oneline -no-color \
+            -ignore '^unexpected key "queue" for "concurrency" section\.' \
+            -ignore '^invalid activity type "status_changed" for "issues" Webhook event\.' .github/workflows/*.yml 2>&1 | tee actionlint.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          rules=$(grep -oE '\[[a-z-]+\]$' actionlint.log | sort | uniq -c)
+          shellcheck=$(grep -oE 'SC[0-9]+:[a-z]+' actionlint.log | sort | uniq -c)
+          {
+            echo '### actionlint'
+            echo '```'
+            printf 'findings by rule:\n%s\n' "${rules:-none}"
+            printf 'shellcheck findings by code:\n%s\n' "${shellcheck:-none}"
+            echo '```'
+          } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      # The report the `discussion` job posts, never on a pull request, whose
+      # run has checks of its own. `status=warning` where an advisory step
+      # failed. Both report steps are `continue-on-error`, so a report never
+      # fails the run.
+      - name: Write the run report
+        id: run-report
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        continue-on-error: true
+        env:
+          BANDIT: ${{ steps.bandit.outcome }}
+          MYPY: ${{ steps.mypy.outcome }}
+          VERMIN: ${{ steps.vermin.outcome }}
+          PYLINT: ${{ steps.pylint.outcome }}
+          PYCODESTYLE: ${{ steps.pycodestyle.outcome }}
+          ACTIONLINT: ${{ steps.actionlint.outcome }}
+        run: |
+          status=success
+          for outcome in "$BANDIT" "$MYPY" "$VERMIN" "$PYLINT"; do
+            if [ "$outcome" = failure ]; then
+              status=warning
+            fi
+          done
+          report="$RUNNER_TEMP/lint-report.md"
+          {
+            echo '### Lint'
+            echo
+            echo "- bandit, advisory: ${BANDIT:-not run}"
+            echo "- mypy, advisory: ${MYPY:-not run}"
+            echo "- vermin, advisory: ${VERMIN:-not run}"
+            echo "- pylint, advisory: ${PYLINT:-not run}"
+            echo "- pycodestyle, blocking: ${PYCODESTYLE:-not run}"
+            echo "- actionlint, blocking: ${ACTIONLINT:-not run}"
+            if [ -s "$RUNNER_TEMP/lint-summary.md" ]; then
+              echo
+              cat "$RUNNER_TEMP/lint-summary.md"
+            fi
+          } > "$report"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat "$report"
+
+      # Named by attempt, as `discussion` reads it.
+      - name: Upload the run report
+        id: upload-report
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lint-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lint-report.md
+          retention-days: 14
+
+  # Posts `lint`'s report on every run but a pull request's, as `scheduled`:
+  # Lint has no push trigger, and a dispatch is a deliberate report. The only
+  # job holding `discussions: write`. It and its steps but the checkout's
+  # second attempt are `continue-on-error`, so a checkout that fails twice
+  # still fails the job, and util/discussion_report.py warns rather
+  # than failing.
+  discussion:
+    name: Post the lint report
+    needs: [ lint ]
+    if: ${{ always() && github.event_name != 'pull_request' && needs.lint.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      discussions: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/discussion_report.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            util/_actions.py
+            util/discussion_report.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Every attempt's report the run holds. A run that never wrote a
+      # report uploaded none; the script then warns.
+      - name: Download the report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lint-report-*
+          path: report
+
+      # The report of the attempt `lint` names, where the next step reads it,
+      # or none where it names none. The attempt is `lint`'s output, not
+      # the highest one: a re-run that skips `lint` keeps its outputs, and one
+      # that re-runs it posts what that run uploaded. download-artifact writes a
+      # lone match, then the named one, into `path` itself, and each of several
+      # into `path/<name>`.
+      - name: Pick the latest attempt's report
+        continue-on-error: true
+        env:
+          ATTEMPT: ${{ needs.lint.outputs.report-attempt }}
+        run: |
+          dir=report/lint-report-$ATTEMPT
+          if [ -z "$ATTEMPT" ]; then
+            rm -f report/lint-report.md
+          elif [ -d "$dir" ]; then
+            cp "$dir/lint-report.md" report/
+          fi
+
+      # A green `lint` whose advisory step failed reports `warning`.
+      - name: Post the report to Discussions
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          LINT_STATUS: ${{ needs.lint.outputs.status }}
+        run: |
+          status="$LINT_RESULT"
+          if [ "$LINT_RESULT" = success ] && [ -n "$LINT_STATUS" ]; then
+            status="$LINT_STATUS"
+          fi
+          python3 util/discussion_report.py --category "$REPORT_CATEGORY" \
+            --title 'lint: weekly lint report' --report report/lint-report.md \
+            --mode scheduled --status "$status"

@@ -1,0 +1,37 @@
+name: Project Status on Release
+
+# #137: a published release can start the next line, but neither it nor its tag
+# fires an `issues` event, so that line's issues would wait for Project Status's
+# nightly reconcile. This dispatches the reconcile at once. It is a file of its own
+# because project-status.yml may run only on the events its Actions policy lists
+# (#131), which `release` is not, and the policy stays as it is.
+# tests/project/test_project_status_on_release.py pins this file.
+on:
+  # A release published with GITHUB_TOKEN starts no run, so this fires for one
+  # published by hand or with an App's or a personal token, and the nightly run
+  # covers the rest. `published` fires for a release published from a draft too:
+  # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow
+  # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release
+  release:
+    types: [published]
+
+# The job holds `actions: write`, which the dispatch needs, and nothing else.
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Dispatch the Project Status reconcile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+
+    steps:
+      # GITHUB_TOKEN's `workflow_dispatch` is one of the two events of its own that
+      # start a run (the first page above). The run is a manual one, on `main`,
+      # with PROJECT_TOKEN in its own job. Nothing is checked out here, and
+      # nothing is read from the event.
+      - name: Dispatch the Project Status reconcile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/project-status.yml/dispatches" -f ref=main

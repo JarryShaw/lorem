@@ -1,67 +1,141 @@
-# How to contribute
+# How to Contribute
 
-This document outlines some of the conventions on development workflow, commit message formatting, contact points and other
-resources to make it easier to get your contribution accepted.
+This document covers the development workflow, the commit message format, and the repository rules
+that are easy to trip over. The README covers installation; the *Contributing* pages of the
+documentation, under `docs/source/contributing/`, cover the conventions, the workflows and the
+release process.
 
-## Getting started
+## Getting Started
 
 - Fork the repository on GitHub.
-- Read the README.md for build instructions.
-- Play with the project, submit bugs, submit patches!
+- The test suite needs only the standard library, so a checkout runs it with nothing installed.
+- Read the *Testing* page (`docs/source/contributing/testing.rst`) for the commands.
 
-## Contribution flow
+## Contribution Flow
 
-This is a rough outline of what a contributor's workflow looks like:
+- Create a topic branch from `develop`, which carries the next minor or major release, or from
+  `main`, the released line, for a fix to it or the upkeep `main` needs to keep CI and the release
+  running. A patch release ships only those, so a feature starts from `develop`.
+- Make commits of logical units, and add a test case if the change fixes a bug or adds functionality.
+- Run the tests and make sure they pass (see below).
+- Describe a user-visible change in the pull request, and leave its changelog entry to the
+  maintainer (see below).
+- Format the commit messages as below.
+- Push the branch to your fork and open a pull request against the branch you started from.
 
-- Create a topic branch from where you want to base your work. This is usually master.
-- Make commits of logical units and add test case if the change fixes a bug or adds new functionality.
-- Run tests and make sure all the tests are passed.
-- Make sure your commit messages are in the proper format (see below).
-- Push your changes to a topic branch in your fork of the repository.
-- Submit a pull request to the repo.
+## Running the Tests
 
-Thanks for your contributions!
+```shell
+python -m unittest discover -s tests -t . -v
+```
+
+Check that `lorem` imports from your checkout (`python -c 'import lorem; print(lorem.__file__)'`),
+since an installed copy otherwise wins. Every CI leg runs that command, the end-of-life Pythons back
+to 3.5 included, and off `latest` it runs the `ALL` test tier alone (`LOREM_TEST_TIER=ALL`, *Test
+Tiers* in `docs/source/contributing/testing.rst`). So an `ALL` module and the helpers it imports
+keep to Python 3.5 syntax, while a `LATEST` module may use any syntax `latest` parses. The tests are
+plain `unittest` and need only the standard library: a check needing a third-party package skips
+without it. The modules under `tests/project/` are pins: they read the repository's own text, and
+skip, naming the file, where the source distribution leaves it out.
+
+**Output under a given `random.seed()` is part of the 1.x contract**, so a change must not alter what
+a seeded call returns (*The `breaking` Label* in `docs/source/contributing/conventions/process.rst`).
+
+## Changelog Entries
+
+Entries live in `docs/source/changelog/<version>.rst`, one page per final release, a pre- or
+post-release folding into the next final one's, listed newest first in the toctree of
+`docs/source/changelog.rst`. A page groups its entries in sections by kind, *Added*, *Changed*,
+*Deprecated*, *Fixed* and the rest, each entry a bullet citing its issue as `` :issue:`NNN` ``; a
+small page may keep flat bullets led by their kind, `* **Fixed** -- …` (*Changelog Entry
+Granularity* in `docs/source/contributing/conventions/process.rst`).
+
+**Pull requests add no changelog entry of their own.** The maintainer writes a release's entries in
+one changelog pull request, because pull requests that each edit the same file conflict on every
+merge. Describe the user-visible change in your pull request, and keep `docs/source/changelog/` and
+`CHANGELOG.md` out of the diff.
+
+**`CHANGELOG.md` is generated — never edit it by hand.** `util/changelog_md.py` derives it from the
+newest entry, the first in that toctree, for the source distribution and other readers of Markdown:
+
+```shell
+python util/changelog_md.py            # regenerate CHANGELOG.md
+python util/changelog_md.py --check    # exit non-zero, with a diff, if it has drifted
+```
+
+## Documentation
+
+Documentation is reStructuredText under `docs/source/`, and the docstrings in `lorem` are
+reStructuredText too, since the API reference renders from them. The Markdown files at the
+repository root and the templates under `.github/` are Markdown because GitHub and PyPI render them
+rather than Sphinx. Any page added under `docs/source/` is `.rst`. Build the documentation with
+warnings as errors, as Read the Docs installs it:
+
+```shell
+python -m pip install -r docs/requirements.txt -e .
+python -m sphinx -b html -W -n docs/source /tmp/lorem-docs
+```
+
+`make docs-autobuild` serves the pages and rebuilds them as `docs/source/` or `lorem/` changes,
+through `sphinx-autobuild` from the Pipfile.
 
 ## Coding Style
 
-See the [Python style doc](https://www.python.org/dev/peps/pep-0008/) for details.
+[PEP 8](https://peps.python.org/pep-0008/) is the baseline, and the repository's own linters win
+where they differ from it, notably on line length: 120 for `pylint` and `pycodestyle`, 100 for
+`isort`. lorem supports Python 3.5 and later, so `lorem/`, the `ALL`-tier tests with the helpers
+they import, and the `util/` scripts `tests/_util_floors.py` lists keep to Python 3.5 syntax: no
+f-strings, no variable annotations, and string annotations where a hint names a newer type. Run the
+linters through the `Makefile`, which carries their flags, with `RUN=` emptying its `pipenv run`
+prefix outside pipenv:
+
+```shell
+make isort        # import ordering over lorem/ and util/, in place
+make pycodestyle  # PEP 8 layout
+make pylint       # errors, warnings, refactoring and docstring style
+make mypy         # type checking over lorem/
+make mypy-types   # install the stub packages the last mypy run found missing
+make bandit       # security lint
+make vermin-ci    # minimum-Python-version check, against 3.5
+```
+
+The `Lint` workflow runs `pycodestyle`, `pylint`, `mypy`, `bandit` and `vermin-ci` on every pull
+request into `main` or `develop`, through the same targets, with `RUN=`. The test suite runs `isort`
+instead: `tests/project/test_isort_clean.py` fails on an import `make isort` would move.
+**`pycodestyle` and `actionlint` block a merge**; `bandit`, `mypy`, `vermin` and `pylint` are
+advisory, with `continue-on-error`, so their findings annotate the run without failing it.
+`actionlint` lints the workflow YAML, so a change under `.github/` can turn `Lint` red.
+
+One trap: `make vermin` redirects its report into `temp/vermin.txt`, so when vermin fails, Make
+stops at the redirect with the report unread. `make vermin-ci` runs the same flags to stdout, which
+is why CI uses it.
 
 ### Format of the Commit Message
 
-We follow a rough convention for commit messages that is designed to answer two
-questions: what changed and why. The subject line should feature the what and
-the body of the commit should describe the why.
+The subject line says what changed, and the body says why:
 
-<pre><code>
-store/localstore: add comment for variable declaration.
-
-Improve documentation.
-</code></pre>
-
-The format can be described more formally as follows:
-
-<pre><code>
-subsystem: what changed
+```
+type(scope): what changed (#issue)
 BLANK LINE
 why this change was made
 BLANK LINE
-footer(optional)
-</code></pre>
+footer (optional)
+```
 
-The first line is the subject and should be no longer than 70 characters, the
-second line is always blank, and other lines should be wrapped at 80 characters.
-This allows the message to be easier to read on GitHub as well as in various
-git tools.
+`type` is one of `feat`, `fix`, `docs`, `test`, `perf`, `refactor`, `ci`, `chore` or `release` — the
+type labels (*Issue and Pull Request Labels* in `docs/source/contributing/conventions/process.rst`).
+A packaging or tooling change, such as to `pyproject.toml` or the `Makefile`, is `chore`, not `ci`.
+`scope` names the part affected — `changelog`, `tests`, `workflows` — and is omitted where nothing
+narrower than the whole project applies, as in `docs:`. The subject says what the change does, for
+one issue as for several, and the squash merge appends the pull request's number. Older commits
+carry no type; follow the form above.
 
-If the change affects more than one subsystem, you can use comma to separate them like util/codec,util/types:.
+A breaking change, one a caller can observe without changing their code (*The `breaking` Label* in
+`docs/source/contributing/conventions/process.rst`), has the subject `type(scope)!:` and one
+`BREAKING-CHANGE:` footer per break, saying what a caller sees change. Hyphenate the footer, since
+git reads `BREAKING CHANGE:` as body text rather than a trailer.
 
-If the change affects many subsystems, you can use * instead, like *:.
-
-For the why part, if no specific reason for the change,
-you can use one of some generic reasons like "Improve documentation.",
-"Improve performance.", "Improve robustness.", "Improve test coverage."
-
-
----
-
-Auto-generated by [gaocegege/maintainer](https://github.com/gaocegege/maintainer) on 2020-02-15.
+Reference issues and pull requests as `#nnn`, in the subject where they fit and in the body
+otherwise. Keep the subject to one line and as short as clarity allows; there is no hard column
+limit, so do not truncate the meaning to hit one. Say why in the body: the defect observed, or the
+behaviour that was wrong, rather than "Improve documentation."
