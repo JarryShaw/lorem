@@ -189,9 +189,10 @@ observe, and fix whichever of the two is wrong.
 Changelog Entry Granularity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**A release page groups its entries in sections by kind**, in this order:
-*Breaking Changes*, *Added*, *Fixed*, *Documentation*, *Packaging* and *Project
-Infrastructure*, leaving out any that would be empty. A small page, such as a patch
+**A release page groups its entries in sections by kind**, in this order: *Breaking
+Changes*, *Added*, *Changed*, *Deprecated*, *Fixed*, *Documentation*, *Packaging* and
+*Project Infrastructure*, leaving out any that would be empty; *Deprecated* is a kind
+of its own because lorem deprecates before it removes. A small page, such as a patch
 release's or one reconstructed from the history, may keep flat bullets led by their
 kind (``* **Fixed** --``).
 

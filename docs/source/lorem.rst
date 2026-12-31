@@ -10,6 +10,12 @@ Lorem Ipsum Generator
    ``set_pool()``, which replaced the word pool of the whole module; pass ``pool``
    to each call instead.
 
+.. versionchanged:: 1.4.0
+
+   A package, ``lorem/``, with a ``py.typed`` marker, where it was the module
+   ``lorem.py``. It imports on Python 3.5, where 1.3.0's :func:`word` signature was a
+   :exc:`SyntaxError`.
+
 Each function draws its words from ``pool``, by default :data:`_TEXT`, the words of
 the original passage. The ``get_*`` functions return a string; the generators they
 join yield without end.
