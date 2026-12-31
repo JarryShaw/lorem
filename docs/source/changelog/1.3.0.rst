@@ -4,8 +4,8 @@
 *Reconstructed from the git history and the GitHub Release.*
 
 ``pool`` moved after the other parameters, so positional calls read as they did
-before 1.2.0, and packaging moved to ``pyproject.toml``. Includes ``1.3.0rc1``
-(2023-04-23), a pre-release.
+before 1.2.0, packaging moved to ``pyproject.toml``, and the first conda package.
+Includes ``1.3.0rc1`` (2023-04-23), a pre-release.
 
 * **Changed** -- ``pool`` is keyword-only and last on every function but
   :func:`~lorem.get_word`, where it is the last parameter, so a positional
@@ -17,5 +17,8 @@ before 1.2.0, and packaging moved to ``pyproject.toml``. Includes ``1.3.0rc1``
   wheel and a source distribution.
 
 * **Changed** -- On Python 3.7 and earlier the package depends on ``typing-extensions``.
+
+* **Added** -- A conda package on the ``jarryshaw`` channel, built per Python, 3.8 and
+  3.11, for linux-64, osx-64 and win-64.
 
 * **Added** -- A usage example in the README (:pr:`66`).

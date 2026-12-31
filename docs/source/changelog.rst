@@ -28,8 +28,9 @@ All notable changes to lorem are recorded here, newest first.
 * **1.4.0** (unreleased) -- ``count=None`` for fresh text, warnings ahead of 2.0.0,
   bad counts and empty pools refused on the call, ``import lorem`` on 3.5, and one
   typed wheel. :doc:`Full changelog <changelog/1.4.0>`.
-* **1.3.0** (2023-04-23) -- ``pool`` after the other parameters again, and
-  ``pyproject.toml`` packaging. :doc:`Full changelog <changelog/1.3.0>`.
+* **1.3.0** (2023-04-23) -- ``pool`` after the other parameters again,
+  ``pyproject.toml`` packaging, and a conda package. :doc:`Full changelog
+  <changelog/1.3.0>`.
 * **1.2.0** (2022-11-01) -- A word pool per call, and
   :class:`~lorem.LoremGenerator`. :doc:`Full changelog <changelog/1.2.0>`.
 * **1.1.2** (2020-02-15) -- Sphinx documentation. :doc:`Full changelog

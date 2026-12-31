@@ -7,7 +7,8 @@ reading ``LoremGenerator.pool`` and the capitals :meth:`str.capitalize` lowers, 
 warning of what 2.0.0 does; ``import lorem`` on Python 3.5; and one typed wheel and
 one conda package for every Python. Includes ``1.3.0.post1`` (2023-06-15),
 ``1.3.0.post2`` (2024-06-26) and ``1.3.0.post3`` (2024-06-26), post-releases of
-1.3.0, each dated by its GitHub Release's publication, in UTC.
+1.3.0, each dated by its GitHub Release's publication, in UTC. The ``v1.0.3.post1``
+tag marks ``1.3.0.post1``'s commit under a mistyped version.
 
 Added
 -----
@@ -129,16 +130,22 @@ Packaging
 * The package no longer depends on ``typing-extensions`` on Python 3.7 and earlier
   (:issue:`136`).
 
-* The conda package is one ``noarch: python`` build for every platform, needing Python
-  3.5 or later, which each release installs on linux-64, linux-aarch64, osx-64,
-  osx-arm64 and win-64 under CPython 3.11 to 3.15 before uploading it (:issue:`136`,
-  :issue:`138`).
+* The conda package is one ``noarch: python`` build for every platform, Windows
+  again included, needing Python 3.5 or later, where 1.3.0.post2 and 1.3.0.post3 had
+  one per Python, 3.8 to 3.12, for linux-64, osx-64 and osx-arm64 alone, and
+  1.3.0.post1 none. Each release installs it on linux-64, linux-aarch64, osx-64,
+  osx-arm64 and win-64 under CPython 3.11 to 3.15 before uploading it
+  (:issue:`136`, :issue:`138`).
 
-* The source distribution carries the test suite, ``tests/``, beside ``CHANGELOG.md``,
-  ``CITATION.cff`` and the changelog pages. The package's classifiers name every
-  Python from 3.5 to 3.15, where they stopped at 3.8, and the CPython and PyPy
-  implementations, and its *Changelog* link on PyPI reaches this changelog, where it
-  reached the GitHub releases (:issue:`136`, :issue:`140`).
+* PyPI shows the README as the package's description, where it showed ``setup.py``'s
+  docstring, whose usage gave ``v0.1.0``'s signatures, and its *Changelog* link
+  reaches this changelog, where it reached the GitHub releases. The classifiers name
+  every Python from 3.5 to 3.15, where they stopped at 3.8, and the CPython and PyPy
+  implementations (:issue:`136`).
+
+* The source distribution carries the test suite, ``tests/``, where it carried
+  ``test_lorem.py``, beside ``CHANGELOG.md``, ``CITATION.cff`` and the changelog pages
+  (:issue:`136`, :issue:`140`).
 
 * The ``docs`` extra installs ``sphinxext-opengraph``, where it named
   ``sphinx-opengraph``, adds ``sphinxcontrib-mermaid``, and requires Sphinx 9.0 or
