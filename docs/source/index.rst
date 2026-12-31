@@ -84,9 +84,9 @@ joins a number of them into one string:
    import itertools
    import lorem
 
-   lorem.get_sentence(count=2)              # two sentences, joined by a space
-   lorem.get_word(count=(3, 5), func='upper')  # three to five upper-cased words
-   list(itertools.islice(lorem.paragraph(), 3))
+   lorem.get_sentence(count=2)                            # two sentences, joined by a space
+   lorem.get_word(count=(3, 5), func='upper')             # three to five upper-cased words
+   list(itertools.islice(lorem.paragraph(), 3))           # one paragraph, three times over
    lorem.get_word(count=4, pool=['spam', 'ham', 'eggs'])  # words of your own
 
 How the functions build on each other is drawn on :doc:`lorem`.

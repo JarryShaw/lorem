@@ -802,10 +802,11 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
         Random words.
 
     Raises:
-        TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
-            integer raises as :func:`random.randint` does, which varies by Python version.
+        TypeError: If ``count`` is neither an integer nor a 2-element tuple. A tuple's bounds go to
+            :func:`random.randint` as given, so one that is not an integer raises its :exc:`TypeError` or
+            :exc:`ValueError` by Python version; before 3.12, an integral float such as ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words.
+            no words, or ``count`` is a tuple whose high bound is below its low one.
 
     .. versionchanged:: 1.1.0
 
@@ -871,10 +872,11 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
         Random sentences.
 
     Raises:
-        TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
-            integer raises as :func:`random.randint` does, which varies by Python version.
+        TypeError: If ``count`` is neither an integer nor a 2-element tuple. A tuple's bounds go to
+            :func:`random.randint` as given, so one that is not an integer raises its :exc:`TypeError` or
+            :exc:`ValueError` by Python version; before 3.12, an integral float such as ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words.
+            no words, or ``count`` is a tuple whose high bound is below its low one.
 
     .. versionchanged:: 1.2.0
 
@@ -953,11 +955,12 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
         Random paragraphs.
 
     Raises:
-        TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
-            integer raises as :func:`random.randint` does, which varies by Python version.
+        TypeError: If ``count`` is neither an integer nor a 2-element tuple. A tuple's bounds go to
+            :func:`random.randint` as given, so one that is not an integer raises its :exc:`TypeError` or
+            :exc:`ValueError` by Python version; before 3.12, an integral float such as ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero; or one above zero, and ``pool`` holds no
             words, or ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero, or one
-            negative).
+            negative); or ``count`` is a tuple whose high bound is below its low one.
 
     .. versionchanged:: 1.2.0
 
