@@ -104,7 +104,6 @@ class ExtrasTests(unittest.TestCase):
         self.assertEqual(table(text), [['Extra', 'Installs', 'For'], ['``a``', '``x>=1`` and ``y``', 'z']])
         self.assertEqual(LITERAL.findall('``x>=1`` and ``y``'), ['x>=1', 'y'])
 
-    @unittest.expectedFailure  # lorem defect: index.rst's docs row gives ``Sphinx``, not the extra's ``Sphinx>=9.0``
     def test_the_table_gives_each_extra_and_what_it_installs(self) -> None:
         docs()
         text = INDEX.read_text(encoding='utf-8')

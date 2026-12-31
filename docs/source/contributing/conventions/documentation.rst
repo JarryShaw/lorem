@@ -122,6 +122,9 @@ The rest of the Mermaid mechanics:
 :file:`tests/project/test_docs_config.py` fails on a flowchart or state diagram that is
 not top-down, on a sequence diagram whose front matter does not set ``wrap: true``,
 and on a diagram missing either text.
+The ``test_docs_mermaid_*_unit.py`` modules beside it also fail on a ``\_`` in a
+flowchart, on a state diagram with no top-level ``direction TB``, on an empty text and
+on a ``click`` naming no ``id`` the build writes.
 
 Toctree Captions
 ~~~~~~~~~~~~~~~~

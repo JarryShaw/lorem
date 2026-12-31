@@ -7,9 +7,8 @@ thread's stack and exits first, so the log ends where the build stalled.
 
 * :class:`ArmedTests` -- :file:`conf.py` arms it on Read the Docs alone, with a
   bound under that limit, ahead of every import that could stall, read by AST.
-  :mod:`tests.project.test_docs_footer_github_unit` runs the statements of
-  :file:`conf.py` that read the host with ``READTHEDOCS`` set, and the arming is not
-  among them.
+  :mod:`tests.project.test_pages_versions` runs the statements of :file:`conf.py`
+  that read the host with ``READTHEDOCS`` set, and the arming is not among them.
 * :class:`FiresTests` -- :file:`conf.py`'s arming, its bound cut to seconds, run in
   a child whose output is one pipe, as Read the Docs captures it: a stalled child
   exits with every thread's stack after what it printed. The Sphinx test needs
@@ -36,8 +35,7 @@ import textwrap
 import time
 import unittest
 
-from tests.project.test_docs_footer_github_unit import conf_code
-from tests.project.test_pages_versions import CONF, shipped
+from tests.project.test_pages_versions import CONF, conf_code, shipped
 
 #: Read the Docs' build time limit, in seconds, which the bound must beat.
 LIMIT = 900
@@ -158,11 +156,10 @@ class ArmedTests(unittest.TestCase):
                             in sys.stdlib_module_names for alias in node.names)]
         self.assertEqual(late, [], 'imported before the watchdog is armed, so a stall there goes unlogged')
 
-    def test_the_footer_tests_never_arm_it(self) -> None:
+    def test_the_pages_tests_never_arm_it(self) -> None:
         arming()
         self.assertNotIn('dump_traceback_later', conf_code().co_names,
-                         'test_docs_footer_github_unit would arm it inside the suite, which it kills once the '
-                         'bound passes')
+                         'test_pages_versions would arm it inside the suite, which it kills once the bound passes')
 
 
 class FiresTests(unittest.TestCase):

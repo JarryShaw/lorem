@@ -131,8 +131,8 @@ The extras are for working on :mod:`lorem` itself, installed from a clone as
      - Installs
      - For
    * - ``docs``
-     - ``Sphinx``, ``furo``, ``sphinx-autodoc-typehints``, ``sphinxext-opengraph``,
-       ``sphinx-copybutton`` and ``sphinxcontrib-mermaid``
+     - ``Sphinx>=9.0``, ``furo``, ``sphinx-autodoc-typehints``,
+       ``sphinxext-opengraph``, ``sphinx-copybutton`` and ``sphinxcontrib-mermaid``
      - building these docs
 
 The test suite needs nothing beyond the standard library (:doc:`contributing/testing`).
