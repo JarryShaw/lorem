@@ -1,4 +1,4 @@
-1.4.0 -- unreleased
+1.4.0 -- 2026-12-31
 ===================
 
 ``count=None`` for fresh text on every draw; bad counts and empty pools refused on
@@ -7,8 +7,9 @@ reading ``LoremGenerator.pool`` and the capitals :meth:`str.capitalize` lowers, 
 warning of what 2.0.0 does; ``import lorem`` on Python 3.5; and one typed wheel and
 one conda package for every Python. Includes ``1.3.0.post1`` (2023-06-15),
 ``1.3.0.post2`` (2024-06-26) and ``1.3.0.post3`` (2024-06-26), post-releases of
-1.3.0, each dated by its GitHub Release's publication, in UTC. The ``v1.0.3.post1``
-tag marks ``1.3.0.post1``'s commit under a mistyped version.
+1.3.0, and ``1.4.0a1`` (2026-12-31), a pre-release, each dated by its GitHub
+Release's publication, in UTC. The ``v1.0.3.post1`` tag marks ``1.3.0.post1``'s
+commit under a mistyped version.
 
 Added
 -----

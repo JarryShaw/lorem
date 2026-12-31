@@ -27,7 +27,7 @@ All notable changes to lorem are recorded here, newest first.
    release that follows it includes it, so 1.3.0.post1 to 1.3.0.post3 go on
    1.4.0's.
 
-* **1.4.0** (unreleased) -- ``count=None`` for fresh text, warnings ahead of 2.0.0,
+* **1.4.0** (2026-12-31) -- ``count=None`` for fresh text, warnings ahead of 2.0.0,
   bad counts and empty pools refused on the call, ``import lorem`` on 3.5, and one
   typed wheel. :doc:`Full changelog <changelog/1.4.0>`.
 * **1.3.0** (2023-04-23) -- ``pool`` after the other parameters again,
