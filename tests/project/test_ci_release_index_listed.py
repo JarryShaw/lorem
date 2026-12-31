@@ -335,7 +335,9 @@ class TestFetch(Patched):
 
     def test_a_failure_reads_as_its_status_or_nothing(self):
         error = self.index_listed.urllib.error
-        refused = error.HTTPError(URL, 404, 'Not Found', {}, None)
+        # With a body, as urlopen raises it, so it closes on every Python: an unclosed one warns when collected.
+        refused = error.HTTPError(URL, 404, 'Not Found', {}, io.BytesIO())
+        self.addCleanup(refused.close)
         for failure, expected in ((refused, (404, None)), (error.URLError('down'), (0, None)),
                                   (TimeoutError(), (0, None)), (http.client.BadStatusLine('garbage'), (0, None))):
             with self.subTest(error=type(failure).__name__):

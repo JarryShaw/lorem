@@ -14,6 +14,7 @@ library**; a check that needs a third-party package skips without it, saying why
 ``ALL`` module, with every helper it imports, runs on every CI leg, the KTLO tier's
 Python 3.5 included (:ref:`test-tiers`, :ref:`process`), so it is Python 3.5 syntax
 -- no f-strings, no variable annotations, no ``from __future__ import annotations``.
+A ``LATEST`` module runs on ``latest`` alone and may use any syntax ``latest`` parses.
 
 *  **A defect gets a test that names it**: the case cites its issue, as ``(#134)`` in
    the test's docstring, and asserts the behaviour the issue asks for.

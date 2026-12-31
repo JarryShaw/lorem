@@ -644,11 +644,12 @@ CONDA_REST = 5
 ANACONDA = 'https://api.anaconda.org/release/jarryshaw/lorem/'
 
 
-def opener(module, *answers):
+def opener(module, *answers, closing):
     """A stand-in ``urlopen`` that raises each exception of ``answers`` in turn and replies each status with a body.
 
     A status is ``(status, body)``: a ``200`` opens a reply whose body is ``body`` as JSON, and any other raises
-    :exc:`urllib.error.HTTPError` with it, as ``urlopen`` does.
+    :exc:`urllib.error.HTTPError` with it, as ``urlopen`` does. ``closing``, a test's ``addCleanup``, closes each
+    of those once the test ends, since an unclosed one warns when it is collected, into whatever stderr is then.
 
     """
     queue = iter(answers)
@@ -659,7 +660,9 @@ def opener(module, *answers):
             raise given
         status, body = given
         if status != 200:
-            raise module.urllib.error.HTTPError(url, status, 'Refused', {}, None)
+            refused = module.urllib.error.HTTPError(url, status, 'Refused', {}, io.BytesIO())
+            closing(refused.close)
+            raise refused
         reply = mock.MagicMock(status=status)
         reply.__enter__.return_value = reply
         reply.read.return_value = json.dumps(body).encode()
@@ -754,7 +757,8 @@ class TestReleaseConda(Scratch):
         with mock.patch.object(self.conda.time, 'sleep') as sleep:
             self.assertEqual(self.conda.fetch('file://' + os.path.join(self.root, 'missing')), (0, None))
         self.assertEqual(sleep.call_count, len(self.conda.WAITS))
-        refused = self.conda.urllib.error.HTTPError(ANACONDA, 404, 'Not Found', {}, None)
+        refused = self.conda.urllib.error.HTTPError(ANACONDA, 404, 'Not Found', {}, io.BytesIO())
+        self.addCleanup(refused.close)  # as in opener()
         with self.subTest(error='HTTPError'), contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.object(self.conda.time, 'sleep'))
             stack.enter_context(mock.patch.object(self.conda.urllib.request, 'urlopen', side_effect=refused))
@@ -779,7 +783,7 @@ class TestReleaseConda(Scratch):
 
     def fetched(self, *answers):
         """``release_conda.fetch``'s answer, its reads and its waits, over :func:`opener`'s ``answers``."""
-        urlopen = opener(self.conda, *answers)
+        urlopen = opener(self.conda, *answers, closing=self.addCleanup)
         with mock.patch.object(self.conda.urllib.request, 'urlopen', urlopen), \
                 mock.patch.object(self.conda.time, 'sleep') as sleep:
             answer = self.conda.fetch(ANACONDA)

@@ -7,8 +7,9 @@ What the suite has to prove, and what a change has to bring to it, is ruled on
 Running the Tests
 -----------------
 
-The tests need only the standard library, so any supported Python runs them from the
-repository root with nothing installed:
+The tests need only the standard library. On ``latest``, from the repository root with
+nothing installed, this runs them all; on an older Python set ``LOREM_TEST_TIER=ALL``
+(`Test Tiers`_):
 
 .. code-block:: shell
 

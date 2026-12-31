@@ -71,7 +71,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 #: Directory holding the workflow files. A relative name given to :func:`load` is
 #: read from here; an absolute path is read as it stands.
 WORKFLOWS = ROOT / '.github' / 'workflows'
-#: Whether PyYAML is installed, as a ``skipUnless`` gate :mod:`tests.project.test_dependency_gates` finds.
+#: Whether PyYAML is installed, as a ``skipUnless`` gate; ``project-tests`` and ``gate`` install it (#166).
 HAS_YAML = importlib.util.find_spec('yaml') is not None
 #: Why a helper skips its caller where PyYAML is missing.
 NO_YAML = 'PyYAML, from the test extra, is not installed'
