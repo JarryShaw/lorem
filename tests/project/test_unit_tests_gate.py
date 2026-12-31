@@ -171,7 +171,8 @@ class TestTheWorkflowShape(unittest.TestCase):
                                                                   "'success') }}"))
         self.assertEqual({step['id']: step['if'] for step in chained}, {
             name: "${{ steps.%s.outcome == 'success' }}" % gate for name, gate in
-            (('download', 'python'), ('install', 'download'), ('verify', 'install'), ('compile-util', 'python'))})
+            (('download', 'python'), ('pick', 'download'), ('install', 'pick'), ('verify', 'install'),
+             ('compile-util', 'python'))})
         self.assertEqual([step['name'] for step in (ktlo, name, upload)], list(REPORTING))
         self.assertEqual(ktlo['if'], '${{ !cancelled() && matrix.ktlo == true }}')
         for step in (name, upload):

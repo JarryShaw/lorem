@@ -244,12 +244,21 @@ class CompatibilityTest(unittest.TestCase):
         self.assertEqual(self.job['container'], '${{ matrix.container }}')
 
     def test_ktlo_steps(self):
-        for step in steps(self.job):
-            if step.get('id') in ('checkout', 'setup', 'python', 'download', 'install', 'verify', 'compile-util'):
-                self.assertEqual(step['continue-on-error'], '${{ matrix.ktlo == true }}', step['id'])
+        ktlo = ('checkout', 'setup', 'python', 'download', 'pick', 'install', 'verify', 'compile-util')
+        found = [step for step in steps(self.job) if step.get('id') in ktlo]
+        # Each once, so a missing or renamed id fails rather than going unchecked.
+        self.assertEqual(sorted(step['id'] for step in found), sorted(ktlo))
+        for step in found:
+            self.assertEqual(step['continue-on-error'], '${{ matrix.ktlo == true }}', step['id'])
 
     def test_installs_the_wheel(self):
         install = next(step for step in steps(self.job) if step.get('id') == 'install')
+        self.assertEqual(install.get('if'), "${{ steps.pick.outcome == 'success' }}")
+        pick = next(step for step in steps(self.job) if step.get('id') == 'pick')
+        self.assertEqual(pick.get('if'), "${{ steps.download.outcome == 'success' }}")
+        wheel = workflow('python-compatibility.yml')['jobs']['wheel']
+        upload = next(step for step in steps(wheel) if step.get('name') == 'Upload the wheel')
+        self.assertEqual(upload['with']['retention-days'], 7)
         self.assertEqual(install['run'], 'python -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheel/*.whl')
 
     def test_ktlo_compiles_the_floor_scripts(self):
