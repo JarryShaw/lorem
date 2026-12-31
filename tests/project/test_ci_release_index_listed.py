@@ -364,6 +364,15 @@ class TestFetch(Patched):
                     file.write('<html>')
                 self.assertEqual(self.index_listed.fetch('file://' + page_path)[1], None)
 
+    def test_a_refused_read_closes_its_reply(self):
+        """An HTTPError carries the refused reply, which ``fetch`` closes once it has the status."""
+        body = io.BytesIO(b'{"message": "Not Found"}')
+        refused = self.index_listed.urllib.error.HTTPError(URL, 404, 'Not Found', {}, body)
+        self.addCleanup(refused.close)
+        with mock.patch.object(self.index_listed.urllib.request, 'urlopen', side_effect=refused):
+            self.assertEqual(self.index_listed.fetch(URL), (404, None))
+        self.assertTrue(body.closed)
+
 
 class TestTheSteps(Patched):
     """The checks in the ``pypi`` job: after the GitHub upload, the TestPyPI one non-blocking as its upload is."""

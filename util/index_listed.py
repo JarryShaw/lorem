@@ -80,6 +80,7 @@ def fetch(url: str) -> tuple[int, Any]:
         with urllib.request.urlopen(request, timeout=60) as reply:  # nosec: B310 - a fixed https URL
             return reply.status, json.load(reply)
     except urllib.error.HTTPError as error:
+        error.close()  # it carries the refused reply, whose connection stays open until closed
         return error.code, None
     except (OSError, ValueError, http.client.HTTPException):  # IncompleteRead and BadStatusLine are no OSError
         return 0, None

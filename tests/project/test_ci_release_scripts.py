@@ -810,6 +810,19 @@ class TestReleaseConda(Scratch):
                 self.assertEqual(self.fetched((status, None), (200, REPLY)), ((status, None), 1, []))
         self.assertEqual(self.fetched((200, REPLY), (503, None)), ((200, REPLY), 1, []))
 
+    def test_fetch_closes_each_refused_reply(self):
+        """An HTTPError carries its refused reply, which request() closes once it has the status, retried or not."""
+        bodies = [io.BytesIO(b'{"error": "refused"}') for _ in range(3)]
+        errors = [self.conda.urllib.error.HTTPError(ANACONDA, status, 'Refused', {}, body)
+                  for status, body in zip((503, 429, 404), bodies)]
+        for refused in errors:
+            self.addCleanup(refused.close)
+        urlopen, _ = self.patched(mock.patch.object(self.conda.urllib.request, 'urlopen', side_effect=errors),
+                                  mock.patch.object(self.conda.time, 'sleep'))
+        self.assertEqual(self.conda.fetch(ANACONDA), (404, None))
+        self.assertEqual(urlopen.call_count, 3)
+        self.assertEqual([body.closed for body in bodies], [True] * 3)
+
     def test_fetch_stops_at_its_deadline(self):
         # Three reads and their waits leave less than the last wait, which is cut short, and no read follows.
         clock = [0.0]
