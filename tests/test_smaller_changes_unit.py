@@ -63,9 +63,12 @@ RANGED = {
     'get_paragraph': (POOLED['get_paragraph'], ('word_range', 'sentence_range')),
 }  # type: Dict[str, Tuple[Callable[..., Any], Tuple[str, ...]]]
 
-#: What 2.0.0 does instead, by range.
-RANGE_2_0_0 = {'word_range': 'every clause at least one word',
-               'sentence_range': 'every paragraph at least one sentence'}
+#: How each range's warning ends: what 2.0.0 does for a word_range, and what to pass for a sentence_range.
+RANGE_ADVICE = {'word_range': 'lorem 2.0.0 gives every clause at least one word',
+                'sentence_range': 'pass a low bound of 1 or more'}
+
+#: What reading :attr:`lorem.LoremGenerator.pool` warns.
+PROPERTY_MESSAGE = 'reading lorem.LoremGenerator.pool is deprecated; lorem 2.0.0 makes it private'
 
 
 def pool_message(name: str) -> str:
@@ -74,8 +77,8 @@ def pool_message(name: str) -> str:
 
 
 def range_message(name: str, param: str) -> str:
-    return 'passing a {} whose low bound is below 1 to lorem.{}() is deprecated; lorem 2.0.0 gives {}'.format(
-        param, name, RANGE_2_0_0[param])
+    return 'passing a {} whose low bound is below 1 to lorem.{}() is deprecated; {}'.format(
+        param, name, RANGE_ADVICE[param])
 
 
 def capital_message(word: str, today: str, kept: str) -> str:
@@ -178,7 +181,7 @@ class TestPoolProperty(Recording):
     def test_warns(self) -> None:
         generator = lorem.LoremGenerator(pool=('a',))
         pool, messages = self.record(lambda: generator.pool)
-        self.assertEqual(messages, ['reading lorem.LoremGenerator.pool is deprecated; lorem 2.0.0 makes it private'])
+        self.assertEqual(messages, [PROPERTY_MESSAGE])
         self.assertEqual(list(islice(pool, 3)), ['a', 'a', 'a'])
         self.assertEqual(generator.gen_word(), 'a')
 
@@ -230,6 +233,110 @@ class TestCapital(Recording):
         self.assertTrue(os.path.samefile(caught[0].filename, __file__))
 
 
+class Bang(lorem.LoremGenerator):
+    """Each sentence ends in ``!``."""
+
+    def gen_sentence(self, comma: Tuple[int, int], word_range: Tuple[int, int]) -> str:
+        return super().gen_sentence(comma=comma, word_range=word_range)[:-1] + '!'
+
+
+class Upper(lorem.LoremGenerator):
+    """Each word in capitals."""
+
+    def gen_word(self, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
+        return super().gen_word(func=func, args=args, kwargs=kwargs or {}).upper()
+
+
+class Mine(lorem.LoremGenerator):
+    """A pool of its own."""
+
+    @property
+    def pool(self) -> Any:
+        return itertools.repeat('mine')
+
+
+class Spy(lorem.LoremGenerator):
+    """A pool read through the deprecated property."""
+
+    @property
+    def pool(self) -> Any:
+        return super().pool
+
+
+class Fixed(lorem.LoremGenerator):
+    """A sentence's first word of its own, which draws nothing."""
+
+    def gen_word(self, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
+        if func == 'capitalize':
+            return 'Iphone'
+        return super().gen_word(func=func, args=args, kwargs=kwargs or {})
+
+
+class TestDispatch(Recording):
+    """lorem draws through the public methods, so an override or a patch is used, and it warns as a user's call."""
+
+    shape = {'comma': (0, 0), 'word_range': (1, 1)}
+
+    def test_an_overridden_sentence(self) -> None:
+        self.assertEqual(Bang(pool=['a']).gen_paragraph(sentence_range=(2, 2), **self.shape), 'A! A!')
+
+    def test_an_overridden_word(self) -> None:
+        """Its first word is drawn capitalised, then changed, so the capital it lowers is not lorem's to warn for."""
+        self.assertEqual(Upper(pool=['ab']).gen_sentence(comma=(0, 0), word_range=(2, 2)), 'AB AB.')
+        self.assertEqual(self.record(lambda: Upper(pool=['iPhone']).gen_sentence(**self.shape)), ('IPHONE.', []))
+        # One that draws no first word is read as such, not as the word drawn last.
+        generator = Fixed(pool=['iPhone'])
+        self.assertEqual(self.record(lambda: [generator.gen_sentence(comma=(0, 0), word_range=(2, 2))
+                                              for _ in range(2)]), (['Iphone iPhone.'] * 2, []))
+
+    def test_an_overridden_pool(self) -> None:
+        self.assertEqual(self.record(lambda: Mine().gen_sentence(comma=(0, 0), word_range=(2, 2))),
+                         ('Mine mine.', []))
+        # One that reads the deprecated property warns, once a word, attributed to it.
+        text, messages = self.record(lambda: Spy(pool=['a']).gen_sentence(comma=(0, 0), word_range=(2, 2)))
+        self.assertEqual((text, messages), ('A a.', [PROPERTY_MESSAGE] * 2))
+
+    def test_a_patch(self) -> None:
+        patches = (
+            ('gen_word', 'w', lambda: lorem.get_word(count=2), 'w w'),
+            ('gen_word', 'w', lambda: next(lorem.word(count=None)), 'w'),
+            ('gen_sentence', 'S.', lambda: lorem.get_sentence(count=2), 'S. S.'),
+            ('gen_sentence', 'S.', lambda: next(lorem.sentence(count=None)), 'S.'),
+            ('gen_sentence', 'S.', lambda: lorem.LoremGenerator().gen_paragraph(sentence_range=(2, 2), **self.shape),
+             'S. S.'),
+            ('gen_paragraph', 'P.', lambda: lorem.get_paragraph(count=2, sep='/'), 'P./P.'),
+            ('gen_paragraph', 'P.', lambda: next(lorem.paragraph(count=None)), 'P.'))
+        for method, value, call, expected in patches:
+            with self.subTest(method=method, expected=expected):
+                with mock.patch.object(lorem.LoremGenerator, method, autospec=True, return_value=value):
+                    self.assertEqual(call(), expected)
+        with mock.patch.object(lorem.LoremGenerator, 'pool', new_callable=mock.PropertyMock,
+                               return_value=iter(['p', 'q'])):
+            self.assertEqual(lorem.get_word(count=2), 'p q')
+
+    def test_an_override_between_warns_as_a_user(self) -> None:
+        """A range an override passes on warns, attributed to it; lorem's own call does not repeat the warning."""
+        _, messages = self.record(lambda: Bang().gen_sentence(comma=(0, 0), word_range=(0, 1)))
+        self.assertEqual(messages, [range_message('LoremGenerator.gen_sentence', 'word_range')])
+        _, messages = self.record(lambda: Bang().gen_paragraph(comma=(0, 0), word_range=(0, 1), sentence_range=(2, 2)))
+        self.assertEqual(messages, [range_message('LoremGenerator.gen_sentence', 'word_range')] * 2
+                         + [range_message('LoremGenerator.gen_paragraph', 'word_range')])
+        _, messages = self.record(lambda: lorem.LoremGenerator().gen_paragraph(comma=(0, 0), word_range=(0, 1),
+                                                                               sentence_range=(3, 3)))
+        self.assertEqual(messages, [range_message('LoremGenerator.gen_paragraph', 'word_range')])
+
+    def test_no_frame_warns_more_not_less(self) -> None:
+        """Where no frame can be read, lorem's own call warns too, attributed to lorem."""
+        with mock.patch.object(lorem.inspect, 'currentframe', return_value=None), \
+                warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            lorem.LoremGenerator().gen_paragraph(comma=(0, 0), word_range=(0, 1), sentence_range=(2, 2))
+        self.assertEqual([str(warning.message) for warning in caught],
+                         [range_message('LoremGenerator.gen_sentence', 'word_range')] * 2
+                         + [range_message('LoremGenerator.gen_paragraph', 'word_range')])
+        self.assertTrue(all(os.path.samefile(warning.filename, lorem.__file__) for warning in caught))
+
+
 class TestNothingElse(unittest.TestCase):
     """A call hitting none of the changes warns nothing, and one that raises raises alone, under ``-W error``."""
 
@@ -271,8 +378,8 @@ class TestDocs(unittest.TestCase):
         'word_range': 'A ``word_range`` whose low bound is below 1 emits a :exc:`DeprecationWarning`; 2.0.0 gives '
                       'every clause at least one word.',
         'ranges': 'A ``word_range`` or ``sentence_range`` whose low bound is below 1 emits a '
-                  ':exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word, and every paragraph at '
-                  'least one sentence.',
+                  ':exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low bound of 1 or '
+                  'more.',
         'capital': 'A sentence whose first word has a capital after its first letter emits a '
                    ':exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts '
                    'it as ``Iphone``); 2.0.0 capitalises only the first letter.',
