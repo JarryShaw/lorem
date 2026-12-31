@@ -222,9 +222,16 @@ class TestTheWorkflow(unittest.TestCase):
         self.assertEqual(job['permissions'], {'contents': 'read', 'pull-requests': 'read'})
         self.assertNotIn('environment', job)
         self.assertEqual(_workflows.job_reads(self.spec, 'detect'), {'github.token'})
-        self.assertEqual(self.step('detect', 'Recompute the Python versions')['run'].split(), [
+        update = self.step('detect', 'Recompute the Python versions')
+        self.assertEqual(update['run'].split(), [
             'python', 'util/update_python_versions.py', 'update', '--write', '--out', '"$RUNNER_TEMP/proposal"',
             '--proposal-branch', upv.BRANCH, '--github-output'])
+        # For gh: the pull request's state, and the bot's login by the id `pr` reads too, as the App's
+        # committer (#193).
+        self.assertEqual(update['env'], {'GH_TOKEN': '${{ github.token }}',
+                                         'APP_BOT_ID': '${{ vars.RELEASE_APP_BOT_ID }}'})
+        self.assertEqual(update['env']['APP_BOT_ID'],
+                         self.step('pr', 'Push the proposal and open or update its pull request')['env']['APP_BOT_ID'])
 
     def test_a_read_outside_a_step_or_not_by_name_is_caught(self) -> None:
         """Each of :data:`tests._workflows.FORMS` in ``detect``, beside a token spent as text, and what it is named."""

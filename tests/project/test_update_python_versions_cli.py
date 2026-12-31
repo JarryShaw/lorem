@@ -12,6 +12,8 @@
 * :class:`TestTheGitAndGhChecks` refuses git and ``gh`` exiting non-zero, as
   stand-ins on ``PATH``, and a ``$GITHUB_REPOSITORY`` naming no repository, each by
   name.
+* :class:`TestTheAppCommitter` builds the email the release App commits under, and
+  reads its bot's login by user id, ``gh`` stood in for.
 * :class:`TestFetching` retries a source, with :mod:`requests` stood in for.
 
 :mod:`tests.project.test_update_python_versions` pins the rules and the scratch tree
@@ -48,15 +50,19 @@ from tests.project.test_cron_python_versions import ROOT, checkout, upv
 from tests.project.test_update_python_versions import NO_MATRIX, TIER_TEXT, _Tree
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import Any
 
 REPO = 'JarryShaw/lorem'
 #: The release App's slug and its bot's user id, as ``pr`` hands them to ``publish``.
 SLUG, BOT_ID = 'lorem-release', '2000002'
+#: The email ``publish`` commits under, from :data:`SLUG` and :data:`BOT_ID`.
+APP_EMAIL = f'{BOT_ID}+{SLUG}[bot]@users.noreply.github.com'
 
 #: The stand-in ``gh``: ``pr list``, ``pr create`` and ``pr edit``, answered from
 #: ``$FAKE_GH_STATE`` and logged, one JSON line a call, to ``$FAKE_GH_LOG``. A
-#: command the state lists as ``refused`` exits 1.
+#: command the state lists as ``refused`` exits 1. User ``$APP_BOT_ID`` is
+#: ``$APP_SLUG``'s bot, as GitHub answers ``app_committer()``'s lookup (#193).
 FAKE_GH = textwrap.dedent('''\
     import json, os, sys
 
@@ -75,6 +81,8 @@ FAKE_GH = textwrap.dedent('''\
         with open(state_path, 'w', encoding='utf-8') as file:
             json.dump(state, file)
         print('https://github.com/%s/pull/7' % state['repo'])
+    elif argv == ['api', 'user/' + os.environ.get('APP_BOT_ID', ''), '--jq', '.login']:
+        print(os.environ.get('APP_SLUG', '') + '[bot]')
     elif argv[:2] != ['pr', 'edit']:
         sys.exit('unexpected arguments: %r' % (argv,))
 ''')
@@ -482,6 +490,49 @@ class TestTheCommands(_Tree):
         hook.write_text(text, encoding='utf-8')
         hook.chmod(0o755)
 
+    def published(self) -> str:
+        """``update``, ``body`` and ``publish``, as a run with something to propose, :attr:`root` back on ``main``
+        after; the proposal's fingerprint. Its pull request is open, as #7."""
+        status, printed = self.update()
+        self.assertEqual(status, 0, printed)
+        fingerprint = self.outputs()['fingerprint']
+        proposal = str(self.tmp / 'proposal')
+        self.assertEqual(self.main('body', proposal, '--audit-outcome', 'success')[0], 0)
+        status, printed = self.main('publish', proposal)
+        self.assertEqual(status, 0, printed)
+        self.git(self.root, 'reset', '--quiet', '--hard', 'HEAD~1')
+        return fingerprint
+
+    def rewrite(self, *argv: str, fix: bool = False) -> str:
+        """``git <argv>`` on :data:`BRANCH` as ``origin`` holds it, by the owner rather than the App, a hand fix
+        staged first if ``fix``, then force-pushed; the new tip."""
+        self.git(self.root, 'fetch', '--quiet', 'origin')
+        self.git(self.root, 'checkout', '--quiet', '-B', 'side', f'origin/{upv.BRANCH}')
+        if fix:
+            (self.root / 'side.txt').write_text('fixed by hand\n', encoding='utf-8')
+            self.git(self.root, 'add', 'side.txt')
+        self.git(self.root, *argv)
+        self.git(self.root, 'push', '--quiet', '--force', 'origin', f'side:{upv.BRANCH}')
+        self.git(self.root, 'checkout', '--quiet', 'main')
+        return self.git(self.root, 'rev-parse', 'side').strip()
+
+    def amend(self) -> str:
+        """A fix amended into :data:`BRANCH`'s commit, its message and author kept; the new tip."""
+        return self.rewrite('commit', '--quiet', '--amend', '--no-edit', fix=True)
+
+    def move_main(self) -> None:
+        """An unrelated commit on ``main``, pushed."""
+        self.commit('later')
+        self.git(self.root, 'push', '--quiet', 'origin', 'main')
+
+    def move_tiers(self) -> None:
+        """3.11 reaching end of life as well, so ``update`` proposes other tiers."""
+        self.status('3.11', 'end-of-life')
+        self.save()
+
+    def tip(self) -> str:
+        return self.git(self.origin, 'rev-parse', upv.BRANCH).strip()
+
     def test_each_note_is_annotated_at_its_kinds_level(self) -> None:
         """A held version is a notice; a warning and a hand edit are warnings."""
         stdout = io.StringIO()
@@ -581,6 +632,10 @@ class TestTheCommands(_Tree):
         self.assertFalse(upv.foreign(held))
         self.assertTrue(upv.foreign(['abc', 'def']))
         self.assertTrue(upv.foreign([None]))
+        # By committer, one another email committed proposes nothing (#193).
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.assertEqual(upv.ahead(self.root, upv.BRANCH, committer='jarryshaw@icloud.com'), (tip, ['abc']))
+            self.assertEqual(upv.proposed(self.root, upv.BRANCH, committer=APP_EMAIL), [None])
 
     def commit(self, name: str) -> None:
         (self.root / f'{name}.txt').write_text(name, encoding='utf-8')
@@ -610,6 +665,134 @@ class TestTheCommands(_Tree):
         with mock.patch.dict(os.environ, self.env, clear=True):
             _, held = upv.ahead(self.root, upv.BRANCH)
         self.assertCountEqual(held, ['abc', None, None, None])
+
+    def test_a_fix_amended_into_its_commit_holds_the_branch(self) -> None:
+        """#193: the amended commit keeps the trailer, but not the App's committer: once the tiers move, ``update``
+        refuses, ``publish`` refuses too, and the fix stays."""
+        fingerprint = self.published()
+        amended = self.amend()
+        log = self.git(self.origin, 'log', '-1', '--format=%ce%n%B', amended)
+        self.assertEqual((log.partition('\n')[0], upv.proposal_of(log)), ('jarryshaw@icloud.com', fingerprint))
+        self.move_tiers()
+        status, printed = self.update()
+        self.assertEqual((status, self.outputs()['publish']), (1, 'false'), printed)
+        self.assertIn(f'::error title=Not overwriting {upv.BRANCH}::it holds commits this workflow did not make and '
+                      f'proposes {fingerprint}, not these tiers', printed)
+        proposal = str(self.tmp / 'proposal')
+        self.main('body', proposal, '--audit-outcome', 'success')
+        status, printed = self.main('publish', proposal)
+        self.assertEqual(status, 1, printed)
+        self.assertIn(f'::error title=Not overwriting {upv.BRANCH}::', printed)
+        self.assertEqual(self.tip(), amended)
+
+    def already_proposed_under(self, rewrite: Callable[[], str]) -> None:
+        """The proposal's commit re-committed by ``rewrite`` under the owner, its trailer kept: with the tiers
+        unchanged, ``update`` gives the notice, not a failure, and looks up no committer (#193)."""
+        fingerprint = self.published()
+        tip = rewrite()
+        self.assertEqual(upv.proposal_of(self.git(self.origin, 'log', '-1', '--format=%B', tip)), fingerprint)
+        self.gh_calls()
+        status, printed = self.update()
+        outputs = self.outputs()
+        self.assertEqual((status, outputs['changed'], outputs['publish']), (0, 'true', 'false'), printed)
+        self.assertIn(f'::notice title=Already proposed::{upv.BRANCH} already proposes these tiers', printed)
+        self.assertNotIn('::error', printed)
+        self.assertNotIn(['api', f'user/{BOT_ID}', '--jq', '.login'], self.gh_calls())
+        self.assertEqual(self.tip(), tip)
+
+    def test_an_amended_fix_under_unchanged_tiers_is_already_proposed(self) -> None:
+        self.already_proposed_under(self.amend)
+
+    def test_an_update_with_rebase_is_already_proposed_then_holds_the_branch(self) -> None:
+        """GitHub's "Update with rebase" re-commits the proposal onto ``main`` under another committer, so once the
+        tiers move it is not the App's (#193)."""
+        def rebase() -> str:
+            self.move_main()
+            tip = self.rewrite('rebase', '--quiet', 'origin/main')
+            self.assertEqual(self.git(self.origin, 'log', '-1', '--format=%ce', tip), 'jarryshaw@icloud.com\n')
+            return tip
+        self.already_proposed_under(rebase)
+        self.move_tiers()
+        status, printed = self.update()
+        self.assertEqual((status, self.outputs()['publish']), (1, 'false'), printed)
+        self.assertIn(f'::error title=Not overwriting {upv.BRANCH}::', printed)
+
+    def test_an_update_branch_merge_is_still_left_out(self) -> None:
+        """Committed by the owner, not the App, a merge of ``main`` is still neither a proposal nor a hand edit, by
+        its parents, so the tiers moving are proposed over it (#193)."""
+        self.published()
+        self.move_main()
+        self.rewrite('merge', '--quiet', '--no-ff', '--no-edit', 'origin/main')
+        status, printed = self.update()
+        outputs = self.outputs()
+        self.assertEqual((status, outputs['changed'], outputs['publish']), (0, 'true', 'false'), printed)
+        self.assertIn('::notice title=Already proposed::', printed)
+        self.move_tiers()
+        status, printed = self.update()
+        self.assertEqual((status, self.outputs()['publish']), (0, 'true'), printed)
+        self.assertNotIn('::error', printed)
+        proposal = str(self.tmp / 'proposal')
+        self.main('body', proposal, '--audit-outcome', 'success')
+        status, printed = self.main('publish', proposal)
+        self.assertEqual(status, 0, printed)
+        self.assertEqual(self.git(self.origin, 'rev-parse', f'{upv.BRANCH}~1'),
+                         self.git(self.origin, 'rev-parse', 'main'))
+
+    def test_its_own_commit_is_known_by_its_trailer_and_the_apps_committer(self) -> None:
+        """``update`` has no App token, so it reads the App's committer from the bot's user id (#193)."""
+        self.published()
+        self.assertEqual(self.git(self.origin, 'log', '-1', '--format=%cn <%ce>', upv.BRANCH),
+                         f'{SLUG}[bot] <{APP_EMAIL}>\n')
+        self.move_tiers()
+        self.gh_calls()
+        status, printed = self.update()
+        outputs = self.outputs()
+        self.assertEqual((status, outputs['changed'], outputs['publish']), (0, 'true', 'true'), printed)
+        self.assertNotIn('::error', printed)
+        self.assertIn(['api', f'user/{BOT_ID}', '--jq', '.login'], self.gh_calls())
+
+    def test_a_failed_bot_lookup_fails_update_only_where_a_commit_needs_it(self) -> None:
+        """No branch, or one already proposing these tiers, needs no committer, so ``gh api`` failing fails nothing
+        there; under its one commit proposing other tiers it fails the run by name (#193)."""
+        refused = ['api', f'user/{BOT_ID}']
+        self.state_path.write_text(json.dumps({'repo': REPO, 'open': [], 'refused': [refused]}), encoding='utf-8')
+        self.published()
+        status, printed = self.update()
+        self.assertEqual((status, self.outputs()['publish']), (0, 'false'), printed)
+        self.assertIn('::notice title=Already proposed::', printed)
+        self.assertNotIn([*refused, '--jq', '.login'], self.gh_calls())
+        self.move_tiers()
+        status, printed = self.update()
+        self.assertEqual(status, 1, printed)
+        self.assertIn(f'::error title=Cannot update the Python version tiers::RuntimeError: gh api user/{BOT_ID} '
+                      f'exited 1: stand-in gh refuses api user/{BOT_ID}', printed)
+
+    def test_the_branch_is_read_by_trailer_then_by_the_apps_committer(self) -> None:
+        """#193: ``app_committer`` is looked up, and the branch read again by it, only where the open pull request's
+        branch holds one commit, whose trailer proposes other tiers; the error names what it proposes."""
+        self.update()
+        fingerprint = self.outputs()['fingerprint']
+        bare, committed = mock.call(self.root, upv.BRANCH), mock.call(self.root, upv.BRANCH, committer=APP_EMAIL)
+        other = 'fedcba9876543210'
+        for committer, reads, opened, status, publish, calls in (
+                (APP_EMAIL, [None], [], 0, 'true', [bare]),
+                (APP_EMAIL, [[other]], [], 0, 'true', [bare]),
+                (APP_EMAIL, [[fingerprint]], ['7'], 0, 'false', [bare]),
+                (APP_EMAIL, [[None, other]], ['7'], 1, 'false', [bare]),
+                (APP_EMAIL, [[other], [None]], ['7'], 1, 'false', [bare, committed]),
+                (APP_EMAIL, [[other], [other]], ['7'], 0, 'true', [bare, committed]),
+                (None, [[other]], ['7'], 0, 'true', [bare])):
+            with self.subTest(committer=committer, reads=reads, opened=opened):
+                read = mock.Mock(side_effect=reads)
+                lookup = mock.Mock(return_value=committer)
+                with (mock.patch.object(upv, 'app_committer', lookup), mock.patch.object(upv, 'proposed', read),
+                      mock.patch.object(upv, 'open_pull_requests', return_value=opened)):
+                    found, printed = self.update()
+                self.assertEqual((found, self.outputs()['publish']), (status, publish), printed)
+                self.assertEqual(read.call_args_list, calls)
+                self.assertEqual(lookup.call_count, int(reads[0] == [other] and bool(opened)))
+                if status:
+                    self.assertIn(f'and proposes {other}, not these tiers', printed)
 
     def test_the_open_pull_requests_are_this_repositorys_into_base(self) -> None:
         """Listed by the repository, the bot's branch, the base and the state, a fork's branch of that name left
@@ -969,6 +1152,42 @@ class TestTheGitAndGhChecks(unittest.TestCase):
                 upv.repository()
         with self.environ(GITHUB_REPOSITORY=REPO):
             self.assertEqual(upv.repository(), REPO)
+
+
+class TestTheAppCommitter(unittest.TestCase):
+    """#193: the email the release App commits under, which ``publish`` builds from its slug and bot id and
+    ``update``, with no App token, from the bot id alone, by ``gh``'s lookup of the bot's login."""
+
+    def test_the_bot_id_names_the_noreply_email_and_its_absence_falls_back(self) -> None:
+        """As :file:`util/issue_pr_kinds.py`'s ``--publish`` builds it."""
+        self.assertEqual(upv.app_email(SLUG, BOT_ID), APP_EMAIL)
+        for bot_id in ('', 'x42'):
+            with self.subTest(bot_id=bot_id):
+                self.assertEqual(upv.app_email(SLUG, bot_id), f'{SLUG}[bot]@users.noreply.github.com')
+
+    def test_update_reads_the_bots_login_by_its_id(self) -> None:
+        with (mock.patch.dict(os.environ, {'APP_BOT_ID': BOT_ID}),
+              mock.patch.object(upv, 'gh', return_value=f'{SLUG}[bot]\n') as gh):
+            self.assertEqual(upv.app_committer(), APP_EMAIL)
+        self.assertEqual(gh.call_args_list, [mock.call('api', f'user/{BOT_ID}', '--jq', '.login')])
+
+    def test_with_no_bot_id_only_the_trailer_counts(self) -> None:
+        """``vars.RELEASE_APP_BOT_ID`` unset reads as empty; nothing is looked up."""
+        for bot_id in (None, '', 'abc'):
+            with self.subTest(bot_id=bot_id), mock.patch.dict(os.environ), mock.patch.object(upv, 'gh') as gh:
+                os.environ.pop('APP_BOT_ID', None)
+                if bot_id is not None:
+                    os.environ['APP_BOT_ID'] = bot_id
+                self.assertIsNone(upv.app_committer())
+                self.assertEqual(gh.call_args_list, [])
+
+    def test_a_login_that_is_no_app_bot_is_refused_by_name(self) -> None:
+        for login in ('octocat', '[bot]', 'a b[bot]', ''):
+            with (self.subTest(login=login), mock.patch.dict(os.environ, {'APP_BOT_ID': BOT_ID}),
+                  mock.patch.object(upv, 'gh', return_value=login + '\n'),
+                  self.assertRaisesRegex(ValueError,
+                                         '^' + re.escape(f'user {BOT_ID} is {login!r}, not an App bot') + '$')):
+                upv.app_committer()
 
 
 class TestFetching(unittest.TestCase):

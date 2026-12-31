@@ -70,8 +70,12 @@ Its commands:
     when one carries this proposal, hand edits on top or not, it is not proposed
     again, and when the branch holds commits this job did not make and proposes
     something else, ``update`` refuses as ``publish`` would, rather than start
-    ``pr`` for a refusal. A branch with no open pull request was merged or closed,
-    and is proposed afresh.
+    ``pr`` for a refusal. A commit is this job's by :data:`TRAILER` and the release
+    App's committer (:func:`app_committer`), so a fix amended into it, or GitHub's
+    "Update with rebase" of it, is not (#193): the branch is read by trailer, and
+    again by that committer only where its open pull request holds one commit,
+    whose trailer proposes something else. A branch with no open pull request was
+    merged or closed, and is proposed afresh.
 ``body``
     Render the pull request body from a proposal, with the audit's result.
 ``report``
@@ -1337,8 +1341,14 @@ def proposal_of(message: str) -> str | None:
     return match.group(1) if match else None
 
 
-def proposals(root: pathlib.Path, *revisions: str) -> list[str | None]:
+def proposals(root: pathlib.Path, *revisions: str, committer: str | None = None) -> list[str | None]:
     """What each commit ``git log <revisions>`` lists proposes, newest first; :data:`None` for one of none.
+
+    Given ``committer``, a commit another email committed proposes nothing, as a
+    hand fix amended into the workflow's commit keeps its trailer; ``update``
+    passes :func:`app_committer` and ``publish`` :func:`app_email` (#193).
+    ``update`` reads by trailer first, and passes it only where that finds one
+    commit proposing something else.
 
     A merge with a parent the range leaves out is left out too. In
     ``main..branch`` that parent is :data:`BASE`'s: the merge is GitHub's
@@ -1346,13 +1356,14 @@ def proposals(root: pathlib.Path, *revisions: str) -> list[str | None]:
     neither a proposal nor a hand edit, and what it brings in is :data:`BASE`'s.
 
     """
-    text = git(root, 'log', '-z', '--format=%H %P%n%B', *revisions).stdout
+    text = git(root, 'log', '-z', '--format=%H %P%n%ce%n%B', *revisions).stdout
     commits = []
     for record in text.split('\0'):
         if record.strip():
-            head, _, message = record.partition('\n')
+            head, _, rest = record.partition('\n')
+            email, _, message = rest.partition('\n')
             sha, *parents = head.split()
-            commits.append((sha, parents, message))
+            commits.append((sha, parents, message if committer in (None, email) else ''))
     shas = {sha for sha, _, _ in commits}
     return [proposal_of(message) for _, parents, message in commits
             if len(parents) < 2 or all(parent in shas for parent in parents)]
@@ -1369,8 +1380,9 @@ def foreign(held: list[str | None]) -> bool:
     return len(held) > 1 or None in held
 
 
-def ahead(root: pathlib.Path, branch: str) -> tuple[str, list[str | None]] | None:
-    """``origin``'s ``branch``: its tip, and :func:`proposals` of what it holds ahead of :data:`BASE`.
+def ahead(root: pathlib.Path, branch: str, committer: str | None = None) -> tuple[str, list[str | None]] | None:
+    """``origin``'s ``branch``: its tip, and :func:`proposals` of what it holds ahead of :data:`BASE`, by
+    ``committer``.
 
     :data:`None` when there is no such branch. Both branches are fetched whole
     into a scratch repository, commits only (``--filter=tree:0``), which needs no
@@ -1395,13 +1407,38 @@ def ahead(root: pathlib.Path, branch: str) -> tuple[str, list[str | None]] | Non
             '--quiet', '--no-tags', '--filter=tree:0', 'origin', f'+refs/heads/{BASE}:refs/heads/{BASE}',
             f'+refs/heads/{branch}:refs/heads/{branch}')
         tip = git(scratch, 'rev-parse', f'refs/heads/{branch}').stdout.strip()
-        return tip, proposals(scratch, f'refs/heads/{BASE}..refs/heads/{branch}')
+        return tip, proposals(scratch, f'refs/heads/{BASE}..refs/heads/{branch}', committer=committer)
 
 
-def proposed(root: pathlib.Path, branch: str) -> list[str | None] | None:
-    """What each commit ``origin``'s ``branch`` holds ahead of :data:`BASE` proposes, newest first (:func:`ahead`)."""
-    found = ahead(root, branch)
+def proposed(root: pathlib.Path, branch: str, committer: str | None = None) -> list[str | None] | None:
+    """What each commit ``origin``'s ``branch`` holds ahead of :data:`BASE` proposes, newest first, by ``committer``
+    (:func:`ahead`)."""
+    found = ahead(root, branch, committer=committer)
     return None if found is None else found[1]
+
+
+def app_email(slug: str, bot_id: str) -> str:
+    """The noreply email of App ``slug``'s bot, whose user id is ``bot_id``, as ``publish`` commits under it."""
+    return f'{bot_id}+{slug}[bot]@users.noreply.github.com' if bot_id.isdigit() else \
+        f'{slug}[bot]@users.noreply.github.com'
+
+
+def app_committer() -> str | None:
+    """:func:`app_email` of the release App for ``update``, from its bot's user id, ``$APP_BOT_ID``.
+
+    ``detect`` mints no App token, so it has no slug: :program:`gh` reads the
+    bot's login by that id (#193). :data:`None` where the id is unset, so only
+    :data:`TRAILER` counts.
+
+    """
+    bot_id = os.environ.get('APP_BOT_ID', '')
+    if not bot_id.isdigit():
+        return None
+    login = gh('api', f'user/{bot_id}', '--jq', '.login').strip()
+    match = re.fullmatch(r'([\w-]+)\[bot\]', login)
+    if match is None:
+        raise ValueError(f'user {bot_id} is {login!r}, not an App bot')
+    return app_email(match.group(1), bot_id)
 
 
 def repository() -> str:
@@ -1464,20 +1501,26 @@ def command_update(args: argparse.Namespace, root: pathlib.Path = ROOT) -> int:
     publish, status = changed, 0
     if changed and args.proposal_branch:
         branch = args.proposal_branch
-        held = proposed(root, branch)
-        if held is not None and not open_pull_requests(branch):
+        trailers = proposed(root, branch)
+        if trailers is not None and not open_pull_requests(branch):
             _actions.annotate('notice', f'{branch} has no open pull request, so what it holds was merged or closed; '
                               f'publish recreates it from {BASE}.', title='Proposing afresh')
-            held = None
-        held = held or []
-        if plan['fingerprint'] in held:
+            trailers = None
+        held = trailers = trailers or []
+        # One commit proposing other tiers is this job's only if the App committed it: a fix amended
+        # into it, or GitHub's "Update with rebase", keeps the trailer under another committer (#193).
+        if held and plan['fingerprint'] not in held and not foreign(held):
+            committer = app_committer()
+            if committer is not None:
+                held = proposed(root, branch, committer=committer) or []
+        if plan['fingerprint'] in trailers:
             publish = False
             _actions.annotate('notice', f'{branch} already proposes these tiers ({plan["fingerprint"]}); close '
                               'its pull request to have them proposed again.', title='Already proposed')
         elif foreign(held):
             # publish would refuse, so `pr` is not started for that.
             publish, status = False, 1
-            older = ', '.join(sorted({found for found in held if found})) or 'none'
+            older = ', '.join(sorted({found for found in trailers if found})) or 'none'
             _actions.annotate('error', f'it holds commits this workflow did not make and proposes {older}, not these '
                               f'tiers ({plan["fingerprint"]}); merge or close its pull request, or delete the '
                               'branch, to have them proposed.', title=f'Not overwriting {branch}')
@@ -1548,9 +1591,7 @@ def command_publish(args: argparse.Namespace, root: pathlib.Path = ROOT) -> int:
     slug = os.environ.get('APP_SLUG', '')
     if not re.fullmatch(r'[\w-]+', slug):
         raise ValueError(f'APP_SLUG {slug!r} is not an App slug')
-    bot_id = os.environ.get('APP_BOT_ID', '')
-    email = f'{bot_id}+{slug}[bot]@users.noreply.github.com' if bot_id.isdigit() else \
-        f'{slug}[bot]@users.noreply.github.com'
+    email = app_email(slug, os.environ.get('APP_BOT_ID', ''))
     repo = repository()
 
     for path in plan['changed_files']:
@@ -1563,7 +1604,8 @@ def command_publish(args: argparse.Namespace, root: pathlib.Path = ROOT) -> int:
         '-F', str(out / 'commit-message.txt'))
 
     # The lease is the tip whose commits were read, so a push since fails it.
-    found = ahead(root, BRANCH)
+    # A hand fix amended into its commit keeps the trailer but not its committer.
+    found = ahead(root, BRANCH, committer=email)
     lease = '' if found is None else found[0]
     recreate = found is not None and not open_pull_requests(BRANCH)
     if recreate:
