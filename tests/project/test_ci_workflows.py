@@ -28,7 +28,7 @@ PINNED = re.compile(r'^[\w.-]+/[\w./-]+@[0-9a-f]{40}$')
 BASH = shutil.which('bash')
 #: The jobs ``required-checks`` needs after ``changes``, each with the step variable its result is read into.
 GATING = (('test', 'TEST'), ('coverage', 'COVERAGE'), ('project-tests', 'PROJECT_TESTS'), ('docs', 'DOCS'),
-          ('sdist-tests', 'SDIST_TESTS'))
+          ('sdist-tests', 'SDIST_TESTS'), ('installed-package', 'INSTALLED_PACKAGE'), ('changelog', 'CHANGELOG'))
 #: Every job succeeded, on a code diff.
 GREEN = dict([('CHANGES', 'success'), ('CODE', 'true'), ('TEST_ONLY', 'false')]
              + [(variable, 'success') for _, variable in GATING])
@@ -122,7 +122,8 @@ class UnitTestsTest(unittest.TestCase):
         for job_id in ('test-ktlo', 'platforms', 'gate'):
             self.assertIn(TEST, runs(self.jobs[job_id]), job_id)
         self.assertIn('python -m unittest discover -s tests/project -t . -v', runs(self.jobs['project-tests']))
-        sdist = next(step for step in steps(self.jobs['sdist-tests']) if step.get('run') == TEST)
+        sdist = next(step for step in steps(self.jobs['sdist-tests'])
+                     if step.get('run') == 'python util/cap_file_size.py ' + TEST)
         self.assertEqual(sdist['working-directory'], '${{ runner.temp }}/sdist')
 
     def test_ktlo_never_blocks(self):

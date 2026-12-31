@@ -35,6 +35,12 @@ concurrency:
 # Every leg runs the suite as `python -m unittest discover -s tests -t . -v`,
 # from the checkout, with nothing installed: the suite needs nothing third-party,
 # and `-t .` puts the checkout's lorem/ first on the path.
+#
+# Every step that runs the tests runs them under util/cap_file_size.py, which
+# caps the size of each file they write, so a runaway write fails a test rather
+# than filling the runner's disk, except the `platforms` job's Windows leg,
+# since Windows has no RLIMIT_FSIZE. tests/project/test_file_size_caps.py fails
+# any other step that runs them uncapped.
 jobs:
   # The Python versions, from .github/python-versions.toml, for the matrix
   # jobs' `fromJSON` and `gate`'s name. util/python_versions.py needs only the
@@ -154,9 +160,9 @@ jobs:
           COVERAGE: ${{ matrix.coverage }}
         run: |
           if [ "$COVERAGE" = "true" ]; then
-            python -m coverage run --parallel-mode -m unittest discover -s tests -t .
+            python util/cap_file_size.py python -m coverage run --parallel-mode -m unittest discover -s tests -t .
           else
-            python -m unittest discover -s tests -t . -v
+            python util/cap_file_size.py python -m unittest discover -s tests -t . -v
           fi
 
       # `!cancelled()`, so a failing test still hands on what it measured, with
@@ -226,7 +232,7 @@ jobs:
         if: ${{ steps.checkout.outcome == 'success' && (matrix.container || steps.setup.outcome == 'success') }}
         continue-on-error: true
         timeout-minutes: 10
-        run: python -m unittest discover -s tests -t . -v
+        run: python util/cap_file_size.py python -m unittest discover -s tests -t . -v
 
       # util/leg_summary.py writes a warning per failed step, and its lines to
       # the job summary, on the leg's own `python3`, as it keeps to 3.5.
@@ -368,7 +374,7 @@ jobs:
         run: |
           base=$(git rev-parse HEAD^1)
           git worktree add --detach "$RUNNER_TEMP/base" "$base"
-          BASE_SHA="$base" python util/coverage_report.py --base "$RUNNER_TEMP/base"
+          BASE_SHA="$base" python util/cap_file_size.py python util/coverage_report.py --base "$RUNNER_TEMP/base"
 
       # The job's summary, for the report CI Reports posts: `Report coverage`
       # copies its lines to job-summary.md, and these name the job and upload
@@ -421,6 +427,15 @@ jobs:
             system: macOS
 
     steps:
+      # The image's Git checks text out with CRLF on Windows, which
+      # .gitattributes' `* text=auto` leaves to it; LF keeps the tree the tests
+      # read the one the other legs read.
+      - name: Keep LF line endings
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -430,14 +445,23 @@ jobs:
         with:
           python-version: ${{ needs.python-versions.outputs.latest }}
 
+      # Windows has no RLIMIT_FSIZE, so util/cap_file_size.py cannot run there.
       - name: Run unit tests
         shell: bash
         timeout-minutes: 10
-        run: python -m unittest discover -s tests -t . -v
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python -m unittest discover -s tests -t . -v
+          else
+            python util/cap_file_size.py python -m unittest discover -s tests -t . -v
+          fi
 
-  # tests/project, with PyYAML, which its workflow pins need and the test legs
-  # do not install, so they skip there. One run, on `latest`, as what they
-  # check does not vary by interpreter. `required-checks` needs it; under
+  # tests/project, with PyYAML, which its workflow pins need, packaging, which
+  # the tests of util/bump_version.py and Create Release's Get Version need, and
+  # isort, which the isort check needs. The test legs install none of them, so
+  # those skip there, and tests/project/test_dependency_gates.py fails this job
+  # and `gate` where they would skip here too. One run, on `latest`, as what
+  # they check does not vary by interpreter. `required-checks` needs it; under
   # `gate-only`, `gate` runs them instead.
   project-tests:
     name: Project tests
@@ -459,11 +483,11 @@ jobs:
         with:
           python-version: ${{ steps.python-versions.outputs.latest }}
 
-      - name: Install PyYAML
-        run: python -m pip install PyYAML
+      - name: Install PyYAML, packaging and isort
+        run: python -m pip install PyYAML packaging isort
 
       - name: Run the project tests
-        run: python -m unittest discover -s tests/project -t . -v
+        run: python util/cap_file_size.py python -m unittest discover -s tests/project -t . -v
 
   # The verdict a shipping workflow asks for: the full suite, tests/project
   # included, on `latest`. Not the matrix, which already ran against this
@@ -484,11 +508,11 @@ jobs:
         with:
           python-version: ${{ needs.python-versions.outputs.latest }}
 
-      - name: Install PyYAML
-        run: python -m pip install PyYAML
+      - name: Install PyYAML, packaging and isort
+        run: python -m pip install PyYAML packaging isort
 
       - name: Run full test suite
-        run: python -m unittest discover -s tests -t . -v
+        run: python util/cap_file_size.py python -m unittest discover -s tests -t . -v
 
   # The Sphinx build, nitpicky and with warnings as errors, on the pins Read the
   # Docs and the Pages build install. `required-checks` needs it, so it gates
@@ -551,7 +575,83 @@ jobs:
 
       - name: Run the tests from the sdist
         working-directory: ${{ runner.temp }}/sdist
-        run: python -m unittest discover -s tests -t . -v
+        run: python util/cap_file_size.py python -m unittest discover -s tests -t . -v
+
+  # The package as pip installs it. The other jobs import a tree, the
+  # checkout's or the extracted sdist's, so `sdist-tests` sees what the sdist
+  # leaves out, but only this job sees what the wheel, or pip's install from
+  # either distribution, leaves out. It builds them as Create Release's `pypi`
+  # job does, the sdist and a wheel from it, installs each into a venv of its
+  # own outside the checkout, and util/installed_package.py imports each install
+  # under `-I` from outside the tree, and finds its py.typed. One run, on
+  # `latest`, on every diff, as for `sdist-tests`, and `required-checks` needs
+  # it.
+  installed-package:
+    name: Installed package
+    if: ${{ inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      - name: Build the sdist and the wheel
+        run: |
+          python -m pip install build
+          python -m build --outdir "$RUNNER_TEMP/dist"
+
+      - name: Install each into a venv of its own
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel"
+          "$RUNNER_TEMP/wheel/bin/python" -m pip install "$RUNNER_TEMP"/dist/*.whl
+          python -m venv "$RUNNER_TEMP/sdist"
+          "$RUNNER_TEMP/sdist/bin/python" -m pip install "$RUNNER_TEMP"/dist/*.tar.gz
+
+      - name: Import each install from outside the checkout
+        run: python util/installed_package.py "$RUNNER_TEMP/wheel/bin/python" "$RUNNER_TEMP/sdist/bin/python"
+
+  # Checks CHANGELOG.md, which util/changelog_md.py generates from the newest
+  # entry under docs/source/changelog/, against what that entry renders to, so
+  # drift fails as a job of its own, with the diff. It runs on every diff,
+  # docs-only included, since the entries are docs, and `required-checks` needs
+  # it. Under `gate-only`, `gate`'s full suite checks the same through
+  # tests/project/test_changelog_md.py.
+  changelog:
+    name: Changelog drift
+    if: ${{ inputs.gate-only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Python versions
+        id: python-versions
+        run: python3 util/python_versions.py --github-output
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python-versions.outputs.latest }}
+
+      # No install step: the script is standard library only.
+      - name: Check CHANGELOG.md is in step with its source entry
+        run: |
+          if ! python util/changelog_md.py --check; then
+            echo "::error title=CHANGELOG.md has drifted::CHANGELOG.md no longer matches the newest entry under docs/source/changelog/. Regenerate it with 'python util/changelog_md.py' and commit the result; the diff above shows what moved."
+            exit 1
+          fi
 
   # The ruleset requires this job's `Required checks passed` and a `Compat
   # Python` context per supported version, from the `compatibility` job in
@@ -580,11 +680,12 @@ jobs:
   # required context pending forever. So `skipped` is accepted for those two
   # **only** when `changes` succeeded and said `code == 'false'`. On a
   # test-only diff `test` runs its `latest` leg alone and must succeed, as must
-  # `coverage`. `project-tests`, `docs` and `sdist-tests` must succeed on every
-  # path, and every other combination fails this gate.
+  # `coverage`. `project-tests`, `docs`, `sdist-tests`, `installed-package` and
+  # `changelog` must succeed on every path, and every other combination fails
+  # this gate.
   required-checks:
     name: Required checks passed
-    needs: [changes, test, coverage, project-tests, docs, sdist-tests]
+    needs: [changes, test, coverage, project-tests, docs, sdist-tests, installed-package, changelog]
     if: ${{ always() && inputs.gate-only != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -600,6 +701,8 @@ jobs:
           PROJECT_TESTS: ${{ needs.project-tests.result }}
           DOCS: ${{ needs.docs.result }}
           SDIST_TESTS: ${{ needs.sdist-tests.result }}
+          INSTALLED_PACKAGE: ${{ needs.installed-package.result }}
+          CHANGELOG: ${{ needs.changelog.result }}
         run: |
           set -eu
           echo "changes: $CHANGES (code: '$CODE', test-only: '$TEST_ONLY')"
@@ -608,6 +711,8 @@ jobs:
           echo "project-tests: $PROJECT_TESTS"
           echo "docs: $DOCS"
           echo "sdist-tests: $SDIST_TESTS"
+          echo "installed-package: $INSTALLED_PACKAGE"
+          echo "changelog: $CHANGELOG"
 
           failed=0
           # A docs-only diff is never test-only too, so that pair is garbled.
@@ -627,7 +732,7 @@ jobs:
             may_skip=""
           fi
           for pair in "test=$TEST" "coverage=$COVERAGE" "project-tests=$PROJECT_TESTS" "docs=$DOCS" \
-              "sdist-tests=$SDIST_TESTS"; do
+              "sdist-tests=$SDIST_TESTS" "installed-package=$INSTALLED_PACKAGE" "changelog=$CHANGELOG"; do
             job="${pair%%=*}"
             result="${pair#*=}"
             case " $may_skip " in
