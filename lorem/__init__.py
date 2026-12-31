@@ -92,7 +92,7 @@ __all__ = [
 ]
 
 # version string
-__version__ = '1.4.0a1'
+__version__ = '1.4.0'
 
 #: The original lorem ipsum text pool.
 _TEXT = ('ad', 'adipiscing', 'aliqua', 'aliquip', 'amet', 'anim', 'aute', 'cillum', 'commodo',

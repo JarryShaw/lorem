@@ -6,8 +6,8 @@ Security fixes land on the current stable line. Older lines are not patched; upg
 
 | Version         | Supported | Notes             |
 | --------------- | --------- | ----------------- |
-| 1.3.x           | ✅        | current stable    |
-| 1.2.x and older | ❌        | no longer patched |
+| 1.4.x           | ✅        | current stable    |
+| 1.3.x and older | ❌        | no longer patched |
 
 lorem supports Python 3.5 and later. CI blocks on CPython 3.11 through 3.15 and PyPy 3.12, and
 tests CPython 3.5 through 3.10 and PyPy 3.8 through 3.11 without blocking. A report that only
