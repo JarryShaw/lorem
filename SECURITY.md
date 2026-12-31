@@ -2,16 +2,19 @@
 
 ## Supported Versions
 
-Security fixes land on the current stable line. Older lines are not patched; upgrade instead.
+Security fixes land on the current stable line, and on 1.4.x, the last 1.x line, until 12 months
+after 2.0.0 ships. Older lines are not patched; upgrade instead.
 
-| Version         | Supported | Notes             |
-| --------------- | --------- | ----------------- |
-| 1.4.x           | ✅        | current stable    |
-| 1.3.x and older | ❌        | no longer patched |
+| Version         | Supported           | Notes             |
+| --------------- | ------------------- | ----------------- |
+| 1.4.x           | ✅ until YYYY-MM-DD | current stable    |
+| 1.3.x and older | ❌                  | no longer patched |
 
 lorem supports Python 3.11 and later. CI blocks on CPython 3.11 through 3.15 and PyPy 3.12, and
 tests PyPy 3.11 without blocking. A report that only reproduces on another interpreter is still
 welcome.
+
+On a Python older than 3.11, pin `python-lorem<2`: the 1.x line runs there.
 
 ## Reporting a Vulnerability
 

@@ -49,6 +49,13 @@ From conda:
 conda install -c jarryshaw lorem
 ```
 
+On a Python older than 3.11, pin the 1.x line, whose 1.4.x releases get security fixes only, as
+[SECURITY.md](https://github.com/JarryShaw/lorem/blob/main/SECURITY.md) says:
+
+```shell
+pip install "python-lorem<2"
+```
+
 ## Usage
 
 A call seeded with `random.seed()` returns the same text on every run:
