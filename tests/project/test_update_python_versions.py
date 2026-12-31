@@ -378,7 +378,6 @@ class TestTheRules(_Tree):
                        'needs.python-versions.outputs.compatibility-supported || '
                        'needs.python-versions.outputs.compatibility) }}', "matrix: {python-version: ['3.15']}")
 
-    @unittest.expectedFailure  # lorem defect: required_contexts() reads a job name with no leg as one context a leg
     def test_legs_named_with_no_leg_are_refused_by_name(self) -> None:
         """A job name with no leg in it would name every leg alike, so it is refused too."""
         self.legs_case('name: Compat Python ${{ matrix.python-version }}', 'name: Compat Python')

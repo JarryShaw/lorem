@@ -449,6 +449,8 @@ def expand(spec: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 EXPRESSION = re.compile(r'\$\{\{\s*(.*?)\s*\}\}')
+#: What :data:`REQUIRED_JOB`'s name gives each leg by, without which every leg's context is alike.
+LEG = re.compile(r'\$\{\{\s*matrix\.python-version\s*\}\}')
 
 
 def evaluate(expression: str, leg: dict[str, Any]) -> str:
@@ -505,12 +507,14 @@ def leg_names(workflows: dict[str, Any], values: dict[str, str]) -> dict[tuple[s
 def required_contexts(workflows: dict[str, Any], values: dict[str, str]) -> list[str]:
     """:data:`RULESETS`' required contexts for ``values``: the aggregate, and :data:`REQUIRED_JOB`'s blocking legs.
 
-    A KTLO leg never blocks (#132), so it is never proposed as required.
+    A KTLO leg never blocks (#132), so it is never proposed as required. A job whose
+    name gives no leg's version is refused, as one whose legs come from no matrix the
+    tier file writes is.
 
     """
     name, job_id = REQUIRED_JOB
     found = matrix_legs(workflows, values)
-    if (name, job_id) not in found:
+    if (name, job_id) not in found or not LEG.search(str(workflows[name]['jobs'][job_id].get('name', ''))):
         raise ValueError(f'{name} {job_id} names its legs from no matrix the tier file writes')
     template = str(workflows[name]['jobs'][job_id]['name'])
     return [REQUIRED_AGGREGATE] + [render_name(template, leg) for leg in found[(name, job_id)]
