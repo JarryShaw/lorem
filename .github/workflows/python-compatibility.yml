@@ -153,8 +153,8 @@ jobs:
       ANNOTATION_LEVEL: ${{ matrix.ktlo && 'warning' || 'error' }}
     strategy:
       fail-fast: false
-      # CPython's supported tier, each KTLO version added by `include`. A tier
-      # change edits the rulesets too.
+      # CPython's supported tier, each CPython KTLO version added by `include`.
+      # A tier change edits the rulesets too.
       matrix: ${{ fromJSON(needs.changes.outputs.light == 'true' && needs.python-versions.outputs.compatibility-supported || needs.python-versions.outputs.compatibility) }}
 
     steps:
