@@ -564,6 +564,7 @@ class TestTheGates(unittest.TestCase):
         self.assertEqual(read(load(NAME)), READS)
 
     def test_a_read_outside_a_step_or_not_by_name_is_caught(self):
+        tree()
         for where, env, name in (('workflow', {'LEAK': '${{ secrets.ANACONDA_TOKEN }}'}, 'secrets.ANACONDA_TOKEN'),
                                  ('job', {'LEAK': '${{ secrets.ANACONDA_TOKEN }}'}, 'secrets.ANACONDA_TOKEN'),
                                  ('step', {'LEAK': "${{ secrets['ANACONDA_TOKEN'] }}"}, 'secrets.ANACONDA_TOKEN'),
