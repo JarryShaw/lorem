@@ -9,6 +9,7 @@ verify_ssl = true
 python-lorem = {editable = true, path = "."}
 autopep8 = "*"
 bandit = "*"
+isort = "*"
 mypy = "*"
 pycodestyle = "*"
 pylint = "*"

@@ -83,3 +83,9 @@ lorem = [ "py.typed" ]
 
 [tool.setuptools.dynamic]
 version = { attr="lorem.__version__" }
+
+[tool.isort]
+# `make isort` passes no flags, so these are what it and any other isort run
+# use. Without them, isort wraps at 79 columns.
+line_length = 100
+known_first_party = [ "lorem" ]
