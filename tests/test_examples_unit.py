@@ -7,6 +7,9 @@ shape of what the README shows after it: the same number of sentences, every wor
 
 """
 
+#: Test tier (#172): lorem's documented examples, on every Python it supports.
+__tier__ = 'ALL'
+
 import doctest
 import io
 import os

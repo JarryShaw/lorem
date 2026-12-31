@@ -19,6 +19,9 @@ there is no :mod:`resource`.
 
 """
 
+#: Test tier (#172): util/cap_file_size.py runs every leg's tests, on that leg's interpreter.
+__tier__ = 'ALL'
+
 import copy
 import importlib.util
 import os
@@ -30,7 +33,7 @@ import sys
 import tempfile
 import unittest
 
-from tests.project.test_ci_workflows import ROOT, needs_tree, needs_yaml, steps, workflow
+from tests._workflow_files import ROOT, needs_tree, needs_yaml, steps, workflow
 
 SCRIPT = os.path.join(ROOT, 'util', 'cap_file_size.py')
 #: The workflows whose test steps are capped.

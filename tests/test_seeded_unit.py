@@ -6,6 +6,9 @@ with the next :func:`random.getrandbits` after it, so a change to how many draws
 
 """
 
+#: Test tier (#172): seeded output, a 1.x contract on every Python lorem supports.
+__tier__ = 'ALL'
+
 import itertools
 import random
 import unittest

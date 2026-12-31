@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """What each :mod:`lorem` function makes of its arguments: count ranges, ``sep``, ``pool`` and bad input (#134)."""
 
+#: Test tier (#172): lorem's argument handling, on every Python it supports.
+__tier__ = 'ALL'
+
 import itertools
 import random
 import unittest

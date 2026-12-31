@@ -154,10 +154,12 @@ jobs:
         if: ${{ matrix.coverage }}
         run: python -m pip install coverage
 
+      # A leg off `latest` runs the ALL test tier alone (#172, tests/_tiers.py).
       - name: Run unit tests
         id: tests
         env:
           COVERAGE: ${{ matrix.coverage }}
+          LOREM_TEST_TIER: ${{ matrix.python-version != needs.python-versions.outputs.latest && 'ALL' || '' }}
         run: |
           if [ "$COVERAGE" = "true" ]; then
             python util/cap_file_size.py python -m coverage run --parallel-mode -m unittest discover -s tests -t .
@@ -227,11 +229,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # No KTLO leg is `latest`, so each runs the ALL test tier alone (#172).
       - name: Run unit tests
         id: tests
         if: ${{ steps.checkout.outcome == 'success' && (matrix.container || steps.setup.outcome == 'success') }}
         continue-on-error: true
         timeout-minutes: 10
+        env:
+          LOREM_TEST_TIER: ALL
         run: python util/cap_file_size.py python -m unittest discover -s tests -t . -v
 
       # util/leg_summary.py writes a warning per failed step, and its lines to

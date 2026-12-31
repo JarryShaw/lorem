@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """The workflows of #137: their pins, the test command, the gate, the KTLO legs, and the jobs holding a token.
 
-The pins on the text run on every leg; the rest read the workflows with PyYAML,
+The pins on the text need nothing installed; the rest read the workflows with PyYAML,
 and ``Required checks passed``'s step runs under ``bash``. An sdist ships no
 ``.github/``, so every test here skips there.
 
 """
+
+#: Test tier (#172): reads the workflows, a question about the tree.
+__tier__ = 'LATEST'
 
 import os
 import re
@@ -14,13 +17,10 @@ import subprocess
 import tempfile
 import unittest
 
-try:
-    import yaml
-except ImportError:  # the test legs install nothing
-    yaml = None
+# The readers, kept to Python 3.5 for the ALL modules, and re-exported for the modules importing them from here.
+from tests._workflow_files import (ROOT, WORKFLOWS, names, needs_tree, needs_yaml, steps, text,
+                                   workflow, yaml)
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
 TEST = 'python -m unittest discover -s tests -t . -v'
 COVERAGE = 'python -m coverage run --parallel-mode -m unittest discover -s tests -t .'
 USES = re.compile(r'^\s*(?:-\s+)?uses:\s*(?P<ref>\S+)(?P<rest>.*)$')
@@ -40,27 +40,6 @@ CONTINUING = (('python-versions', 'checkout'), ('test-ktlo', ''), ('test-ktlo', 
               ('test-ktlo', 'Run unit tests'), ('test-ktlo', 'KTLO summary'), ('test-ktlo', 'Name the job summary'),
               ('test-ktlo', 'Upload the job summary'), ('coverage', 'Name the job summary'),
               ('coverage', 'Upload the job summary'), ('platforms', ''))
-
-needs_tree = unittest.skipUnless(os.path.isdir(WORKFLOWS), 'the sdist ships no .github/')
-needs_yaml = unittest.skipUnless(yaml is not None, 'reading the workflows needs PyYAML')
-
-
-def names():
-    return sorted(name for name in os.listdir(WORKFLOWS) if name.endswith('.yml'))
-
-
-def text(name):
-    with open(os.path.join(WORKFLOWS, name), encoding='utf-8') as file:
-        return file.read()
-
-
-def workflow(name):
-    spec = yaml.safe_load(text(name))
-    return {('on' if key is True else key): value for key, value in spec.items()}
-
-
-def steps(job):
-    return job.get('steps') or []
 
 
 def runs(job):

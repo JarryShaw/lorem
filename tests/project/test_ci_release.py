@@ -30,6 +30,9 @@ not ship, so each skips there.
 
 """
 
+#: Test tier (#172): reads Create Release and runs its steps' scripts, which run on one interpreter.
+__tier__ = 'LATEST'
+
 import copy
 import json
 import os

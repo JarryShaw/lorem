@@ -261,7 +261,7 @@ class TestTheLinters(StepTest):
                 self.assertEqual(lines[index + 1], 'status=${PIPESTATUS[0]}')
                 self.assertEqual([line for line in lines if line.strip()][-1], 'exit "$status"')
                 self.assertIn(target, phony)
-                paths = 'lorem tests' if target == 'vermin-ci' else 'lorem'
+                paths = 'lorem $(VERMIN_TESTS)' if target == 'vermin-ci' else 'lorem'
                 self.assertEqual([line for _, line in recipe(makefile, target)],
                                  ['$(RUN) {0} $({1}_FLAGS) {2}'.format(name, name.upper(), paths)])
 

@@ -7,6 +7,9 @@ A tree that ships no util/ skips them all.
 
 """
 
+#: Test tier (#172): util/_actions.py and util/leg_summary.py run on each KTLO leg's own interpreter.
+__tier__ = 'ALL'
+
 import contextlib
 import importlib.util
 import io
