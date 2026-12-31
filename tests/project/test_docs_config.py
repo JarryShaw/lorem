@@ -3,11 +3,15 @@
 
 Pinned here:
 
-* the API reference names :mod:`lorem` alone, and no page documents the test suite
-  (*Resolvable Targets* on the documentation conventions page);
+* the API reference names :mod:`lorem` alone, with a module directive for each module
+  of the package, and no page documents the test suite (*Resolvable Targets* on the
+  documentation conventions page);
 * :file:`docs/source/conf.py` bounds every intersphinx inventory fetch, since
-  Sphinx's default timeout is none, and :file:`docs/requirements.txt` pins, exactly,
-  every distribution the configuration loads, plus those in :data:`AUXILIARY`;
+  Sphinx's default timeout is none, :file:`docs/requirements.txt` pins, exactly,
+  every distribution the configuration loads, plus those in :data:`AUXILIARY`, and the
+  ``docs`` extra names those it loads;
+* the ``docs`` job of :file:`.github/workflows/unit-tests.yml` installs those pins and
+  builds :file:`docs/source` nitpicky, with warnings as errors;
 * every Mermaid diagram is a bare, top-down one with its text alternative, a sequence
   diagram wrapping its messages, and each ``click`` targets an entry its page
   documents (*Diagrams*);
@@ -19,22 +23,34 @@ Pinned here:
 * no link in the documentation or the community files points at ``develop``, and a
   Markdown link to a repository file is an absolute ``blob/main`` URL.
 
-Nothing here imports :mod:`lorem` or Sphinx, so it runs on every Python. A source
-distribution leaves out most of :file:`docs/`, so a test skips there on a file it
-reads, naming it, and fails a checkout missing it.
+Nothing here imports :mod:`lorem` or Sphinx. A source distribution leaves out most of
+:file:`docs/`, so a test skips there on a file it reads, naming it, and fails a
+checkout missing it. The docs job's tests skip without :file:`.github/`, which the
+source distribution leaves out too, or without PyYAML.
 
 """
 
+#: Test tier (#172): reads docs/, pyproject.toml and Unit Tests' docs job, a question about the tree.
+__tier__ = 'LATEST'
+
 import ast
+import math
 import pathlib
 import re
+import shlex
+import tomllib
 import unittest
+
+from tests import _workflows
+from tests._workflow_files import needs_tree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCS = ROOT / 'docs'
 SOURCE = DOCS / 'source'
 CONF = SOURCE / 'conf.py'
 REQUIREMENTS = DOCS / 'requirements.txt'
+PYPROJECT = ROOT / 'pyproject.toml'
+UNIT_TESTS = _workflows.WORKFLOWS / 'unit-tests.yml'
 
 #: The Markdown community files, whose links GitHub and PyPI render.
 MARKDOWN = ('CHANGELOG.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md')
@@ -57,6 +73,8 @@ FRONT_MATTER = re.compile(r'\A\s*---[ \t]*\n(.*?)\n[ \t]*---[ \t]*\n', re.S)
 CLICK = re.compile(r'^\s*click\s+\S+\s+href\s+"([^"]*)"', re.M)
 #: A pinned requirement, capturing the distribution name.
 PIN = re.compile(r'([A-Za-z0-9][A-Za-z0-9._-]*)==\S+')
+#: A requirement's leading distribution name.
+NAME = re.compile(r'^\s*([A-Za-z0-9][A-Za-z0-9._-]*)')
 
 #: The distribution each third-party extension, or the theme, is installed from.
 DISTRIBUTIONS = {
@@ -160,6 +178,16 @@ class TestTheApiReference(unittest.TestCase):
             named.update(MODULE.findall(page.read_text(encoding='utf-8')))
         self.assertEqual(named, {'lorem'}, 'a dangling or extra module target: fix the directive')
 
+    def test_every_module_is_documented(self):
+        modules = set()
+        for path in (ROOT / 'lorem').rglob('*.py'):
+            parts = path.relative_to(ROOT).with_suffix('').parts
+            modules.add('.'.join(parts[:-1] if parts[-1] == '__init__' else parts))
+        named = set()
+        for page in pages():
+            named.update(MODULE.findall(page.read_text(encoding='utf-8')))
+        self.assertEqual(sorted(modules - named), [], 'add a module directive for each')
+
     def test_no_page_documents_the_test_suite(self):
         for page in pages():
             with self.subTest(page=page.relative_to(SOURCE).as_posix()):
@@ -189,9 +217,13 @@ class TestTheConfiguration(unittest.TestCase):
         bound = assignment('intersphinx_timeout')
         # NB: ``bool`` is an ``int``, which Sphinx's type check would pass.
         self.assertIn(type(bound), (int, float), 'set intersphinx_timeout, in seconds')
-        self.assertGreater(bound, 0)
+        self.assertTrue(math.isfinite(bound) and bound > 0, 'intersphinx_timeout = {!r} bounds nothing'.format(bound))
+        assigned = re.findall(r'(?m)^[ \t]*intersphinx_timeout[ \t]*=', CONF.read_text(encoding='utf-8'))
+        self.assertEqual(len(assigned), 1, 'conf.py assigns intersphinx_timeout more than once')
 
-    def test_every_loaded_distribution_is_pinned_exactly(self):
+    def pins(self):
+        """Each distribution :file:`docs/requirements.txt` pins, by canonical name, failing a line that is no exact
+        pin."""
         shipped(REQUIREMENTS)
         pins = set()
         for line in REQUIREMENTS.read_text(encoding='utf-8').splitlines():
@@ -200,6 +232,10 @@ class TestTheConfiguration(unittest.TestCase):
                 match = PIN.fullmatch(line)
                 self.assertIsNotNone(match, '{!r} is not an exact pin'.format(line))
                 pins.add(canonical(match.group(1)))
+        return pins
+
+    def test_every_loaded_distribution_is_pinned_exactly(self):
+        pins = self.pins()
         loaded = {'sphinx'}
         for extension in assignment('extensions') + [assignment('html_theme')]:
             if not extension.startswith('sphinx.ext.'):
@@ -207,10 +243,35 @@ class TestTheConfiguration(unittest.TestCase):
                 loaded.add(canonical(DISTRIBUTIONS[extension]))
         self.assertEqual(pins, loaded | set(AUXILIARY))
 
+    def test_the_extra_names_what_the_build_pins(self):
+        # An auxiliary pin is for Dependabot to track, and nothing loads it, so the extra leaves it out.
+        pins = self.pins()
+        with PYPROJECT.open('rb') as file:
+            extra = tomllib.load(file)['project']['optional-dependencies']['docs']
+        self.assertEqual({canonical(NAME.match(spec).group(1)) for spec in extra}, pins - set(AUXILIARY))
+
     def test_latest_is_the_default_branch(self):
         # #164: Read the Docs builds ``latest`` from its project's default branch,
         # develop, so the edit button there edits develop.
         self.assertEqual(assignment('LATEST_BRANCH'), 'develop')
+
+
+@needs_tree
+class TestTheDocsJob(unittest.TestCase):
+
+    def setUp(self):
+        self.runs = [step['run'] for step in _workflows.steps(UNIT_TESTS.name, 'docs') if 'run' in step]
+
+    def test_it_installs_the_pins(self):
+        (install,) = [run for run in self.runs if 'pip install' in run]
+        self.assertIn('-r docs/requirements.txt', install)
+
+    def test_it_builds_nitpicky_with_warnings_as_errors(self):
+        (build,) = [shlex.split(run) for run in self.runs if 'sphinx' in run]
+        self.assertEqual(build[:3], ['python', '-m', 'sphinx'])
+        for flag in ('-W', '-n', 'docs/source'):
+            with self.subTest(flag=flag):
+                self.assertIn(flag, build)
 
 
 class TestTheDiagrams(unittest.TestCase):
