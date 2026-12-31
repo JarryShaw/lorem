@@ -1,15 +1,8 @@
 [build-system]
 requires = [
-    # Each Python's floor is the first release past every advisory it can clear, as
-    # PyPCAPKit's are: GHSA-r9hx-vwmv-q579 below 65.5.1, GHSA-cx63-2mw6-8hw5 below
-    # 70.0.0, GHSA-5rjg-fvgr-3xxf below 78.1.1, GHSA-h35f-9h28-mq5c below 83.0.0 and
-    # GHSA-xmj3-9gf7-h52w below 84.1.0. The newest release is 68.0.0 on 3.7, 75.3.4
-    # on 3.8 and 82.0.1 on 3.9. 3.5 and 3.6 install the wheel: 61.0.0, the first
-    # release to read ``[project]``, needs 3.7, so no sdist builds there.
-    "setuptools>=65.5.1; python_version < '3.8'",
-    "setuptools>=70.0.0; python_version == '3.8'",
-    "setuptools>=78.1.1; python_version == '3.9'",
-    "setuptools>=84.1.0; python_version >= '3.10'",
+    # The first release past every advisory, as PyPCAPKit's floor is: GHSA-xmj3-9gf7-h52w's
+    # fix. It also reads the SPDX ``license`` below.
+    "setuptools>=84.1.0",
 ]
 build-backend = "setuptools.build_meta"
 
@@ -22,28 +15,21 @@ authors = [
 maintainers = [
     { name="Jarry Shaw" },
 ]
-# A table, not an SPDX string, which setuptools reads only from 77.0.1 on.
-license = { text="BSD 3-Clause License" }
-# The floor lorem keeps, with its shims, for its dependants (#130). No upper
-# bound: a cap here is copied into the metadata of every project that depends on
-# this one.
-requires-python = ">=3.5"
+license = "BSD-3-Clause"
+license-files = [ "LICENSE" ]
+# The floor 2.0.0 raises to (#185), whose end-of-life versions stay as KTLO legs.
+# No upper bound: a cap here is copied into the metadata of every project that
+# depends on this one.
+requires-python = ">=3.11"
 description = "Lorem ipsum generator."
 readme = { file = "README.md", content-type = "text/markdown" }
 keywords = [ "lorem", "loremipsum" ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: BSD License",
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.5",
-    "Programming Language :: Python :: 3.6",
-    "Programming Language :: Python :: 3.7",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",

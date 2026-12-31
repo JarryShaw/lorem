@@ -11,7 +11,7 @@ or from a word pool of your own.
 
 .. important::
 
-   lorem supports **Python 3.5** or later. CI blocks on the Pythons that are not
+   lorem supports **Python 3.11** or later. CI blocks on the Pythons that are not
    end-of-life and runs the older ones as non-blocking legs (:ref:`process`).
 
 .. .. contents::

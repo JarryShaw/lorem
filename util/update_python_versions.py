@@ -33,12 +33,11 @@ supported
     The newest supported CPython, as :func:`python_versions.load` requires, so a
     new version is held the same way for every label a job installs ``latest`` on.
 KTLO
-    ``end-of-life``, for a version the file lists, since lorem keeps its floor.
-    A version setup-python builds for every image ``ubuntu-latest`` may mean has
-    no ``runner``; otherwise it names the newest hosted Ubuntu image that has a
-    build. A version with none runs in its ``python:<version>`` container, an
-    image this script does not check exists: a missing one fails its
-    non-blocking legs.
+    ``end-of-life``, for a version the file lists, since an end-of-life version at
+    or above the floor stays until 3.0.0 (#185). A version setup-python builds for
+    every image ``ubuntu-latest`` may mean has no ``runner``; otherwise it names the
+    newest hosted Ubuntu image that has a build. A version with none leaves CI, as
+    the ruling allows once setup-python can no longer build it.
 pre-release
     ``feature`` or ``prerelease`` once setup-python has a build. No workflow runs
     pre-release legs, and :func:`python_versions.load` refuses the tier, so such
@@ -719,9 +718,8 @@ def compute_cpython(current: dict[str, dict[str, str]], context: Context) -> Res
                 reasons[version] = (f'end-of-life; setup-python builds it for {image[1]} but not for every image '
                                     '`ubuntu-latest` may mean')
                 continue
-            container = pv.CONTAINER.format(version=version)
-            entries[version] = {'tier': 'ktlo', 'container': container}
-            reasons[version] = f'end-of-life, and setup-python builds it for no hosted Ubuntu image, so `{container}`'
+            # A leg leaves once setup-python can no longer build it (#185).
+            reasons[version] = 'end-of-life, and setup-python builds it for no hosted Ubuntu image, so it leaves'
         elif status in ('feature', 'prerelease'):
             if has(builds, version, default, stable=False):
                 entries[version] = {'tier': 'pre-release'}
@@ -990,22 +988,58 @@ def stretches(*tiers: str, connector: str) -> Callable[[dict[str, Any]], tuple[s
     return values
 
 
+def implementations(connector: str) -> Callable[[dict[str, Any]], tuple[str, ...] | None]:
+    """A claim's value naming the KTLO tier, ``'CPython 3.11 and PyPy 3.11'``, or the one implementation it holds.
+
+    An end-of-life version at or above the floor stays KTLO until 3.0.0 (#185), so
+    either implementation may have none. A tier with none at all, or with a gap, is
+    :data:`None`.
+
+    """
+    def values(facts: dict[str, Any]) -> tuple[str, ...] | None:
+        named = []
+        for name, label in (('ktlo', 'CPython'), ('pypy-ktlo', 'PyPy')):
+            if facts[name]:
+                value = stretch(facts[name], connector)
+                if value is None:
+                    return None
+                named.append(f'{label} {value}')
+        return (' and '.join(named),) if named else None
+    return values
+
+
+def joined(*parts: Callable[[dict[str, Any]], tuple[str, ...] | None]) -> Callable[[dict[str, Any]],
+                                                                                   tuple[str, ...] | None]:
+    """A claim's values: each of ``parts``' in turn, or :data:`None` if any is."""
+    def values(facts: dict[str, Any]) -> tuple[str, ...] | None:
+        named: list[str] = []
+        for part in parts:
+            value = part(facts)
+            if value is None:
+                return None
+            named.extend(value)
+        return tuple(named)
+    return values
+
+
 #: A tier as :func:`stretch` names it, with each connector the sentences use.
 TO = r'(3\.\d+(?: to 3\.\d+)?)'
 THROUGH = r'(3\.\d+(?: through 3\.\d+)?)'
+#: The KTLO tier as :func:`implementations` names it, or a bare version, as a hand edit may leave one.
+KTLO_TO = r'((?:(?:CPython|PyPy) )?3\.\d+(?: to 3\.\d+)?(?: and PyPy 3\.\d+(?: to 3\.\d+)?)?)'
+KTLO_THROUGH = r'((?:(?:CPython|PyPy) )?3\.\d+(?: through 3\.\d+)?(?: and PyPy 3\.\d+(?: through 3\.\d+)?)?)'
 #: The sentences restating the tiers, by file: both tiers, for CPython and PyPy
 #: (#168). Never a workflow (see the module docstring).
 CLAIMS: dict[str, tuple[Claim, ...]] = {
     'SECURITY.md': (
-        Claim(rf'CI blocks on CPython {THROUGH} and PyPy {THROUGH}, and tests CPython {THROUGH} and PyPy '
-              rf'{THROUGH} without blocking\.',
-              stretches('supported', 'pypy-supported', 'ktlo', 'pypy-ktlo', connector=' through ')),
+        Claim(rf'CI blocks on CPython {THROUGH} and PyPy {THROUGH}, and tests {KTLO_THROUGH} without blocking\.',
+              joined(stretches('supported', 'pypy-supported', connector=' through '),
+                     implementations(' through '))),
     ),
     'docs/source/contributing/conventions/process.rst': (
         Claim(rf'holds the Pythons that are not end-of-life, CPython {TO} and PyPy {TO}\.',
               stretches('supported', 'pypy-supported', connector=' to ')),
-        Claim(rf'runs the end-of-life Pythons, CPython {TO} and PyPy {TO}\.',
-              stretches('ktlo', 'pypy-ktlo', connector=' to ')),
+        Claim(rf'runs the end-of-life Pythons, {KTLO_TO}\.', implementations(' to ')),
     ),
 }
 

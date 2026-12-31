@@ -69,7 +69,8 @@ LEG_ENV = "Python ${{ matrix.python-version }}${{ matrix.ktlo && ' (KTLO, non-bl
 STEP_ENV = {'LEG': LEG_ENV, 'KTLO': '${{ matrix.ktlo == true }}'}
 JOB_ENV = {'ANNOTATION_LEVEL': "${{ matrix.ktlo && 'warning' || 'error' }}"}
 #: The legs the step is run as: each tier's oldest, as its annotations name it, with their level.
-LEGS = {'supported': ('3.11', 'error', 'Python 3.11'), 'ktlo': ('3.5', 'warning', 'Python 3.5 (KTLO%2C non-blocking)')}
+LEGS = {'supported': ('3.11', 'error', 'Python 3.11'),
+        'ktlo': ('3.11', 'warning', 'Python 3.11 (KTLO%2C non-blocking)')}
 #: An expression of an ``env`` the steps read: a ``matrix`` property, or a condition, as ``true`` or ``false``, or
 #: as what ``&&`` and ``||`` choose between.
 EXPRESSION = re.compile(r"\$\{\{\s*(?:(?P<path>matrix\.[\w-]+)|(?P<condition>[^}']*?)"
@@ -118,9 +119,17 @@ def legs() -> list[dict[str, Any]]:
 
 
 def leg(tier: str) -> dict[str, Any]:
-    """The leg of ``tier``, a key of :data:`LEGS`, as the matrix holds it."""
+    """The leg of ``tier``, a key of :data:`LEGS`, as the matrix holds it.
+
+    The matrix holds a KTLO leg for a KTLO CPython alone, and holds none while every
+    CPython is supported (#185), so a KTLO leg is then the supported one, flagged
+    ``ktlo`` as the tier file's KTLO legs are.
+
+    """
     version = LEGS[tier][0]
     found = [entry for entry in legs() if entry['python-version'] == version]
+    if tier == 'ktlo' and len(found) == 1 and not found[0].get('ktlo'):
+        found = [dict(found[0], ktlo=True)]
     if len(found) != 1 or bool(found[0].get('ktlo')) != (tier == 'ktlo'):
         raise AssertionError(f'{WORKFLOW} {JOB} holds no one {tier} leg on {version}: {found}')
     return found[0]

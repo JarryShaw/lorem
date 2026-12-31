@@ -25,8 +25,7 @@ Ported from DictDumper's :file:`tests/project/test_pages_versions.py` (DictDumpe
   installed. :class:`TestTheSwitch` renders the sidebar template with each host's
   context, where Jinja2 is installed.
 
-The script needs Python 3.10, so a test loading or running it skips below that. No
-test reads Read the Docs itself, whose versions are the project's settings. A test
+No test reads Read the Docs itself, whose versions are the project's settings. A test
 reading the workflow, :file:`docs/Makefile` or :file:`docs/source/conf.py` skips in
 the source distribution, which ships none of them.
 
@@ -134,9 +133,7 @@ def shipped(path):
 
 
 def load_script():
-    """:file:`util/pages_versions.py`, loaded by path; the caller skips below Python 3.10, which it needs."""
-    if sys.version_info < (3, 10):
-        raise unittest.SkipTest('util/pages_versions.py needs Python 3.10')
+    """:file:`util/pages_versions.py`, loaded by path."""
     if not LOADED:
         spec = importlib.util.spec_from_file_location('pages_versions', SCRIPT)
         module = importlib.util.module_from_spec(spec)

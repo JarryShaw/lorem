@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The GitHub Actions plumbing the :file:`util/` scripts share (#137).
 
 Workflow commands, and ``$GITHUB_OUTPUT`` and ``$GITHUB_STEP_SUMMARY`` writes,
@@ -8,9 +7,8 @@ imports this module as ``_actions``; imported as ``util.<script>``, or loaded by
 path, from the repository root, it imports ``util._actions``.
 
 Some scripts run on the image's ``python3``, before any setup-python step, and
-:file:`util/leg_summary.py` on a KTLO leg's own interpreter inside a
-``python:3.5`` container, so this module is standard library only and keeps to
-what Python 3.5 parses and runs: no f-strings, and annotations as strings.
+:file:`util/leg_summary.py` on a KTLO leg's own interpreter, so this module is
+standard library only and keeps to what ``requires-python``'s floor parses and runs.
 
 The escaping is GitHub's, from the "Workflow commands for GitHub Actions"
 reference (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
@@ -26,10 +24,11 @@ has to read an uploaded copy.
 """
 
 import contextlib
-import io
 import os
 import sys
 import uuid
+from collections.abc import Iterator, Mapping
+from typing import Self, TextIO
 
 __all__ = ['LEVELS', 'SUMMARY_COPY', 'escape_data', 'escape_property', 'annotation', 'annotate', 'group',
            'set_output', 'summary', 'open_summary']
@@ -40,18 +39,18 @@ LEVELS = ('error', 'warning', 'notice')
 SUMMARY_COPY = 'JOB_SUMMARY_COPY'
 
 
-def escape_data(text: 'str') -> 'str':
+def escape_data(text: str) -> str:
     """``text`` as a workflow command's message must hold it."""
     return text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
 
 
-def escape_property(text: 'str') -> 'str':
+def escape_property(text: str) -> str:
     """``text`` as the value of a workflow command's property must hold it."""
     return escape_data(text).replace(':', '%3A').replace(',', '%2C')
 
 
-def annotation(level: 'str', message: 'str', *, title: 'object' = None, file: 'object' = None,
-               line: 'object' = None, escape: 'bool' = True) -> 'str':
+def annotation(level: str, message: str, *, title: object = None, file: object = None,
+               line: object = None, escape: bool = True) -> str:
     """The ``::<level>`` command, without its newline, of ``message`` and the properties given.
 
     The properties are ``title``, ``file`` and ``line``, in that order, each left
@@ -60,7 +59,7 @@ def annotation(level: 'str', message: 'str', *, title: 'object' = None, file: 'o
 
     """
     if level not in LEVELS:
-        raise ValueError('{!r} is not one of {}'.format(level, ', '.join(LEVELS)))
+        raise ValueError(f'{level!r} is not one of {", ".join(LEVELS)}')
     data = escape_data if escape else str
     value = escape_property if escape else str
     properties = ','.join(name + '=' + value(str(setting)) for name, setting
@@ -68,8 +67,8 @@ def annotation(level: 'str', message: 'str', *, title: 'object' = None, file: 'o
     return '::' + level + (' ' + properties if properties else '') + '::' + data(message)
 
 
-def annotate(level: 'str', message: 'str', *, title: 'object' = None, file: 'object' = None,
-             line: 'object' = None, escape: 'bool' = True, stream: 'object' = None) -> 'None':
+def annotate(level: str, message: str, *, title: object = None, file: object = None,
+             line: object = None, escape: bool = True, stream: TextIO | None = None) -> None:
     """Print :func:`annotation` to ``stream``, standard output by default, at once."""
     out = sys.stdout if stream is None else stream
     print(annotation(level, message, title=title, file=file, line=line, escape=escape), file=out)
@@ -77,7 +76,7 @@ def annotate(level: 'str', message: 'str', *, title: 'object' = None, file: 'obj
 
 
 @contextlib.contextmanager
-def group(title: 'str', *, escape: 'bool' = True):  # type: ignore[no-untyped-def]
+def group(title: str, *, escape: bool = True) -> Iterator[None]:
     """Fold what the block prints into one ``::group::`` of the log, titled ``title``."""
     print('::group::' + (escape_data(title) if escape else title))
     sys.stdout.flush()
@@ -88,15 +87,15 @@ def group(title: 'str', *, escape: 'bool' = True):  # type: ignore[no-untyped-de
         sys.stdout.flush()
 
 
-def _path(variable: 'str', required: 'bool', environ: 'object') -> 'object':
+def _path(variable: str, required: bool, environ: Mapping[str, str] | None) -> str | None:
     """The file ``$variable`` names: :exc:`KeyError` where it is unset and ``required``, else :data:`None`."""
     found = os.environ if environ is None else environ
     if required:
-        return found[variable]  # type: ignore[index]
-    return found.get(variable) or None  # type: ignore[attr-defined]
+        return found[variable]
+    return found.get(variable) or None
 
 
-def set_output(name: 'str', value: 'str', *, required: 'bool' = True, environ: 'object' = None) -> 'bool':
+def set_output(name: str, value: str, *, required: bool = True, environ: Mapping[str, str] | None = None) -> bool:
     """Append the step output ``name`` to ``$GITHUB_OUTPUT``; whether it was written.
 
     A ``value`` holding a line break, ``\\n`` or ``\\r``, is written under a fresh
@@ -111,10 +110,10 @@ def set_output(name: 'str', value: 'str', *, required: 'bool' = True, environ: '
         return False
     if '\n' in value or '\r' in value:
         delimiter = 'EOF_' + uuid.uuid4().hex
-        text = '{0}<<{1}\n{2}\n{1}\n'.format(name, delimiter, value)
+        text = f'{name}<<{delimiter}\n{value}\n{delimiter}\n'
     else:
         text = name + '=' + value + '\n'
-    with io.open(str(path), 'a', encoding='utf-8', newline='\n') as file:
+    with open(path, 'a', encoding='utf-8', newline='\n') as file:
         file.write(text)
     return True
 
@@ -127,52 +126,52 @@ class _Teed:
 
     """
 
-    def __init__(self, page: 'object', copy: 'object') -> 'None':
+    def __init__(self, page: TextIO, copy: TextIO | None) -> None:
         self._page = page
         self._copy = copy
 
-    def _drop(self) -> 'None':
+    def _drop(self) -> None:
         copy, self._copy = self._copy, None
         if copy is not None:
             try:
-                copy.close()  # type: ignore[attr-defined]
+                copy.close()
             except OSError:
                 pass
 
-    def write(self, text: 'str') -> 'int':
+    def write(self, text: str) -> int:
         """Write ``text`` to the summary and to the copy; the characters written to the summary."""
-        written = self._page.write(text)  # type: ignore[attr-defined]
+        written = self._page.write(text)
         if self._copy is not None:
             try:
-                self._copy.write(text)  # type: ignore[attr-defined]
+                self._copy.write(text)
             except OSError:
                 self._drop()
-        return written  # type: ignore[no-any-return]
+        return written
 
-    def flush(self) -> 'None':
+    def flush(self) -> None:
         """Flush the summary and the copy."""
-        self._page.flush()  # type: ignore[attr-defined]
+        self._page.flush()
         if self._copy is not None:
             try:
-                self._copy.flush()  # type: ignore[attr-defined]
+                self._copy.flush()
             except OSError:
                 self._drop()
 
-    def close(self) -> 'None':
+    def close(self) -> None:
         """Close the summary and the copy."""
         try:
-            self._page.close()  # type: ignore[attr-defined]
+            self._page.close()
         finally:
             self._drop()
 
-    def __enter__(self) -> '_Teed':
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_: 'object') -> 'None':
+    def __exit__(self, *_: object) -> None:
         self.close()
 
 
-def open_summary(*, environ: 'object' = None) -> 'object':
+def open_summary(*, environ: Mapping[str, str] | None = None) -> TextIO | _Teed:
     """``$GITHUB_STEP_SUMMARY``, open to append to, in UTF-8 with ``\\n`` line ends; :exc:`KeyError` where it is unset.
 
     Where ``$JOB_SUMMARY_COPY`` names a file that opens, what is written goes
@@ -181,18 +180,18 @@ def open_summary(*, environ: 'object' = None) -> 'object':
     """
     found = os.environ if environ is None else environ
     # Both are the caller's to close, as a plain summary file would be.
-    page = io.open(found['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8', newline='\n')  # type: ignore[index]
-    path = found.get(SUMMARY_COPY)  # type: ignore[attr-defined]
+    page = open(found['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8', newline='\n')
+    path = found.get(SUMMARY_COPY)
     if not path:
         return page
     try:
-        copy = io.open(path, 'a', encoding='utf-8', newline='\n')
+        copy = open(path, 'a', encoding='utf-8', newline='\n')
     except OSError:
         return page
     return _Teed(page, copy)
 
 
-def summary(*lines: 'str', required: 'bool' = True, environ: 'object' = None) -> 'bool':
+def summary(*lines: str, required: bool = True, environ: Mapping[str, str] | None = None) -> bool:
     """Append each of ``lines``, and a newline, to ``$GITHUB_STEP_SUMMARY``; whether it was written.
 
     Where ``$GITHUB_STEP_SUMMARY`` is unset, a ``required`` write raises
@@ -202,7 +201,7 @@ def summary(*lines: 'str', required: 'bool' = True, environ: 'object' = None) ->
     """
     if _path('GITHUB_STEP_SUMMARY', required, environ) is None:
         return False
-    with open_summary(environ=environ) as file:  # type: ignore[attr-defined]
+    with open_summary(environ=environ) as file:
         for text in lines:
             file.write(text + '\n')
     return True

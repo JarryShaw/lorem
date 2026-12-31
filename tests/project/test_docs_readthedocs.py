@@ -15,6 +15,7 @@ checkout missing it.
 
 """
 
+import importlib.metadata as metadata
 import pathlib
 import re
 import unittest
@@ -86,12 +87,10 @@ class TestTheConfig(unittest.TestCase):
     def test_its_python_satisfies_the_pinned_sphinx(self):
         shipped(REQUIREMENTS)
         try:
-            # NOTE: 3.8+, and the ImportError below skips the test on an older Python.
-            import importlib.metadata as metadata  # novermin  # pylint: disable=import-outside-toplevel
             from packaging.specifiers import SpecifierSet  # pylint: disable=import-outside-toplevel
             installed = metadata.metadata('Sphinx')
         except ImportError:  # importlib.metadata.PackageNotFoundError among them
-            self.skipTest('Sphinx, packaging or importlib.metadata is missing, so the '
+            self.skipTest('Sphinx or packaging is missing, so the '
                           'Requires-Python of the Sphinx docs/requirements.txt pins is unknown')
         pin = re.search(r'(?im)^sphinx==(\S+)\s*$', REQUIREMENTS.read_text(encoding='utf-8'))
         self.assertIsNotNone(pin, 'docs/requirements.txt pins no Sphinx release')

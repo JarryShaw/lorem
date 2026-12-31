@@ -12,9 +12,11 @@ the original wording.
 Supported Pythons
 ~~~~~~~~~~~~~~~~~
 
-**lorem keeps its committed floor**, ``requires-python = ">=3.5"`` in
-:file:`pyproject.toml`, **and the code that keeps the older Pythons working**, since
-lorem has public dependants. Ruled on :issue:`130`.
+**lorem requires Python 3.11 or later**, ``requires-python = ">=3.11"`` in
+:file:`pyproject.toml`, so its code keeps no shim for an older Python. **Dropping the
+end-of-life Pythons is a major release's change**: 1.x kept a 3.5 floor, with its
+shims, for lorem's public dependants (:issue:`130`), and 2.0.0 raised it
+(:issue:`185`).
 
 CI runs the Pythons lorem supports in two tiers, as PyPCAPKit's ``main`` does
 (:issue:`130`, :issue:`132`):
@@ -22,14 +24,16 @@ CI runs the Pythons lorem supports in two tiers, as PyPCAPKit's ``main`` does
 *  **The blocking tier**, ``supported`` in :file:`.github/python-versions.toml`,
    holds the Pythons that are not end-of-life, CPython 3.11 to 3.15 and PyPy 3.12. A
    failure there fails the run.
-*  **The KTLO tier**, *keep the lights on*, runs the end-of-life Pythons, CPython
-   3.5 to 3.10 and PyPy 3.8 to 3.11. They are still built and tested, but never
-   block, so a failure there marks neither a commit nor a pull request red. So the
-   suite stays plain :mod:`unittest`, and its ``ALL`` tier runs on 3.5
-   (:ref:`test-tiers`, :ref:`test-coverage`).
+*  **The KTLO tier**, *keep the lights on*, runs the end-of-life Pythons,
+   PyPy 3.11. They are still built and tested, but never block, so a failure there
+   marks neither a commit nor a pull request red. So the suite stays plain
+   :mod:`unittest`, and its ``ALL`` tier runs on 3.11 (:ref:`test-tiers`,
+   :ref:`test-coverage`).
 
-**Dropping the end-of-life Pythons is a major release's change**: 2.0.0, which
-follows 1.4.0, drops them (:issue:`130`, :issue:`185`).
+**An end-of-life Python at or above the floor stays a KTLO leg until 3.0.0**, and
+the floor stays where it is. A leg leaves earlier only once setup-python can no
+longer build it, as PyPCAPKit allows, and a KTLO tier left empty is deleted, with the
+tests that assume it. Ruled on :issue:`185`.
 
 Python Versions proposes each change to :file:`.github/python-versions.toml`
 (:doc:`../workflows`).

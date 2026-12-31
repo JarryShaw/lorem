@@ -306,9 +306,9 @@ end-of-life versions lorem also runs on, which ``test-ktlo`` runs and which neve
 blocks. ``test-ktlo`` is outside ``required-checks``, and it continues on error, as
 each of its steps does, so a failed leg fails no run and ``KTLO summary``, from
 :file:`util/leg_summary.py`, names every failed step as a warning rather than only
-the first. A leg runs on the runner the tier file names, or ``ubuntu-latest``; a
-version setup-python builds for no hosted image runs in its ``python:<version>``
-container.
+the first. A leg runs on the runner the tier file names, or ``ubuntu-latest``; the
+weekly job drops an end-of-life version setup-python builds for no hosted image
+(:issue:`185`).
 
 Coverage
 ~~~~~~~~

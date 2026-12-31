@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Run a command with every file it writes capped at :data:`LIMIT` bytes (#166, DictDumper#435).
 
 A test that writes without bound fills the runner's disk, and the run then fails
@@ -20,9 +19,8 @@ program is killed by it. The script restores the signal's default action before
 it execs, as :mod:`subprocess` does for a child, since an ignored signal stays
 ignored across ``exec``.
 
-The ``test-ktlo`` legs run it on their own interpreter, Python 3.5 in a
-``python:3.5`` container among them, so it keeps to what 3.5 parses and runs:
-no f-strings, and annotations as strings. :mod:`resource` is POSIX-only, so the
+The ``test-ktlo`` legs run it on their own interpreter, so it keeps to what
+``requires-python``'s floor parses and runs. :mod:`resource` is POSIX-only, so the
 ``platforms`` job's Windows leg runs its tests without the cap.
 
 """
@@ -31,10 +29,7 @@ import os
 import resource
 import signal
 import sys
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from typing import List, NoReturn, Optional
+from typing import NoReturn
 
 __all__ = ['LIMIT', 'USAGE', 'cap', 'main']
 
@@ -44,7 +39,7 @@ LIMIT = 2 * 1024 ** 3
 USAGE = 2
 
 
-def cap(limit: 'int' = LIMIT) -> 'int':
+def cap(limit: int = LIMIT) -> int:
     """Cap ``RLIMIT_FSIZE`` of this process at ``limit``, or its hard limit if lower; return the cap."""
     _, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
     if hard != resource.RLIM_INFINITY:
@@ -53,11 +48,11 @@ def cap(limit: 'int' = LIMIT) -> 'int':
     return limit
 
 
-def main(argv: 'Optional[List[str]]' = None) -> 'NoReturn':
+def main(argv: list[str] | None = None) -> NoReturn:
     """Cap the file size at :data:`LIMIT` and exec ``argv``, the command and its arguments."""
     command = sys.argv[1:] if argv is None else argv
     if not command:
-        print('usage: {} COMMAND [ARGUMENT ...]'.format(os.path.basename(sys.argv[0])), file=sys.stderr)
+        print(f'usage: {os.path.basename(sys.argv[0])} COMMAND [ARGUMENT ...]', file=sys.stderr)
         sys.exit(USAGE)
     cap(LIMIT)
     signal.signal(signal.SIGXFSZ, signal.SIG_DFL)

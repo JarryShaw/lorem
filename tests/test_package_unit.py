@@ -7,19 +7,15 @@ __tier__ = 'ALL'
 import inspect
 import os
 import re
-import tokenize
 import typing
 import unittest
 
 import lorem
-from tests._tiers import shown
 
 #: The public names, in :data:`lorem.__all__`'s order.
 PUBLIC = ['LoremGenerator', 'word', 'sentence', 'paragraph', 'get_word', 'get_sentence', 'get_paragraph']
 #: A :pep:`440` public version.
 VERSION = re.compile(r'^\d+(\.\d+)*((a|b|rc)\d+)?(\.post\d+)?(\.dev\d+)?$')
-#: The repository root, or the extracted sdist's.
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestSurface(unittest.TestCase):
@@ -60,43 +56,6 @@ class TestSurface(unittest.TestCase):
             with self.subTest(member=member.__qualname__):
                 hints = typing.get_type_hints(member)
                 self.assertIn('return', hints)
-
-
-class TestPython35Syntax(unittest.TestCase):
-    """No signature ends in a comma after ``*`` or ``**``, a :exc:`SyntaxError` before 3.6 that vermin misses (#134)."""
-
-    def test_no_trailing_comma_after_star(self) -> None:
-        paths = [lorem.__file__]
-        for base, _, files in os.walk(os.path.join(ROOT, 'tests')):
-            paths.extend(os.path.join(base, name) for name in files if name.endswith('.py'))
-        for path in paths:
-            with self.subTest(path=shown(path)):
-                with open(path, 'rb') as file:
-                    tokens = [token for token in tokenize.tokenize(file.readline)
-                              if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT)]
-                self.assertEqual(self.offending(tokens), [])
-
-    @staticmethod
-    def offending(tokens: typing.List[tokenize.TokenInfo]) -> typing.List[int]:
-        """The lines of each ``def`` whose parameters take ``*`` or ``**`` and end in a comma."""
-        lines = []
-        for index, token in enumerate(tokens):
-            if token.string != 'def':
-                continue
-            depth, star, last = 0, False, None
-            for inner in tokens[index + 2:]:
-                if inner.string in ('(', '[', '{'):
-                    depth += 1
-                elif inner.string in (')', ']', '}'):
-                    depth -= 1
-                    if not depth:
-                        break
-                elif depth == 1 and inner.string in ('*', '**'):
-                    star = True
-                last = inner.string
-            if star and last == ',':
-                lines.append(tokens[index].start[0])
-        return lines
 
 
 if __name__ == '__main__':

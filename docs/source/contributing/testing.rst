@@ -76,7 +76,7 @@ whatever the variable says. A leg's selection runs locally as:
 
    LOREM_TEST_TIER=ALL python -m unittest discover -s tests -t . -v
 
-So an ``ALL`` module, and what it imports from :file:`tests/`, keeps to Python 3.5
+So an ``ALL`` module, and what it imports from :file:`tests/`, keeps to Python 3.11
 syntax. ``python tests/_tiers.py`` lists those files, and ``make vermin-ci`` checks
 them with :mod:`lorem`.
 

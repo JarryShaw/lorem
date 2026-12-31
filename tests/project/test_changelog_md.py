@@ -15,7 +15,7 @@ a source distribution, which ships the changelog pages and no other file of
 :file:`docs/`. The ones that read the rest of the tree skip there on a file it
 leaves out, naming it, and fail a checkout missing it.
 
-Plain :mod:`unittest` in Python 3.5 syntax, as the script it loads.
+Plain :mod:`unittest`, as the script it loads.
 
 """
 
@@ -25,9 +25,9 @@ import io
 import pathlib
 import re
 import shutil
-import sys
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from unittest import mock
 
@@ -894,10 +894,6 @@ class ChangelogURLTests(unittest.TestCase):
         url = re.search(r'^changelog[ \t]*=[ \t]*"([^"]*)"', table.group(1), re.M)
         self.assertIsNotNone(url, '[project.urls] names no changelog')
         self.assertEqual(url.group(1), load_script().DOCS_URL)
-        try:
-            import tomllib  # novermin
-        except ImportError:  # before 3.11, where the regular expression alone reads it
-            return
         with pyproject.open('rb') as file:
             self.assertEqual(tomllib.load(file)['project']['urls']['changelog'], url.group(1))
 

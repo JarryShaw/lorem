@@ -5,23 +5,19 @@
 # proposes each change, and the ruleset edits it needs, as a PR.
 #
 # CI tiers, from PyPCAPKit `main`: `supported` names CI's blocking tier and
-# `ktlo` the non-blocking, end-of-life one. lorem itself supports 3.5 and later.
-# Every end-of-life version down to 3.5 stays as a KTLO leg (#132). `runner` is
-# the image a version needs when ubuntu-latest cannot provide it; `container` is
-# the image a version runs in where setup-python has no build for any hosted
-# image, which the weekly job keeps as written. `latest` is the newest
-# supported CPython, which the single-interpreter jobs run on. A change to the
-# supported tier edits the rulesets' `Compat Python` contexts too.
+# `ktlo` the non-blocking, end-of-life one. lorem itself supports 3.11 and
+# later. An end-of-life version at or above that floor stays as a KTLO leg
+# until 3.0.0, leaving earlier only once setup-python can no longer build it
+# (#185). `runner` is the image a version needs when ubuntu-latest cannot
+# provide it; `container` is an image a version runs in instead, which the
+# weekly job neither writes nor keeps; it drops an end-of-life version
+# setup-python builds for no hosted image. `latest` is the newest supported
+# CPython, which the single-interpreter jobs run on. A change to the supported
+# tier edits the rulesets' `Compat Python` contexts too.
 
 latest = "3.15"
 
 [versions.cpython]
-"3.5" = { tier = "ktlo", container = "python:3.5" }
-"3.6" = { tier = "ktlo", container = "python:3.6" }
-"3.7" = { tier = "ktlo", runner = "ubuntu-22.04" }
-"3.8" = { tier = "ktlo", runner = "ubuntu-24.04" }
-"3.9" = { tier = "ktlo", runner = "ubuntu-24.04" }
-"3.10" = { tier = "ktlo" }
 "3.11" = { tier = "supported" }
 "3.12" = { tier = "supported" }
 "3.13" = { tier = "supported" }
@@ -29,8 +25,5 @@ latest = "3.15"
 "3.15" = { tier = "supported" }
 
 [versions.pypy]
-"pypy3.8" = { tier = "ktlo" }
-"pypy3.9" = { tier = "ktlo" }
-"pypy3.10" = { tier = "ktlo" }
 "pypy3.11" = { tier = "ktlo" }
 "pypy3.12" = { tier = "supported" }

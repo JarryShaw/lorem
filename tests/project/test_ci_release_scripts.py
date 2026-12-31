@@ -53,13 +53,7 @@ LOADED = {}
 
 
 def script(name):
-    """:file:`util/<name>.py`, which is a script and not a package, with :file:`util/` on :data:`sys.path`.
-
-    The scripts use syntax of Python 3.8, so the caller skips below it.
-
-    """
-    if sys.version_info < (3, 8):
-        raise unittest.SkipTest('util/{}.py needs Python 3.8'.format(name))
+    """:file:`util/<name>.py`, which is a script and not a package, with :file:`util/` on :data:`sys.path`."""
     if name not in LOADED:
         spec = importlib.util.spec_from_file_location(name, os.path.join(UTIL, name + '.py'))
         module = importlib.util.module_from_spec(spec)
@@ -136,8 +130,6 @@ class Scratch(unittest.TestCase):
     """A scratch directory, and an environment isolated from the caller's git and ``PATH`` extras."""
 
     def setUp(self):
-        if sys.version_info < (3, 8):
-            raise unittest.SkipTest('the release scripts need Python 3.8')
         tmp = tempfile.TemporaryDirectory(prefix='lorem-138-')
         self.addCleanup(tmp.cleanup)
         self.root = tmp.name
@@ -750,11 +742,9 @@ class TestReleaseConda(Scratch):
         with open(path, 'w', encoding='utf-8') as file:
             json.dump(REPLY, file)
         uri = 'file://' + path
-        # A file reply has no HTTP status, which fetch() retries as unread, so its waits are mocked here too. Before
-        # Python 3.9 it has no `status` attribute either, which an https reply, the one the job reads, has.
-        if sys.version_info >= (3, 9):
-            with mock.patch.object(self.conda.time, 'sleep'):
-                self.assertEqual(self.conda.fetch(uri)[1], REPLY)
+        # A file reply has no HTTP status, which fetch() retries as unread, so its waits are mocked here too.
+        with mock.patch.object(self.conda.time, 'sleep'):
+            self.assertEqual(self.conda.fetch(uri)[1], REPLY)
         with mock.patch.object(self.conda.time, 'sleep') as sleep:
             self.assertEqual(self.conda.fetch('file://' + os.path.join(self.root, 'missing')), (0, None))
         self.assertEqual(sleep.call_count, len(self.conda.WAITS))

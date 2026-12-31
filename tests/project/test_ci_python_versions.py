@@ -2,9 +2,8 @@
 """The Python version tiers of #137: the tier file, its reader, its weekly updater, and the prose restating them.
 
 The tier file is read with a line pattern, as the file is laid out one version a
-line, so the tiers are pinned without :mod:`tomllib`. Its reader and updater need
-:mod:`tomllib`, so their tests run from 3.11, and the ones reading the workflows
-need PyYAML. Every file is read with LF line ends, as the updater's ubuntu runner
+line, so the tiers are pinned without :mod:`tomllib`. The tests reading the
+workflows need PyYAML. Every file is read with LF line ends, as the updater's ubuntu runner
 checks it out, whatever this checkout's are. An sdist ships neither ``.github/``
 nor ``docs/``, so every test reading them skips there.
 
@@ -27,7 +26,6 @@ Beside the tiers, ported from DictDumper's:
 __tier__ = 'LATEST'
 
 import ast
-import collections
 import contextlib
 import copy
 import importlib.util
@@ -59,10 +57,9 @@ SECTION = re.compile(r'^\[versions\.(\w+)\]$')
 
 #: The owner's ruling on #132, as #137 states it.
 SUPPORTED = {'cpython': ['3.11', '3.12', '3.13', '3.14', '3.15'], 'pypy': ['pypy3.12']}
-KTLO = {'cpython': ['3.5', '3.6', '3.7', '3.8', '3.9', '3.10'],
-        'pypy': ['pypy3.8', 'pypy3.9', 'pypy3.10', 'pypy3.11']}
-PLACES = {'3.5': {'container': 'python:3.5'}, '3.6': {'container': 'python:3.6'},
-          '3.7': {'runner': 'ubuntu-22.04'}, '3.8': {'runner': 'ubuntu-24.04'}, '3.9': {'runner': 'ubuntu-24.04'}}
+#: An end-of-life version at or above the floor stays KTLO until 3.0.0 (#185): PyPy's alone, so far.
+KTLO = {'cpython': [], 'pypy': ['pypy3.11']}
+PLACES: dict = {}
 REQUIRED = ['Required checks passed', 'Compat Python 3.11', 'Compat Python 3.12', 'Compat Python 3.13',
             'Compat Python 3.14', 'Compat Python 3.15']
 #: The files holding sentences that restate the tiers (#168).
@@ -95,7 +92,6 @@ LIGHT_FLAGS = {'unit-tests.yml': 'test-only', 'python-compatibility.yml': 'light
 FLOOR_SENTENCE = re.compile(r'supports\s+\*\*Python\s+(\d+(?:\.\d+)*)\*\*\s+or\s+later')
 
 needs_tree = unittest.skipUnless(os.path.isdir(os.path.dirname(TIER_FILE)), 'the sdist ships no .github/')
-needs_tomllib = unittest.skipUnless(sys.version_info >= (3, 11), 'util/python_versions.py needs tomllib (3.11)')
 needs_yaml = unittest.skipUnless(yaml is not None, 'reading the workflows needs PyYAML')
 
 
@@ -110,7 +106,7 @@ def read_tiers():
             section = SECTION.match(line)
             if section:
                 impl = section.group(1)
-                versions[impl] = collections.OrderedDict()  # Python 3.5's dict keeps no order
+                versions[impl] = {}
             entry = ENTRY.match(line)
             if entry and impl:
                 versions[impl][entry.group('version')] = dict(FIELD.findall(entry.group('fields')))
@@ -299,7 +295,7 @@ class TierFileTest(unittest.TestCase):
             for version, entry in versions[impl].items():
                 tiers.setdefault(entry['tier'], []).append(version)
             self.assertEqual(tiers.get('supported'), SUPPORTED[impl], impl)
-            self.assertEqual(tiers.get('ktlo'), KTLO[impl], impl)
+            self.assertEqual(tiers.get('ktlo', []), KTLO[impl], impl)
 
     def test_places(self):
         _, versions = read_tiers()
@@ -310,7 +306,6 @@ class TierFileTest(unittest.TestCase):
 
 
 @needs_tree
-@needs_tomllib
 class ReaderTest(unittest.TestCase):
     """util/python_versions.py: what it accepts, and the matrices it writes."""
 
@@ -333,15 +328,15 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(self.pv.tier(data, 'cpython', 'ktlo'), KTLO['cpython'])
 
     def test_refusals(self):
-        self.check_refused('"3.11" = { tier = "supported" }',
-                           '"3.11" = { tier = "supported", container = "python:3.11" }', 'takes no runner')
-        self.check_refused('container = "python:3.5"', 'container = "python:3.5-slim"', 'is not')
-        self.check_refused('"3.5" = { tier = "ktlo", container = "python:3.5" }',
-                           '"3.5" = { tier = "ktlo", container = "python:3.5", runner = "ubuntu-22.04" }',
+        """Each refusal, on an entry of the file as it stands, made KTLO where the refusal needs a KTLO CPython."""
+        old = '"3.11" = { tier = "supported" }'
+        self.check_refused(old, '"3.11" = { tier = "supported", container = "python:3.11" }', 'takes no runner')
+        self.check_refused(old, '"3.11" = { tier = "ktlo", container = "python:3.11-slim" }', 'is not')
+        self.check_refused(old, '"3.11" = { tier = "ktlo", container = "python:3.11", runner = "ubuntu-22.04" }',
                            'not both')
-        self.check_refused('"pypy3.8" = { tier = "ktlo" }', '"pypy3.8" = { tier = "ktlo", container = "pypy:3.8" }',
-                           'only CPython')
-        self.check_refused('runner = "ubuntu-22.04"', 'runner = "ubuntu-latest"', 'not an ubuntu-YY.04 image')
+        self.check_refused('"pypy3.11" = { tier = "ktlo" }',
+                           '"pypy3.11" = { tier = "ktlo", container = "pypy:3.11" }', 'only CPython')
+        self.check_refused(old, '"3.11" = { tier = "ktlo", runner = "ubuntu-latest" }', 'not an ubuntu-YY.04 image')
         self.check_refused('latest = "3.15"', 'latest = "3.14"', 'newest supported')
 
     def test_outputs(self):
@@ -367,7 +362,6 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(values['compatibility-supported'], {'python-version': SUPPORTED['cpython'], 'include': []})
 
 
-@needs_tomllib
 class ScriptTest(unittest.TestCase):
     """util/python_versions.py on :data:`FIXTURE`, in the sdist too, and as a workflow runs it."""
 
@@ -603,7 +597,6 @@ class MatrixExpansionTest(unittest.TestCase):
 
 
 @needs_tree
-@needs_tomllib
 class FromTheFileTest(unittest.TestCase):
     """Each matrix, and each setup-python of every workflow, reads the tier file, the KTLO legs included."""
 
@@ -747,7 +740,6 @@ def sources():
 
 
 @needs_tree
-@needs_tomllib
 @needs_yaml
 class UpdaterTest(unittest.TestCase):
     """util/update_python_versions.py, on a copy of the tree and the sources above."""
@@ -773,8 +765,8 @@ class UpdaterTest(unittest.TestCase):
         values = self.up.pv.outputs(self.up.pv.load(self.root / self.up.TIER_FILE))
         self.assertEqual(self.up.required_contexts(workflows, values), REQUIRED)
         names = self.up.leg_names(workflows, values)
-        self.assertEqual(names[('python-compatibility.yml', 'compatibility')]['3.5'], 'Compat Python 3.5 (KTLO)')
-        self.assertEqual(names[('unit-tests.yml', 'test')]['3.5'], 'Python 3.5 (KTLO)')
+        self.assertEqual(names[('python-compatibility.yml', 'compatibility')]['3.11'], 'Compat Python 3.11')
+        self.assertEqual(names[('unit-tests.yml', 'test')]['pypy3.11'], 'Python pypy3.11 (KTLO)')
         self.assertEqual(names[('unit-tests.yml', 'test')]['pypy3.12'], 'Python pypy3.12')
 
     def test_labels(self):
@@ -808,20 +800,24 @@ class UpdaterTest(unittest.TestCase):
         self.assertNotIn('pyproject.toml', texts)  # every CPython version keeps its classifier
         self.assertEqual(texts[SECURITY], read(ROOT, SECURITY).replace(
             'CPython 3.11 through 3.15', 'CPython 3.12 through 3.15').replace(
-            'CPython 3.5 through 3.10', 'CPython 3.5 through 3.11'))
+            'tests PyPy 3.11', 'tests CPython 3.11 and PyPy 3.11'))
         self.assertEqual(texts[PROCESS], read(ROOT, PROCESS).replace(
-            'CPython 3.11 to 3.15', 'CPython 3.12 to 3.15').replace('3.5 to 3.10', '3.5 to 3.11'))
+            'CPython 3.11 to 3.15', 'CPython 3.12 to 3.15').replace(
+            'Pythons,\n   PyPy 3.11.', 'Pythons,\n   CPython 3.11 and PyPy 3.11.'))
         self.assertEqual([note for note in plan['notes'] if note['kind'] == 'manual'], [])
         self.assertEqual(plan['title'], 'ci(python): 3.11 moves to KTLO (#137)')
 
-    def test_retired_image_moves_to_a_container(self):
+    def test_retired_image_leaves_ci(self):
+        """A KTLO CPython, here 3.11 made one, whose builds leave every hosted image leaves CI (#185)."""
+        path = self.root / self.up.TIER_FILE
+        path.write_text(path.read_text(encoding='utf-8').replace(
+            '"3.11" = { tier = "supported" }', '"3.11" = { tier = "ktlo" }'), encoding='utf-8')
         found = sources()
-        found['runner-images'] = README.replace('| Ubuntu 22.04 | x64 | `ubuntu-22.04` | [ubuntu-22.04] |\n', '')
+        found['release-cycle']['3.11'] = {'status': 'end-of-life'}
+        found['manifest'] = [entry for entry in found['manifest'] if not entry['version'].startswith('3.11.')]
         plan, texts = self.up.compute_plan(self.root, found)
-        self.assertEqual([(change['version'], change['after']) for change in plan['changes']],
-                         [('3.7', {'tier': 'ktlo', 'container': 'python:3.7'})])
-        self.assertIn('"3.7" = { tier = "ktlo", container = "python:3.7" }\n', texts[self.up.TIER_FILE])
-        self.assertEqual(plan['required'], {'remove': [], 'add': []})
+        self.assertEqual([(change['version'], change['after']) for change in plan['changes']], [('3.11', None)])
+        self.assertNotIn('"3.11"', texts[self.up.TIER_FILE])
 
     def test_new_version_held_without_builds(self):
         found = sources()
@@ -851,7 +847,6 @@ class UpdaterTest(unittest.TestCase):
 
 
 @needs_tree
-@needs_tomllib
 class ProseTest(unittest.TestCase):
     """The sentences and lists util/update_python_versions.py rewrites state the tier file (#168).
 
@@ -935,18 +930,29 @@ class ProseTest(unittest.TestCase):
         unstated = '`{}` cannot state a tier that is empty or has a gap'.format(claim.pattern)
         moved = dict(self.facts, supported=self.facts['supported'][1:],
                      ktlo=self.facts['ktlo'] + self.facts['supported'][:1])
-        for facts in (dict(self.facts, supported=['3.11', '3.13']), dict(self.facts, **{'pypy-ktlo': []})):
+        for facts in (dict(self.facts, supported=['3.11', '3.13']), dict(self.facts, ktlo=['3.9', '3.11']),
+                      dict(self.facts, **{'ktlo': [], 'pypy-ktlo': []})):
             with self.subTest(facts=facts):
                 self.assertEqual(self.up.apply_claims(text, [claim], facts), (text, [unstated]))
-        span = 'CPython ' + self.up.stretch(self.facts['ktlo'], ' through ')
+        span = 'CPython ' + self.up.stretch(self.facts['supported'], ' through ')
         wrapped = text.replace(span, span.replace(' through ', ' through\n'))
         self.assertNotEqual(wrapped, text)
         self.assertEqual(self.up.apply_claims(wrapped, [claim], moved),
-                         (wrapped, ['`{}` group 3 spans a line break'.format(claim.pattern)]))
+                         (wrapped, ['`{}` group 1 spans a line break'.format(claim.pattern)]))
+
+    def test_the_ktlo_tier_is_named_by_each_implementation_it_holds(self):
+        """An end-of-life version at or above the floor stays KTLO (#185), so either implementation may hold none."""
+        values = self.up.implementations(' to ')
+        for ktlo, pypy, named in ((['3.11'], ['pypy3.11'], 'CPython 3.11 and PyPy 3.11'),
+                                  ([], ['pypy3.11'], 'PyPy 3.11'), (['3.11', '3.12'], [], 'CPython 3.11 to 3.12'),
+                                  ([], [], None)):
+            with self.subTest(ktlo=ktlo, pypy=pypy):
+                self.assertEqual(values(dict(self.facts, **{'ktlo': ktlo, 'pypy-ktlo': pypy})),
+                                 None if named is None else (named,))
 
     def test_a_tier_is_named_by_its_ends(self):
         for tier, named in ((['pypy3.12'], '3.12'), (['pypy3.12', 'pypy3.13'], '3.12 to 3.13'),
-                            (KTLO['cpython'], '3.5 to 3.10'), (['3.11', '3.13'], None), ([], None)):
+                            (SUPPORTED['cpython'], '3.11 to 3.15'), (['3.11', '3.13'], None), ([], None)):
             with self.subTest(tier=tier):
                 self.assertEqual(self.up.stretch(tier, ' to '), named)
 

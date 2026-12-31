@@ -117,12 +117,12 @@ FAKE_GIT = textwrap.dedent('''\
         sys.stderr.write('stand-in git refuses %s\\n' % command)
         sys.exit(int(status))
 ''')
-#: What :data:`TIER_TEXT` states, for :class:`TestTheProse`: CPython 3.11 to 3.15 supported and 3.5 to 3.10 KTLO,
+#: What :data:`TIER_TEXT` states, for :class:`TestTheProse`: CPython 3.11 to 3.15 supported and 3.7 to 3.10 KTLO,
 #: PyPy 3.12 supported and 3.8 to 3.11 KTLO.
 FACTS = {'latest': '3.15', 'supported': ['3.11', '3.12', '3.13', '3.14', '3.15'],
-         'ktlo': ['3.5', '3.6', '3.7', '3.8', '3.9', '3.10'], 'pypy-supported': ['pypy3.12'],
+         'ktlo': ['3.7', '3.8', '3.9', '3.10'], 'pypy-supported': ['pypy3.12'],
          'pypy-ktlo': ['pypy3.8', 'pypy3.9', 'pypy3.10', 'pypy3.11'],
-         'cpython': ['3.5', '3.6', '3.7', '3.8', '3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']}
+         'cpython': ['3.7', '3.8', '3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']}
 #: The rulesets the proposal names, in the body and the report.
 RULESETS = '30924138 (`main`) and 30924141 (`develop`)'
 
@@ -276,10 +276,10 @@ class TestTheVersionFile(unittest.TestCase):
     def test_a_change_keeps_every_other_line_and_the_changed_lines_comment(self) -> None:
         """A dropped version loses its line, and a changed one is written with its fields in the file's order."""
         versions = copy.deepcopy(self.VERSIONS)
-        del versions['cpython']['3.5']
+        del versions['cpython']['3.7']
         versions['cpython']['3.12'] = {'runner': 'ubuntu-24.04', 'tier': 'ktlo'}
         rendered = upv.render_tier_file(TIER_TEXT, '3.15', versions)
-        self.assertEqual(rendered, TIER_TEXT.replace('"3.5" = { tier = "ktlo", container = "python:3.5" }\n', '')
+        self.assertEqual(rendered, TIER_TEXT.replace('"3.7" = { tier = "ktlo", runner = "ubuntu-22.04" }\n', '')
                          .replace('"3.12" = { tier = "supported" } # kept',
                                   '"3.12" = { tier = "ktlo", runner = "ubuntu-24.04" } # kept'))
 
@@ -330,7 +330,7 @@ class TestTheProse(unittest.TestCase):
     left as it was: never a silent skip."""
 
     CLAIM = upv.CLAIMS['SECURITY.md'][0]
-    SENTENCE = ('CI blocks on CPython 3.11 through 3.15 and PyPy 3.12, and tests CPython 3.5 through 3.10 and PyPy '
+    SENTENCE = ('CI blocks on CPython 3.11 through 3.15 and PyPy 3.12, and tests CPython 3.7 through 3.10 and PyPy '
                 '3.8 through 3.11 without blocking.')
     CLASSIFIERS = '    "Programming Language :: Python :: 3.11",\n    "Programming Language :: Python :: 3.12",\n'
     BUG_LINE = 'Python Version: [e.g. 3.15, 3.13, 3.11]\n'
@@ -346,9 +346,9 @@ class TestTheProse(unittest.TestCase):
             'reworded': (self.SENTENCE.replace('CI blocks', 'CI gates'), FACTS, f'{pattern} matches 0 times'),
             'doubled': (f'{self.SENTENCE}\n{self.SENTENCE}\n', FACTS, f'{pattern} matches 2 times'),
             "PyPy's KTLO span wrapped": (self.SENTENCE.replace('3.8 through 3.11', '3.8 through\n3.11'), FACTS,
-                                         f'{pattern} group 4 spans a line break'),
+                                         f'{pattern} group 3 spans a line break'),
             'a span with a gap': (self.SENTENCE, gap, f'{pattern} cannot state a tier that is empty or has a gap'),
-            'an empty tier': (self.SENTENCE, dict(FACTS, ktlo=[]),
+            'an empty tier': (self.SENTENCE, dict(FACTS, ktlo=[], **{'pypy-ktlo': []}),
                               f'{pattern} cannot state a tier that is empty or has a gap'),
         }
         for label, (text, facts, problem) in cases.items():
@@ -362,6 +362,9 @@ class TestTheProse(unittest.TestCase):
         rewritten = ('CI blocks on CPython 3.9 through 3.10 and PyPy 3.10, and tests CPython 3.7 through 3.8 and PyPy '
                      '3.9 without blocking.')
         self.assertEqual(upv.apply_claims(self.SENTENCE, [self.CLAIM], facts), (rewritten, []))
+        # A KTLO tier holding PyPy alone, as an end-of-life CPython at or above the floor may leave it (#185).
+        self.assertEqual(upv.apply_claims(self.SENTENCE, [self.CLAIM], dict(facts, ktlo=[])),
+                         (rewritten.replace('CPython 3.7 through 3.8 and ', ''), []))
         for claim, problem in ((upv.Claim('nowhere', lambda facts: ()), '`nowhere` matches 0 times'),
                                (upv.Claim('CI', lambda facts: None),
                                 '`CI` cannot state a tier that is empty or has a gap')):

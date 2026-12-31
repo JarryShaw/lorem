@@ -1048,7 +1048,6 @@ class TestTheSteps(unittest.TestCase):
                 self.assertEqual(result.returncode, 0 if passes else 1, result.stdout + result.stderr)
                 self.assertEqual('::error title=Unexpected distributions::' in result.stdout, not passes)
 
-    @unittest.skipIf(sys.version_info < (3, 8), 'the release scripts need Python 3.8')
     def test_each_script_step_names_a_command_its_script_takes(self):
         found = set()
         for name in (NAME, 'conda-dry-run.yml'):

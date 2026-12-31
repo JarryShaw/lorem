@@ -14,7 +14,7 @@ is ``ALL``, the ``load_tests`` hook of each test package loads the ``ALL`` modul
 empty, discovery runs as it would without the hook.
 
 Run as a script, it prints :func:`every_leg`, the files the Makefile's vermin targets check. Every leg runs this
-module, so it keeps to Python 3.5.
+module, so it keeps to Python 3.11.
 
 """
 
