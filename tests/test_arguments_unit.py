@@ -4,6 +4,7 @@
 #: Test tier (#172): lorem's argument handling, on every Python it supports.
 __tier__ = 'ALL'
 
+import inspect
 import itertools
 import random
 import unittest
@@ -51,6 +52,29 @@ class TestSeparator(unittest.TestCase):
                              'Lorem ipsum.|Lorem ipsum.')
             self.assertEqual(lorem.get_paragraph(count=2, sep='\n\n', comma=(0, 0), word_range=(1, 1),
                                                  sentence_range=(2, 2)), 'Lorem. Ipsum.\n\nLorem. Ipsum.')
+
+
+class TestComma(unittest.TestCase):
+    """``comma`` draws the most commas a sentence takes; each goes in with even odds, until one does not (#184)."""
+
+    def test_comma(self) -> None:
+        for choices, expected in (([True, True], 'Lorem, ipsum, lorem.'), ([True, False], 'Lorem, ipsum.'),
+                                  ([False], 'Lorem.')):
+            with self.subTest(choices=choices):
+                with mock.patch('random.randint', side_effect=upper), \
+                        mock.patch('random.choice', side_effect=choices) as choice, \
+                        mock.patch('lorem.LoremGenerator._gen_pool', two_words):
+                    self.assertEqual(lorem.get_sentence(comma=(2, 2), word_range=(1, 1)), expected)
+                self.assertEqual(choice.call_args_list, [mock.call([True, False])] * len(choices))
+
+    def test_docstrings(self) -> None:
+        for func in (lorem.sentence, lorem.paragraph, lorem.get_sentence, lorem.get_paragraph,
+                     lorem.LoremGenerator.gen_sentence, lorem.LoremGenerator.gen_paragraph):
+            with self.subTest(func=func.__qualname__):
+                doc = ' '.join(inspect.getdoc(func).split())
+                self.assertIn('comma: Random range for the most commas a sentence takes.', doc)
+                self.assertIn('then add each comma, and the clause after it, with even odds, ending the sentence at '
+                              'the first it does not add.', doc)
 
 
 class TestPool(unittest.TestCase):
