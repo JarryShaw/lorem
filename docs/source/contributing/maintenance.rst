@@ -294,19 +294,19 @@ covers; every other change goes through a pull request. Sync Develop carries a p
 ``main`` into ``develop`` (:doc:`workflows`). A red ``main`` is fixed on the same sweep
 (`The Board Sweep`_): straight to it where the fix is a direct change, freeze or not,
 and through a pull request otherwise. Every other direct push to ``main`` waits out
-the release freeze (:doc:`releasing`), which does not hold ``develop``. A direct push
-lands as one commit per logical change, never a stack of worker or fix commits, its
-squashed tree checked against the verified tree. All of ``tests/project/`` runs first,
-with PyYAML, not only the docs tests, and the Docs build (:doc:`testing`) where Sphinx
-renders the change. Where it touches :file:`lorem/`, ``make pycodestyle`` runs too,
-with ``RUN=`` outside pipenv, and where it touches a workflow, ``actionlint``, as Lint
-runs it, since a comment in a ``run:`` script can hold a shellcheck directive: each is
-a blocking step of Lint, and no push runs Lint, so a finding of either would turn the
-next pull request's ``Lint`` red. Lint lints nothing under :file:`util/`, so before
-the push a script there is checked by its tests in ``tests/project/`` alone. For a
-direct change that adds a test, the proof that it fails without its fix, or catches a
-named mutation (:ref:`test-coverage`), goes in its worker's report, since no pull
-request carries it.
+:ref:`the release freeze <release-freeze>`, which does not hold ``develop``. A direct
+push lands as one commit per logical change, never a stack of worker or fix commits,
+its squashed tree checked against the verified tree. All of ``tests/project/`` runs
+first, with PyYAML, not only the docs tests, and the Docs build (:doc:`testing`) where
+Sphinx renders the change. Where it touches :file:`lorem/`, ``make pycodestyle`` runs
+too, with ``RUN=`` outside pipenv, and where it touches a workflow, ``actionlint``, as
+Lint runs it, since a comment in a ``run:`` script can hold a shellcheck directive:
+each is a blocking step of Lint, and no push runs Lint, so a finding of either would
+turn the next pull request's ``Lint`` red. Lint lints nothing under :file:`util/`, so
+before the push a script there is checked by its tests in ``tests/project/`` alone.
+For a direct change that adds a test, the proof that it fails without its fix, or
+catches a named mutation (:ref:`test-coverage`), goes in its worker's report, since no
+pull request carries it.
 
 *  **Verifying a worker** means reading its diff with three dots against the merge
    base, re-running its tests from inside its tree, and watching the new tests fail
@@ -328,7 +328,7 @@ request carries it.
    original worker, which still holds the context, and is filed as an issue of its
    own, linked to the pull request. A separate pull request is for a follow-up on one
    already merged, or a concern genuinely apart from it (PyPCAPKit's rule).
-*  **A nit is fixed where it is found** (what counts as one is on :doc:`releasing`),
+*  **A nit is fixed where it is found** (:ref:`what counts as one <sweep-rounds>`),
    in the same round, rather than filed, since a fix now saves a round trip. The fix
    is delegated -- to the original worker while it holds the context, or to a fresh
    agent -- never made by the coordinator itself, whose context is kept for

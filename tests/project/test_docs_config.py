@@ -11,8 +11,11 @@ Pinned here:
 * every Mermaid diagram is a bare, top-down one with its text alternative, a sequence
   diagram wrapping its messages, and each ``click`` targets an entry its page
   documents (*Diagrams*);
-* the contributing pages keep the labels other pages link to, and the root toctree
-  lists them (#163), as :file:`tests/project/test_contributing_pages.py` checks;
+* the contributing pages keep the labels other pages link to, at any indent (#164),
+  and the root toctree lists them (#163), as
+  :file:`tests/project/test_contributing_pages.py` checks;
+* ``LATEST_BRANCH`` names ``develop``, the Read the Docs project's default branch,
+  which it builds as ``latest`` (#164);
 * no link in the documentation or the community files points at ``develop``, and a
   Markdown link to a repository file is an absolute ``blob/main`` URL.
 
@@ -202,6 +205,11 @@ class TestTheConfiguration(unittest.TestCase):
                 loaded.add(canonical(DISTRIBUTIONS[extension]))
         self.assertEqual(pins, loaded | set(AUXILIARY))
 
+    def test_latest_is_the_default_branch(self):
+        # #164: Read the Docs builds ``latest`` from its project's default branch,
+        # develop, so the edit button there edits develop.
+        self.assertEqual(assignment('LATEST_BRANCH'), 'develop')
+
 
 class TestTheDiagrams(unittest.TestCase):
 
@@ -280,6 +288,8 @@ class TestTheContributingPages(unittest.TestCase):
         'test-coverage': 'contributing/conventions/test-coverage.rst',
         'release-lines': 'contributing/releasing.rst',
         'documentation-hosting': 'contributing/releasing.rst',
+        'sweep-rounds': 'contributing/releasing.rst',
+        'release-freeze': 'contributing/releasing.rst',
         'maintenance-workflow': 'contributing/maintenance.rst',
         'maintenance-direct-changes': 'contributing/maintenance.rst',
         'project-pins': 'contributing/workflows.rst',
@@ -293,7 +303,7 @@ class TestTheContributingPages(unittest.TestCase):
         for label, page in sorted(self.LABELS.items()):
             with self.subTest(label=label):
                 text = (SOURCE / page).read_text(encoding='utf-8')
-                self.assertRegex(text, r'(?m)^\.\. _{}:$'.format(re.escape(label)))
+                self.assertRegex(text, r'(?m)^[ \t]*\.\. _{}:$'.format(re.escape(label)))
 
 
 class TestTheLinks(unittest.TestCase):

@@ -162,7 +162,7 @@ DOCS_VERSION_TYPE = os.environ.get('READTHEDOCS_VERSION_TYPE', '') if READTHEDOC
 DOCS_GIT_IDENTIFIER = os.environ.get('READTHEDOCS_GIT_IDENTIFIER', '') if READTHEDOCS else ''
 #: The branch Read the Docs builds as ``latest``: the project's default branch, a
 #: setting of the Read the Docs project that nothing here can read.
-LATEST_BRANCH = 'main'
+LATEST_BRANCH = 'develop'
 #: Whether it documents a release tag: a tag's own build, or an ``rtd/<tag>`` branch,
 #: the tag plus a .readthedocs.yaml, which Read the Docs serves under the tag's slug.
 #: Read the Docs builds ``stable`` from the newest release tag where no ``stable``

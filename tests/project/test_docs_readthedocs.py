@@ -6,7 +6,8 @@ It builds :file:`docs/source/conf.py` on a quoted CPython version, installing
 the pinned Sphinx comes from Sphinx's installed metadata, so that check runs where
 the pinned release is installed and skips elsewhere, saying why. Which versions the
 project builds, and its default branch, are settings of the Read the Docs project
-that no test here can read.
+that no test here can read; the file's header names that branch for ``latest`` as
+``LATEST_BRANCH`` in :file:`docs/source/conf.py` does (#164).
 
 The file is read as text, since PyYAML is not in the standard library. A source
 distribution leaves it out, so each test skips there, naming it, and fails a
@@ -21,6 +22,10 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CONFIG = ROOT / '.readthedocs.yaml'
 REQUIREMENTS = ROOT / 'docs' / 'requirements.txt'
+CONF = ROOT / 'docs' / 'source' / 'conf.py'
+
+#: The header's ``latest`` clause, capturing the branch it names.
+LATEST = re.compile(r"`latest` from the project's default branch, `([^`]+)`")
 
 #: The ``python.install`` list: the requirements file, then the package by pip.
 INSTALL = re.compile(
@@ -96,6 +101,24 @@ class TestTheConfig(unittest.TestCase):
         version = self.python().strip('"')
         self.assertIn(version, SpecifierSet(installed['Requires-Python']),
                       'Read the Docs cannot install Sphinx {} on Python {}'.format(pin.group(1), version))
+
+
+class TestTheHeader(unittest.TestCase):
+
+    def test_latest_is_the_branch_conf_names(self):
+        shipped(CONFIG)
+        shipped(CONF)
+        header = []
+        for line in CONFIG.read_text(encoding='utf-8').split('\n'):
+            if not line.startswith('#'):
+                break
+            header.append(line.lstrip('#').strip())
+        match = LATEST.search(' '.join(header))
+        self.assertIsNotNone(match, "the header names no branch for `latest`")
+        branch = re.search(r"^LATEST_BRANCH = '([^']*)'$", CONF.read_text(encoding='utf-8'), re.M)
+        self.assertIsNotNone(branch, 'conf.py assigns LATEST_BRANCH no string')
+        self.assertEqual(match.group(1), branch.group(1))
+        self.assertEqual(match.group(1), 'develop')
 
 
 if __name__ == '__main__':

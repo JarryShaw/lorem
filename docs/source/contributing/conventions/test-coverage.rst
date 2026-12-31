@@ -29,10 +29,15 @@ Raising Coverage
 its fix, or to catch a named mutation where the behaviour already holds.** A test of a
 fix that also passes on the unfixed tree cannot tell the fix from its absence, so it
 pins nothing. For a fix, before handing the change over, take it out, run the new
-test, put it back, and say that you did in the pull request. Diff the committed fix
-from the merge base, with three dots, against ``origin/<base>``, the branch the change
-targets: a two-dot ``git diff origin/<base>`` also carries the commits the base has
-and the branch lacks, as reverse deltas.
+test, put it back, and say that you did: in the pull request, or, for
+:ref:`a direct change <maintenance-direct-changes>`, in its report to the coordinator.
+Diff the committed fix from the merge base, with three dots, against
+``origin/<base>``, the branch the change targets: a two-dot
+``git diff origin/<base>`` also carries the commits the base has and the branch
+lacks, as reverse deltas. The diff goes in the worktree's own git directory, so
+parallel worktrees on one host never overwrite each other's. Each recipe here starts
+at the worktree's top level, since ``git diff`` reads its pathspec relative to the
+current directory and ``git apply`` skips the paths outside it.
 
 .. code-block:: shell
 
@@ -51,11 +56,34 @@ exported with ``git archive``, since what it pins is usually text rather than
 **A test of behaviour that already holds has no fix to take out, so it is shown to
 catch a named mutation instead**: a deliberate break in what the test pins. The test
 fails on the mutated tree and passes on the unmutated one. Report both runs where the
-fail-without-fix proof goes, naming the mutation.
+fail-without-fix proof goes, naming the mutation. With the change committed, make
+the break in a tracked file, since ``git diff`` leaves out a new one, then:
 
-**Measure coverage with** ``coverage run``, which reads :file:`.coveragerc`, and
-narrow at report time, since its ``source = lorem`` overrides a run-time
-``--include``:
+.. code-block:: shell
+
+   cd "$(git rev-parse --show-toplevel)"
+   mutation="$(git rev-parse --git-dir)/mutation.diff"
+   git diff > "$mutation"
+   python -m unittest tests.test_<name> -v    # must fail
+   git apply -R "$mutation"
+   python -m unittest tests.test_<name> -v    # must pass
+
+The Coverage Floor and the No-Drop Gate
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Coverage must not drop, nor fall below its floor where one is set**, as the
+``coverage`` job in :file:`.github/workflows/unit-tests.yml` checks
+(:issue:`137`, :doc:`../workflows`):
+
+*  **The floor** is ``fail_under`` in :file:`.coveragerc`'s ``[report]`` section,
+   where it sets one. The job fails a total below it.
+*  **The no-drop gate** is that job's ``Compare with the base`` step, on the
+   workflow's own pull request run: it measures the merge commit's first parent as
+   ``test`` measured the head, and fails a lower total.
+
+Both gate through ``Required checks passed``. **Measure coverage locally with**
+``coverage run``, which reads :file:`.coveragerc`, and narrow at report time, since
+its ``source = lorem`` overrides a run-time ``--include``:
 
 .. code-block:: shell
 

@@ -2,7 +2,8 @@
 
 This document covers the development workflow, the commit message format, and the repository rules
 that are easy to trip over. The README covers installation; the *Contributing* pages of the
-documentation, under `docs/source/contributing/`, cover the conventions and the release process.
+documentation, under `docs/source/contributing/`, cover the conventions, the workflows and the
+release process.
 
 ## Getting Started
 
@@ -73,9 +74,28 @@ python -m sphinx -b html -W -n docs/source /tmp/lorem-docs
 
 ## Coding Style
 
-[PEP 8](https://peps.python.org/pep-0008/) is the baseline. lorem supports Python 3.5 and later, so
-its code and its tests keep to Python 3.5 syntax: no f-strings, no variable annotations, and string
-annotations where a hint names a newer type. `vermin -t=3.5- --no-tips --violations` checks a file.
+[PEP 8](https://peps.python.org/pep-0008/) is the baseline, and the repository's own linters win
+where they differ from it, notably on line length: 120 for `pylint` and `pycodestyle`. lorem
+supports Python 3.5 and later, so its code and its tests keep to Python 3.5 syntax: no f-strings,
+no variable annotations, and string annotations where a hint names a newer type. Run the linters
+through the `Makefile`, which carries their flags, with `RUN=` emptying its `pipenv run` prefix
+outside pipenv:
+
+```shell
+make pycodestyle  # PEP 8 layout
+make pylint       # errors, warnings, refactoring and docstring style
+make mypy         # type checking over lorem/
+make bandit       # security lint
+make vermin-ci    # minimum-Python-version check, against 3.5
+```
+
+The `Lint` workflow runs these linters over `lorem/` on every pull request into `main` or `develop`.
+**`pycodestyle` and `actionlint` block a merge**; `bandit`, `mypy`, `vermin` and `pylint` are
+advisory, with `continue-on-error`, so their findings annotate the run without failing it.
+`actionlint` lints the workflow YAML, so a change under `.github/` can turn `Lint` red.
+
+One trap: `make vermin` redirects its report into `temp/vermin.txt`, so when vermin fails, Make stops
+at the redirect with the report unread. `make vermin-ci` runs the same flags to stdout.
 
 ### Format of the Commit Message
 

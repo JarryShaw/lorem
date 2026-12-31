@@ -74,18 +74,31 @@ diagram is a draw.io export**, since PyPI shows a Mermaid block as code; it is
 committed as its source, :file:`docs/source/_static/diagrams/<name>.drawio`, beside
 its SVG export, with a dark twin for furo's dark mode.
 
+**The logo is the owner's artwork, not a diagram**: :file:`docs/Lorem.svg` and its
+PNG, :file:`docs/Lorem.png`, sit outside the draw.io, source and dark-twin rules
+above (:issue:`159`).
+
 **Every diagram is vertical**, of either kind, because a horizontal one renders too
 small to read. Vertical means the flow runs top to bottom. Where a vertical layout
 runs wide or piles up its labels, regroup it, break its long labels or split it --
 never turn it on its side. **In Mermaid**, that means:
 
 *  A flowchart is ``flowchart TD`` or ``flowchart TB``, and so is every subgraph in
-   one.
+   one. A subgraph with no edge to a node outside it takes the other direction unless
+   it sets its own, so it sets ``direction TB``.
 *  A state diagram is ``stateDiagram-v2`` with ``direction TB``.
 *  A sequence diagram is allowed only while its participants are few, since they lay
    out side by side; ``wrap: true``, ``width`` and ``actorMargin`` in its front matter
    wrap its messages between narrow participants, as the decision loop on
    :doc:`../maintenance` does.
+*  A layout that runs wide stacks siblings with an invisible link (``A ~~~ B``),
+   groups nodes in subgraphs, breaks a long label with ``<br/>`` or lowers
+   ``nodeSpacing`` in the front matter. In a top-down flowchart, the ``dagre`` layout
+   ranks a node from the nodes below it, so a short chain of invisible links sinks to
+   the bottom: every chain in a grid ends on its bottom row.
+*  A subgraph title wraps at 200 pixels and clips past its first line. A longer one
+   sets ``themeCSS: ".cluster-label div { max-width: none !important; }"`` in the
+   front matter.
 
 The rest of the Mermaid mechanics:
 
@@ -135,7 +148,8 @@ stops being true. Say what was ruled and where, and leave the wording there.
 **Name the issue, not the pull request.** A pull request describes the day it merged;
 the issue, where the ruling was asked for and given, outlives the work. **Cite a ruling
 given in a pull request's review by the issue that pull request closes**, as
-``ruled in review of <PR> (:issue:`N`)``. Where it closes none, cite the pull request
+``ruled in review of <PR> (:issue:`N`)``. Where it closes several, cite the one the
+ruling concerns. Where it closes none, cite the pull request
 with ``:pr:`` and say that no issue holds the ruling. The changelog and
 :file:`tests/` are exempt: a changelog entry cites its pull request so a reader can
 find the change.
@@ -155,7 +169,9 @@ counts, and a measurement that justifies a design choice stays, stated as a
 measurement. Released changelogs are a frozen record and keep theirs.
 
 **Treat** ``every``, ``all``, ``each`` **and** ``none`` **as a claim about members, and
-check the members one at a time.** A keyword search is not a sweep.
+check the members one at a time.** A keyword search is not a sweep: take every cited
+repository path in each form it is written in -- slash path, dotted module, bare
+filename -- and re-check each against the diff since the merge base.
 
 Resolvable Targets
 ~~~~~~~~~~~~~~~~~~
@@ -205,6 +221,12 @@ the release's changelog page.
 with its date, the release ``__version__`` leads up to or the patch, minor or major one
 after it, since a directive may name the release in progress before its page exists;
 never a pre-release, a development release or a version that never shipped.
+**An object keeps the first such release that shipped it, wherever it has moved
+since.** **A name shipped with a leading underscore and made public without it counts
+as new in the release that publishes it, not the one that first shipped it**, since
+its underscore kept it out of the public contract, even where a release documented
+it: it carries no ``versionchanged`` for that release or an earlier one and no
+earlier ``versionadded``.
 
 Format and Mechanics
 ~~~~~~~~~~~~~~~~~~~~
@@ -218,6 +240,9 @@ Format and Mechanics
    ``:discussion:`NNN```, by what the number is: a bare ``#NNN`` renders as plain text
    there. The roles are ``extlinks`` in :file:`docs/source/conf.py`, each rendering as
    ``#NNN``. A plain ``#`` comment, :file:`tests/` and any other unrendered file keep
-   ``#NNN``, which GitHub links. A link into another repository keeps its URL.
+   ``#NNN``, which GitHub links. A link into another repository keeps its URL, as does
+   one to an issue, a pull request or a Discussion with a fragment, a further path or
+   a suffix, such as a comment, a pull request's files or its ``.diff``, which no role
+   can express.
 *  **A Markdown link to a repository file is an absolute** ``blob/main`` **URL**, since
    PyPI resolves no relative link and should show released files.
