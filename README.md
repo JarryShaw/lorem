@@ -112,13 +112,13 @@ each other and has an entry for each name:
 
 | Name | Gives | Parameters |
 |---|---|---|
-| [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word) | random words, joined by `sep` | `count, sep, func, args, kwargs, pool` |
-| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) | random sentences, joined by `sep` | `count, sep, comma, word_range, *, pool` |
-| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) | random paragraphs, joined by `sep` | `count, sep, comma, word_range, sentence_range, *, pool` |
-| [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word) | `count` random words, repeated in order without end, or each drawn afresh with `count=None` | `count, func, args, kwargs, *, pool` |
-| [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) | `count` random sentences, repeated in random order without end, or each drawn afresh with `count=None` | `count, comma, word_range, *, pool` |
-| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) | `count` random paragraphs, repeated in random order without end, or each drawn afresh with `count=None` | `count, comma, word_range, sentence_range, *, pool` |
-| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem.html#lorem.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, dupe` |
+| [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word) | random words, joined by `sep` | `count, *, sep, func, args, kwargs, pool` |
+| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) | random sentences, joined by `sep` | `count, *, sep, comma, word_range, pool` |
+| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) | random paragraphs, joined by `sep` | `count, *, sep, comma, word_range, sentence_range, pool` |
+| [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word) | `count` random words, repeated in order without end, or each drawn afresh with `count=None` | `count, *, func, args, kwargs, pool` |
+| [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) | `count` random sentences, repeated in random order without end, or each drawn afresh with `count=None` | `count, *, comma, word_range, pool` |
+| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) | `count` random paragraphs, repeated in random order without end, or each drawn afresh with `count=None` | `count, *, comma, word_range, sentence_range, pool` |
+| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem.html#lorem.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, *, dupe` |
 
 Release notes are in the [changelog](https://jarryshaw.github.io/lorem/changelog.html);
 contribution guidelines are in

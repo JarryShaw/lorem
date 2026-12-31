@@ -1,15 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Passing a parameter after the primary input by position is deprecated, and nothing else changes (#173, #179).
+"""Every parameter after the primary input is keyword-only, so passing one by position raises (#173, #180).
 
 The primary input is ``count`` for the module's functions and ``pool`` for :class:`lorem.LoremGenerator`; its
-``gen_*`` methods have none after ``self``. A call passing a later parameter by position works as before, gives the
-same seeded output, and emits one :exc:`DeprecationWarning` attributed to the caller, naming the function and each
-such parameter. A keyword call, or one that does not bind, warns nothing, and :mod:`lorem` never warns on its own
-behalf.
+``gen_*`` methods have none after ``self``. 2.0.0 ends the deprecation 1.4.0 started (#179): a call passing a later
+parameter by position raises :exc:`TypeError` before it draws anything, and warns nothing. Every public callable's
+signature is walked as well, so a new one taking an option by position fails here.
 
 """
 
-#: Test tier (#172): the deprecation warning's attribution and default filters differ by interpreter.
+#: Test tier (#172): the signatures are the public contract on every interpreter, which raises the TypeError.
 __tier__ = 'ALL'
 
 import inspect
@@ -17,12 +16,9 @@ import itertools
 import os
 import random
 import re
-import subprocess  # nosec B404
-import sys
-import typing
 import unittest
 import warnings
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, Tuple
 
 import lorem
 
@@ -30,19 +26,22 @@ islice = itertools.islice
 POK = inspect.Parameter.POSITIONAL_OR_KEYWORD
 KWONLY = inspect.Parameter.KEYWORD_ONLY
 
-#: Each deprecated callable's name, as the warning names it, with its signature's parameters and their kinds.
+#: Each public callable's name, with its signature's parameters and their kinds.
 SIGNATURES = {
-    'word': (('count', POK), ('func', POK), ('args', POK), ('kwargs', POK), ('pool', KWONLY)),
-    'sentence': (('count', POK), ('comma', POK), ('word_range', POK), ('pool', KWONLY)),
-    'paragraph': (('count', POK), ('comma', POK), ('word_range', POK), ('sentence_range', POK), ('pool', KWONLY)),
-    'get_word': (('count', POK), ('sep', POK), ('func', POK), ('args', POK), ('kwargs', POK), ('pool', POK)),
-    'get_sentence': (('count', POK), ('sep', POK), ('comma', POK), ('word_range', POK), ('pool', KWONLY)),
-    'get_paragraph': (('count', POK), ('sep', POK), ('comma', POK), ('word_range', POK), ('sentence_range', POK),
-                      ('pool', KWONLY)),
-    'LoremGenerator': (('self', POK), ('pool', POK), ('dupe', POK)),
-    'LoremGenerator.gen_word': (('self', POK), ('func', POK), ('args', POK), ('kwargs', POK)),
-    'LoremGenerator.gen_sentence': (('self', POK), ('comma', POK), ('word_range', POK)),
-    'LoremGenerator.gen_paragraph': (('self', POK), ('comma', POK), ('word_range', POK), ('sentence_range', POK)),
+    'word': (('count', POK), ('func', KWONLY), ('args', KWONLY), ('kwargs', KWONLY), ('pool', KWONLY)),
+    'sentence': (('count', POK), ('comma', KWONLY), ('word_range', KWONLY), ('pool', KWONLY)),
+    'paragraph': (('count', POK), ('comma', KWONLY), ('word_range', KWONLY), ('sentence_range', KWONLY),
+                  ('pool', KWONLY)),
+    'get_word': (('count', POK), ('sep', KWONLY), ('func', KWONLY), ('args', KWONLY), ('kwargs', KWONLY),
+                 ('pool', KWONLY)),
+    'get_sentence': (('count', POK), ('sep', KWONLY), ('comma', KWONLY), ('word_range', KWONLY), ('pool', KWONLY)),
+    'get_paragraph': (('count', POK), ('sep', KWONLY), ('comma', KWONLY), ('word_range', KWONLY),
+                      ('sentence_range', KWONLY), ('pool', KWONLY)),
+    'LoremGenerator': (('self', POK), ('pool', POK), ('dupe', KWONLY)),
+    'LoremGenerator.gen_word': (('self', POK), ('func', KWONLY), ('args', KWONLY), ('kwargs', KWONLY)),
+    'LoremGenerator.gen_sentence': (('self', POK), ('comma', KWONLY), ('word_range', KWONLY)),
+    'LoremGenerator.gen_paragraph': (('self', POK), ('comma', KWONLY), ('word_range', KWONLY),
+                                     ('sentence_range', KWONLY)),
 }  # type: Dict[str, Tuple[Tuple[str, Any], ...]]
 
 #: Each callable's default for every parameter that has one: a call leaving one out gets it.
@@ -61,12 +60,21 @@ DEFAULTS = {
     'LoremGenerator.gen_paragraph': {},
 }  # type: Dict[str, Dict[str, Any]]
 
-#: How many leading parameters each callable takes by position without a warning: ``count``, or ``self`` and
-#: any primary input.
-KEEP = {'LoremGenerator': 2}
+#: The parameters 2.0.0 makes keyword-only, in signature order: each one 1.4.0 took by position, with a warning.
+MADE_KEYWORD_ONLY = {
+    'word': ('func', 'args', 'kwargs'),
+    'sentence': ('comma', 'word_range'),
+    'paragraph': ('comma', 'word_range', 'sentence_range'),
+    'get_word': ('sep', 'func', 'args', 'kwargs', 'pool'),
+    'get_sentence': ('sep', 'comma', 'word_range'),
+    'get_paragraph': ('sep', 'comma', 'word_range', 'sentence_range'),
+    'LoremGenerator': ('dupe',),
+    'LoremGenerator.gen_word': ('func', 'args', 'kwargs'),
+    'LoremGenerator.gen_sentence': ('comma', 'word_range'),
+    'LoremGenerator.gen_paragraph': ('comma', 'word_range', 'sentence_range'),
+}  # type: Dict[str, Tuple[str, ...]]
 
-#: The arguments each call passes, in signature order after the primary input: every parameter a
-#: :exc:`DeprecationWarning` may name, and no keyword-only one.
+#: The value each call passes for each parameter of :data:`MADE_KEYWORD_ONLY`, in its order.
 ARGUMENTS = {
     'word': ('upper', (), {}),
     'sentence': ((0, 1), (2, 3)),
@@ -81,11 +89,6 @@ ARGUMENTS = {
 }  # type: Dict[str, Tuple[Any, ...]]
 
 
-def deprecated(name: str) -> List[str]:
-    """The parameters ``name`` warns for when passed by position: every one after :data:`KEEP` but keyword-only ones."""
-    return [param for param, kind in SIGNATURES[name][KEEP.get(name, 1):] if kind == POK]
-
-
 def target(name: str) -> Callable[..., Any]:
     """The callable ``name`` names: a module function, the class, or a method of the class."""
     value = lorem  # type: Any
@@ -94,15 +97,45 @@ def target(name: str) -> Callable[..., Any]:
     return value
 
 
+def signed(name: str) -> Callable[..., Any]:
+    """The function whose signature ``name`` has: a class's ``__init__``, or the callable itself."""
+    value = target(name)
+    return value.__init__ if inspect.isclass(value) else value
+
+
+def public_callables() -> Dict[str, Tuple[Callable[..., Any], int]]:
+    """Every public callable of :mod:`lorem`, by name, with how many leading parameters it takes by position.
+
+    A function takes its primary input, a class's ``__init__`` takes ``self`` and the class's, a public method takes
+    ``self`` alone, since a ``gen_*`` method has no primary input, and a static or class method, read bound, nothing.
+
+    """
+    found = {}  # type: Dict[str, Tuple[Callable[..., Any], int]]
+    for name in lorem.__all__:
+        value = getattr(lorem, name)
+        if not inspect.isclass(value):
+            found[name] = (value, 1)
+            continue
+        found[name] = (value.__init__, 2)
+        for attr, member in sorted(vars(value).items()):
+            if attr.startswith('_'):
+                continue
+            if inspect.isfunction(member):
+                found['{}.{}'.format(name, attr)] = (member, 1)
+            elif isinstance(member, (classmethod, staticmethod)):
+                found['{}.{}'.format(name, attr)] = (getattr(value, attr), 0)
+    return found
+
+
 def call(name: str, extra: int) -> Any:
-    """Call ``name`` passing its first ``extra`` deprecated parameters by position and the rest by keyword.
+    """Call ``name`` passing its first ``extra`` :data:`MADE_KEYWORD_ONLY` parameters by position, the rest by keyword.
 
     A function also takes ``count`` and the class ``pool``, by position; a method is called bound. What the call
     gives is made a list, so a generator is drawn from inside any :func:`warnings.catch_warnings` around it.
 
     """
     positional = ARGUMENTS[name][:extra]
-    keywords = dict(zip(deprecated(name)[extra:], ARGUMENTS[name][extra:]))
+    keywords = dict(zip(MADE_KEYWORD_ONLY[name][extra:], ARGUMENTS[name][extra:]))
     if name.startswith('LoremGenerator.'):
         generator = lorem.LoremGenerator(pool=('p', 'q', 'r'), dupe=2)
         return getattr(generator, name.split('.')[1])(*positional, **keywords)
@@ -112,34 +145,22 @@ def call(name: str, extra: int) -> Any:
     return value if isinstance(value, str) else list(islice(value, 3))
 
 
-def message(name: str, params: typing.Sequence[str]) -> str:
-    """The :exc:`DeprecationWarning` ``name`` emits for ``params`` passed by position."""
-    return 'passing {} to lorem.{}() by position is deprecated; lorem 2.0.0 makes {} keyword-only'.format(
-        ', '.join(map(repr, params)), name, 'it' if len(params) == 1 else 'them')
-
-
 class TestSignatures(unittest.TestCase):
-    """Each signature is unchanged, so :func:`inspect.signature` and a type checker read the same parameters."""
+    """Each signature is the one pinned, read off the function itself, with no wrapper between."""
 
     def test_parameters(self) -> None:
         for name, expected in SIGNATURES.items():
-            func = target(name)
-            if name == 'LoremGenerator':
-                func = lorem.LoremGenerator.__init__
             with self.subTest(name=name):
-                signature = inspect.signature(func)
+                signature = inspect.signature(signed(name), follow_wrapped=False)
                 self.assertEqual(tuple((param.name, param.kind) for param in signature.parameters.values()),
                                  expected)
-                self.assertEqual(signature, inspect.signature(inspect.unwrap(func), follow_wrapped=False))
-                self.assertEqual(typing.get_type_hints(func), typing.get_type_hints(inspect.unwrap(func)))
 
     def test_defaults(self) -> None:
         """Each parameter's default is the one :data:`DEFAULTS` pins, so a call leaving it out gives the same."""
         self.assertEqual(set(DEFAULTS), set(SIGNATURES))
         for name, expected in DEFAULTS.items():
-            func = lorem.LoremGenerator.__init__ if name == 'LoremGenerator' else target(name)
             with self.subTest(name=name):
-                parameters = inspect.signature(func).parameters.values()
+                parameters = inspect.signature(signed(name)).parameters.values()
                 self.assertEqual({param.name: param.default for param in parameters
                                   if param.default is not param.empty}, expected)
 
@@ -147,36 +168,46 @@ class TestSignatures(unittest.TestCase):
         self.assertEqual(list(inspect.signature(lorem.LoremGenerator).parameters), ['pool', 'dupe'])
 
 
-class TestPositionalWarns(unittest.TestCase):
-    """A parameter after the primary input passed by position warns, naming each, and changes nothing else."""
+class TestEveryPublicCallable(unittest.TestCase):
+    """Walk every public callable's own signature: past the primary input, each parameter is keyword-only."""
 
-    def run_call(self, name: str, extra: int) -> Tuple[Any, int, List[warnings.WarningMessage]]:
-        """Seed :mod:`random`, then :func:`call`, recording every warning."""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter('always')
-            random.seed(name)
-            value = call(name, extra)
-            bits = random.getrandbits(32)  # nosec B311
-        return value, bits, caught
+    def test_options_are_keyword_only(self) -> None:
+        found = public_callables()
+        self.assertLessEqual(set(SIGNATURES), set(found), 'the walk misses a public callable')
+        for name, (func, keep) in sorted(found.items()):
+            with self.subTest(name=name):
+                params = list(inspect.signature(func, follow_wrapped=False).parameters.values())
+                self.assertEqual([param.kind for param in params[:keep]], [POK] * keep,
+                                 'the primary input stays positional')
+                self.assertEqual([param.name for param in params[keep:] if param.kind is not KWONLY], [],
+                                 'a parameter after the primary input is not keyword-only')
 
-    def test_warning(self) -> None:
+
+class TestPositionalRaises(unittest.TestCase):
+    """A parameter after the primary input passed by position raises :exc:`TypeError`, drawing and warning nothing."""
+
+    def test_raises(self) -> None:
         self.assertEqual(set(ARGUMENTS), set(SIGNATURES))
+        self.assertEqual(set(MADE_KEYWORD_ONLY), set(SIGNATURES))
         for name, arguments in ARGUMENTS.items():
-            params = deprecated(name)
-            self.assertEqual(len(arguments), len(params))
-            expected = self.run_call(name, 0)
-            self.assertEqual(expected[2], [], 'a keyword call warns, or lorem warns on its own behalf')
+            self.assertEqual(len(arguments), len(MADE_KEYWORD_ONLY[name]))
             for extra in range(1, len(arguments) + 1):
                 with self.subTest(name=name, extra=extra):
-                    value, bits, caught = self.run_call(name, extra)
-                    self.assertEqual((value, bits), expected[:2])
-                    self.assertEqual([warning.category for warning in caught], [DeprecationWarning])
-                    self.assertEqual(str(caught[0].message), message(name, params[:extra]))
-                    self.assertTrue(os.path.samefile(caught[0].filename, __file__), caught[0].filename)
+                    random.seed(name)
+                    expected = random.getrandbits(32)  # nosec B311
+                    random.seed(name)
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('error')
+                        with self.assertRaisesRegex(TypeError, r'positional argument'):
+                            call(name, extra)
+                    self.assertEqual(random.getrandbits(32), expected, 'the call drew before it raised')  # nosec B311
 
-    def test_defaults_warn_nothing(self) -> None:
+    def test_keyword_calls_warn_nothing(self) -> None:
+        """Each parameter passed by keyword, or left out, works and warns nothing: lorem never warns for itself."""
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter('always')
+            for name in ARGUMENTS:
+                call(name, 0)
             for func in (lorem.word, lorem.sentence, lorem.paragraph):
                 next(func())
             for func in (lorem.get_word, lorem.get_sentence, lorem.get_paragraph):
@@ -187,19 +218,15 @@ class TestPositionalWarns(unittest.TestCase):
             generator.gen_paragraph(comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10))
         self.assertEqual(caught, [])
 
-    def test_unbound_call_raises_alone(self) -> None:
-        """A call that does not bind raises its :exc:`TypeError` with no warning, so ``-W error`` changes nothing."""
-        # pylint: disable=too-many-function-args,redundant-keyword-arg,no-value-for-parameter
+    def test_a_call_that_does_not_bind_raises(self) -> None:
+        """The primary input is passed once, a required option always, and an unknown keyword never (rule 3)."""
         generator = lorem.LoremGenerator()
         calls = (
-            ('positional argument', lambda: lorem.get_sentence(1, ' ', (0, 2), (4, 8), ('x',))),
-            ('positional argument', lambda: lorem.LoremGenerator(('x',), 1, 2)),
-            ("multiple values for argument 'sep'", lambda: lorem.get_word(1, '-', sep='+')),
-            ("multiple values for argument 'count'", lambda: lorem.get_word(1, '-', count=2)),
-            ("multiple values for argument 'pool'", lambda: lorem.LoremGenerator(('x',), 2, pool=('y',))),
-            ('unexpected keyword argument', lambda: lorem.get_sentence(1, ' ', bogus=1)),
-            ('missing 1 required', lambda: generator.gen_sentence((0, 1))),
-            ('missing 1 required', lambda: generator.gen_paragraph((0, 1), (1, 2))),
+            ("multiple values for argument 'count'", lambda: lorem.get_word(1, count=2)),
+            ("multiple values for argument 'pool'", lambda: lorem.LoremGenerator(('x',), pool=('y',))),
+            ('unexpected keyword argument', lambda: lorem.get_sentence(count=1, bogus=1)),
+            ('missing 1 required', lambda: generator.gen_sentence(comma=(0, 1))),
+            ('missing 1 required', lambda: generator.gen_paragraph(comma=(0, 1), word_range=(1, 2))),
         )  # type: Tuple[Tuple[str, Callable[[], Any]], ...]
         with warnings.catch_warnings():
             warnings.simplefilter('error')
@@ -207,37 +234,18 @@ class TestPositionalWarns(unittest.TestCase):
                 with self.subTest(call=index, error=error):
                     with self.assertRaisesRegex(TypeError, error):
                         func()
-            with self.assertRaises(DeprecationWarning):  # a call that binds still warns
-                lorem.get_word(1, '-')
 
     def test_docstrings_name_the_parameters(self) -> None:
-        """Each ``.. deprecated:: 1.4.0`` note's first paragraph names exactly the parameters its callable warns for."""
-        note = re.compile(r'^[ \t]*\.\. deprecated:: 1\.4\.0\n\n((?:[ \t]+\S[^\n]*\n)+)', re.M)
+        """Each ``.. versionchanged:: 2.0.0`` note's first paragraph names exactly what 2.0.0 makes keyword-only."""
+        note = re.compile(r'^[ \t]*\.\. versionchanged:: 2\.0\.0\n\n((?:[ \t]+\S[^\n]*\n)+)', re.M)
         for name in SIGNATURES:
             with self.subTest(name=name):
-                notes = note.findall(inspect.getdoc(target(name)) + '\n')
+                doc = inspect.getdoc(target(name)) + '\n'
+                notes = note.findall(doc)
                 self.assertEqual(len(notes), 1)
-                named = re.findall(r'``(\w+)``', notes[0])
-                self.assertEqual(named, deprecated(name))
-
-
-class TestMainShowsTheWarning(unittest.TestCase):
-    """Under the default filters, a call in ``__main__`` shows the warning from Python 3.7 (:pep:`565`)."""
-
-    def test_main(self) -> None:
-        code = ('import sys; sys.path.insert(0, sys.argv[1]); import lorem; print(lorem.__file__); '
-                'lorem.get_word(1, "-"); lorem.get_word(count=1, sep="-")')
-        root = os.path.dirname(os.path.dirname(os.path.abspath(lorem.__file__)))
-        result = subprocess.run([sys.executable, '-I', '-c', code, root], stdout=subprocess.PIPE,  # nosec B603
-                                stderr=subprocess.PIPE, universal_newlines=True, timeout=120, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(os.path.samefile(result.stdout.strip(), lorem.__file__))
-        if sys.version_info < (3, 7):
-            self.assertEqual(result.stderr, '')
-            return
-        # NOTE: the code's file is ``-c`` before Python 3.8, ``<string>`` from it.
-        shown = r'(?:-c|<string>):1: DeprecationWarning: {}\n\Z'.format(re.escape(message('get_word', ['sep'])))
-        self.assertRegex(result.stderr, '^' + shown)
+                self.assertIn('keyword-only', notes[0])
+                self.assertEqual(re.findall(r'``(\w+)``', notes[0]), list(MADE_KEYWORD_ONLY[name]))
+                self.assertNotIn('by position emits', ' '.join(doc.split()))
 
 
 if __name__ == '__main__':
