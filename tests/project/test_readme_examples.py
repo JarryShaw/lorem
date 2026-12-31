@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """The examples in the README run, and give what they show (#134, #140).
 
-They are unseeded, so each is run and its output checked against the shape of what the README shows after it:
-the same number of sentences, every word from the pool. Under :file:`tests/project`, so ``project-tests`` runs
+Each is run and its output checked against the shape of what the README shows after it: the same number of
+sentences, every word from the pool. The seeded one's exact output is :mod:`tests.project.test_readme`'s to
+check, against the docstring example it repeats. Under :file:`tests/project`, so ``project-tests`` runs
 them on a docs-only diff, which skips ``test``; ``ALL``, so each leg off ``latest`` runs them on any other.
 
 """

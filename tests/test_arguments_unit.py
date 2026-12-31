@@ -7,7 +7,9 @@ __tier__ = 'ALL'
 import inspect
 import itertools
 import random
+import sys
 import unittest
+import warnings
 from typing import Iterator
 from unittest import mock
 
@@ -89,6 +91,18 @@ class TestPool(unittest.TestCase):
         self.assertEqual(lorem.get_sentence(pool=('y',), **kwargs), 'Y y.')
         self.assertEqual(lorem.get_paragraph(pool=('z',), sentence_range=(1, 1), **kwargs), 'Z z.')
 
+    def test_pool_truth_value_unread(self) -> None:
+        """A sized pool is checked by its length, never its truth value, which a NumPy array refuses."""
+        class Words(tuple):
+            def __bool__(self) -> bool:
+                raise ValueError('the truth value of a pool is ambiguous')
+
+        words = Words(('a', 'b'))
+        self.assertEqual(len(lorem.get_word(count=2, pool=words).split()), 2)
+        for text in (next(lorem.word(pool=words)), next(lorem.sentence(pool=words)), next(lorem.paragraph(pool=words)),
+                     lorem.get_sentence(pool=words), lorem.get_paragraph(pool=words)):
+            self.assertTrue(text)
+
 
 class TestBadInput(unittest.TestCase):
     """Bad counts, empty pools and zero draws: :exc:`TypeError` for a type, :exc:`ValueError` for a value.
@@ -120,17 +134,29 @@ class TestBadInput(unittest.TestCase):
                         func(count=count)
 
     def test_getter_count_tuple(self) -> None:
-        """A tuple that is no pair, or holds a bound that is not an integer, raises as :func:`random.randint`."""
-        try:
-            random.randint(1.5, 3)  # type: ignore[arg-type]  # nosec B311
-        except (TypeError, ValueError) as error:
-            float_bound = type(error)
-        for func in GETTERS:
-            for count, error in (((), TypeError), ((1,), TypeError), ((1, 2, 3), TypeError), ((None, 3), TypeError),
-                                 (('1', '3'), TypeError), ((1.5, 3), float_bound)):
-                with self.subTest(func=func.__name__, count=count):
-                    with self.assertRaises(error):
-                        func(count=count)
+        """A tuple's bounds go to :func:`random.randint` as given, so a tuple raises what that raises.
+
+        A high bound below the low one raises :exc:`ValueError`, and an integral float draws before 3.12. A
+        float bound warns from :mod:`random` on 3.10 and 3.11, which ``-W error`` would raise instead.
+
+        """
+        with warnings.catch_warnings():
+            warnings.filterwarnings('ignore', category=DeprecationWarning, module='random')
+            try:
+                random.randint(1.5, 3)  # type: ignore[arg-type]  # nosec B311
+            except (TypeError, ValueError) as error:
+                float_bound = type(error)
+            integral = sys.version_info >= (3, 12)
+            for func in GETTERS:
+                for count, error in (((), TypeError), ((1,), TypeError), ((1, 2, 3), TypeError), ((None, 3), TypeError),
+                                     (('1', '3'), TypeError), ((1.5, 3), float_bound), ((3, 1), ValueError),
+                                     ((0, -1), ValueError)) + ((((1.0, 3), TypeError),) if integral else ()):
+                    with self.subTest(func=func.__name__, count=count):
+                        with self.assertRaises(error):
+                            func(count=count)
+                if not integral:
+                    with self.subTest(func=func.__name__, count=(1.0, 3)):
+                        self.assertTrue(func(count=(1.0, 3)))
 
     def test_empty_pool(self) -> None:
         """A sized pool is refused on the call, an unsized one once drawn from."""

@@ -32,6 +32,7 @@ CALLS = {
     'word': lambda: list(islice(lorem.word(count=3), 7)),
     'word_func': lambda: list(islice(lorem.word(count=2, func='replace', args=('i', 'I')), 3)),
     'word_pool': lambda: list(islice(lorem.word(count=4, pool=('a', 'b', 'c')), 5)),
+    'word_iter': lambda: list(islice(lorem.word(count=3, pool=iter(['a', 'b', 'c'])), 6)),
     'sentence': lambda: list(islice(lorem.sentence(count=2, word_range=(2, 4)), 3)),
     'sentence_comma': lambda: next(lorem.sentence(comma=(1, 3), word_range=(1, 3))),
     'sentence_default': lambda: next(lorem.sentence()),
@@ -41,6 +42,7 @@ CALLS = {
                                                           sentence_range=(1, 2), pool=('x', 'y')), 3)),
     'get_word': lambda: lorem.get_word(count=(2, 5), sep='-'),
     'get_word_func': lambda: lorem.get_word(count=3, func=str.title, pool=['ab', 'cd']),
+    'get_word_iter': lambda: lorem.get_word(count=3, pool=iter(['a', 'b', 'c'])),
     'get_sentence': lambda: lorem.get_sentence(),
     'get_sentence_range': lambda: lorem.get_sentence(count=(1, 3), sep='|', word_range=(2, 3)),
     'get_paragraph': lambda: lorem.get_paragraph(count=2, sep='/', word_range=(1, 2), sentence_range=(1, 2)),
@@ -55,6 +57,7 @@ GOLDEN = {
         'get_sentence_range': ('Occaecat nisi velit.|Ex reprehenderit.', 69617246),
         'get_word': ('in-ipsum-qui-proident-mollit', 430272795),
         'get_word_func': ('Ab Ab Cd', 1739178872),
+        'get_word_iter': ('a c b', 173879092),
         'paragraph': ('Ex adipiscing. Enim pariatur duis. Quis qui ea, sint ullamco.', 1765833703),
         'paragraph_default': ('Laborum velit enim fugiat velit magna. Sit nulla aute irure nulla in. '
                               'Reprehenderit veniam labore ullamco elit incididunt duis. Ut ad minim eu '
@@ -69,6 +72,7 @@ GOLDEN = {
         'sentence_default': ('Sed mollit aliquip velit ipsum.', 3449629565),
         'word': (['minim', 'quis', 'id', 'minim', 'quis', 'id', 'minim'], 1539983294),
         'word_func': (['occaecat', 'mollIt', 'occaecat'], 2089261940),
+        'word_iter': (['a', 'c', 'b', 'a', 'c', 'b'], 173879092),
         'word_pool': (['b', 'a', 'c', 'c', 'b'], 2167613558),
     },
     1: {
@@ -79,6 +83,7 @@ GOLDEN = {
         'get_sentence_range': ('Esse cupidatat reprehenderit.', 3634390239),
         'get_word': ('deserunt-nostrud-tempor', 1474644684),
         'get_word_func': ('Ab Cd Cd', 2127877499),
+        'get_word_iter': ('b c a', 1095513148),
         'paragraph': ('Occaecat eiusmod aliquip. Voluptate dolor pariatur, officia ex sunt, laboris '
                       'quis irure.', 1271622434),
         'paragraph_default': ('Nostrud amet anim ex minim ad, in ut quis enim ad culpa. Occaecat sed commodo '
@@ -99,6 +104,7 @@ GOLDEN = {
                              'eiusmod fugiat aliquip.', 1220455187),
         'word': (['nisi', 'laboris', 'labore', 'nisi', 'laboris', 'labore', 'nisi'], 1340050970),
         'word_func': (['voluptate', 'lorem', 'voluptate'], 1647934407),
+        'word_iter': (['b', 'c', 'a', 'b', 'c', 'a'], 1095513148),
         'word_pool': (['b', 'c', 'a', 'c', 'b'], 2095328386),
     },
 }

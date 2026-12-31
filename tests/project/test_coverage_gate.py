@@ -4,7 +4,8 @@
 Ported from DictDumper#150.
 
 * :class:`TestTheConfiguredFloor`: :file:`.coveragerc`, which coverage reads, sets
-  ``fail_under`` to :data:`FLOOR`.
+  ``fail_under`` to :data:`FLOOR`, over every line and branch of :mod:`lorem` but
+  :data:`EXCLUDED`'s.
 * :class:`TestTheFloor`: :file:`util/coverage_report.py` still writes the summary
   the comment renders when a total is under the coverage configuration's
   ``fail_under``, then fails.
@@ -39,6 +40,8 @@ from tests.project.test_ci_workflows import ROOT, needs_tree, needs_yaml, steps,
 SCRIPT = os.path.join(ROOT, 'util', 'coverage_report.py')
 #: ``fail_under``: lorem/ measured 100.00% on CPython 3.11 and 3.15 (#166).
 FLOOR = 100
+#: ``exclude_lines``: a broader pattern would keep the total while measuring less.
+EXCLUDED = ['if self.debug:', 'pragma: no cover', 'raise NotImplementedError', 'if __name__ == .__main__.:']
 #: The commit the coverage leg measured, and its base's, reversed.
 SHA = '1234567890abcdef1234567890abcdef12345678'
 BASE_SHA = SHA[::-1]
@@ -83,6 +86,11 @@ class TestTheConfiguredFloor(unittest.TestCase):
         with open(path, encoding='utf-8') as file:
             config.read_file(file)
         self.assertEqual(config.getint('report', 'fail_under'), FLOOR)
+        self.assertIs(config.getboolean('run', 'branch'), True)
+        self.assertEqual(config.get('run', 'source'), 'lorem')
+        self.assertEqual(config.get('report', 'exclude_lines').strip().splitlines(), EXCLUDED)
+        self.assertEqual(config.get('report', 'omit').split(), ['.venv/*'])
+        self.assertFalse(config.has_option('report', 'partial_branches'))
 
 
 @unittest.skipIf(sys.version_info < (3, 7), 'util/coverage_report.py needs Python 3.7')

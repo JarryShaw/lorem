@@ -161,7 +161,7 @@ class TestLowBound(Recording):
 
     def test_a_range_lorem_cannot_draw_from_warns_nothing(self) -> None:
         """It raises where it raised, unwarned, even under ``-W error``; an iterator is not consumed."""
-        for value in (None, ('a', 'b'), (0, 1, 2), (0, -1), [0]):
+        for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), (0, -1), [0]):
             with self.subTest(value=value):
                 with warnings.catch_warnings():
                     warnings.simplefilter('error')
@@ -357,13 +357,19 @@ class TestNothingElse(unittest.TestCase):
     def test_a_call_that_raises_raises_alone(self) -> None:
         with warnings.catch_warnings():
             warnings.simplefilter('error')
-            for call, error in ((lambda: lorem.word(pool=''), r'^pool must hold at least one word$'),
-                                (lambda: lorem.get_word(pool=''), r'^pool must hold at least one word$'),
-                                (lambda: lorem.sentence(count=0, pool='ab'), r'^count must be at least 1, not 0$'),
-                                (lambda: lorem.get_sentence(count=-1, pool='ab', word_range=(0, 1)),
-                                 r'^count must be at least 0, not -1$'),
-                                (lambda: lorem.get_paragraph(word_range=(0, 0)), r' so the paragraphs have no words')):
-                with self.subTest(error=error):
+            for name, call, error in (
+                    ('word', lambda: lorem.word(pool=''), r'^pool must hold at least one word$'),
+                    ('sentence', lambda: lorem.sentence(pool=''), r'^pool must hold at least one word$'),
+                    ('paragraph', lambda: lorem.paragraph(pool=''), r'^pool must hold at least one word$'),
+                    ('get_word', lambda: lorem.get_word(pool=''), r'^pool must hold at least one word$'),
+                    ('get_sentence', lambda: lorem.get_sentence(pool=''), r'^pool must hold at least one word$'),
+                    ('get_paragraph', lambda: lorem.get_paragraph(pool=''), r'^pool must hold at least one word$'),
+                    ('sentence', lambda: lorem.sentence(count=0, pool='ab'), r'^count must be at least 1, not 0$'),
+                    ('get_sentence', lambda: lorem.get_sentence(count=-1, pool='ab', word_range=(0, 1)),
+                     r'^count must be at least 0, not -1$'),
+                    ('get_paragraph', lambda: lorem.get_paragraph(word_range=(0, 0)),
+                     r' so the paragraphs have no words')):
+                with self.subTest(name, error=error):
                     with self.assertRaisesRegex(ValueError, error):
                         call()
 
