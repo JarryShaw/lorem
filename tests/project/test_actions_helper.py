@@ -8,6 +8,8 @@
   it on a KTLO leg's own interpreter.
 * :class:`TestCommands`, :class:`TestFiles` and :class:`TestTheSummaryCopy` pin each
   function's exact output, GitHub's escaping included.
+* :class:`TestFilesWithWindowsLineEnds` runs :class:`TestFiles` again where text
+  files end their lines in ``\\r\\n``, as on Windows.
 * :class:`TestExitStatus` pins the ``exit_status`` each release script keeps.
 * :class:`TestScriptsImportIt` imports each script that imports the helper as a
   package module and by path, and runs it as the steps do.
@@ -35,6 +37,7 @@ import shutil
 import subprocess  # nosec: B404
 import sys
 import tempfile
+import types
 import unittest
 from typing import TYPE_CHECKING
 from unittest import mock
@@ -322,6 +325,30 @@ class TestFiles(unittest.TestCase):
             with _actions.open_summary() as page:
                 print('| table |', file=page)
         self.assertEqual(self.read(), b'before\na=1\n- one\n- two\n| table |\n')
+
+    def test_the_job_summary_copy(self) -> None:
+        copy = self.path.with_name('copy')
+        env = {'GITHUB_STEP_SUMMARY': str(self.path), _actions.SUMMARY_COPY: str(copy)}
+        _actions.summary('- one', environ=env)
+        self.assertEqual(copy.read_bytes(), b'- one\n')
+
+
+class TestFilesWithWindowsLineEnds(TestFiles):
+    """:class:`TestFiles` again where text files end their lines in ``\\r\\n``, as on Windows.
+
+    :mod:`_pyio` stands in for :func:`io.open`, since it reads :data:`os.linesep` and
+    the C implementation fixes the line end when CPython is built.
+
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        try:
+            import _pyio  # pylint: disable=import-outside-toplevel
+        except ImportError:  # pragma: no cover
+            self.skipTest('no _pyio')
+        self.enterContext(mock.patch.object(_actions, 'io', types.SimpleNamespace(open=_pyio.open)))
+        self.enterContext(mock.patch.object(os, 'linesep', '\r\n'))
 
 
 class TestTheSummaryCopy(unittest.TestCase):
