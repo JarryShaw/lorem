@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 import unittest
 
+from tests._bash import bash_argv
 # The readers, kept to Python 3.5 for the ALL modules, and re-exported for the modules importing them from here.
 from tests._workflow_files import (ROOT, WORKFLOWS, names, needs_tree, needs_yaml, steps, text,
                                    workflow, yaml)
@@ -166,7 +167,7 @@ class TestTheRequiredChecksStep(unittest.TestCase):
         env = dict(GREEN, PATH=os.environ.get('PATH', ''), LC_ALL='C')
         env.update(results)
         # As a runner's `shell: bash` step runs it, with no startup files.
-        result = subprocess.run([BASH, '--noprofile', '--norc', '-e', self.script], env=env, stdout=subprocess.PIPE,
+        result = subprocess.run(bash_argv('-e', self.script, executable=BASH), env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, universal_newlines=True, timeout=30)
         return result.returncode, result.stdout
 

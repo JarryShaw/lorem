@@ -26,6 +26,7 @@ import subprocess
 import tempfile
 import unittest
 
+from tests._bash import bash_argv
 from tests.project.test_ci_workflows import (BASH, ROOT, WORKFLOWS, names, steps, text, workflow,
                                              yaml)
 from tests.project.test_isort_clean import recipe
@@ -186,7 +187,7 @@ class StepTest(unittest.TestCase):
         for name in ('calls', 'summary.md', os.path.join('runner', 'lint-summary.md')):
             with open(os.path.join(self.tmp, name), 'w', encoding='utf-8'):
                 pass
-        result = subprocess.run([BASH, '--noprofile', '--norc', '-e', '-c', script], cwd=self.tmp, env=env,
+        result = subprocess.run(bash_argv('-e', '-c', script, executable=BASH), cwd=self.tmp, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
                                 timeout=60, check=False)
         return result.returncode, result.stdout

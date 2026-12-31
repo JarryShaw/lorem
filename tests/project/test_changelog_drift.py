@@ -26,6 +26,7 @@ import sys
 import tempfile
 import unittest
 
+from tests._bash import bash_argv
 from tests.project import test_changelog_md as changelog_tests
 from tests.project.test_ci_workflows import BASH, needs_tree, needs_yaml, steps, workflow
 
@@ -108,7 +109,7 @@ class TestTheStep(unittest.TestCase):
         script.write_text(self.step['run'], encoding='utf-8')
         env = {'PATH': '{}{}{}'.format(self.root / 'bin', os.pathsep, os.environ.get('PATH', '')), 'LC_ALL': 'C'}
         # As a runner's `shell: bash` step runs it, with no startup files.
-        done = subprocess.run([BASH, '--noprofile', '--norc', '-e', str(script)],  # nosec B603
+        done = subprocess.run(bash_argv('-e', str(script), executable=BASH),  # nosec B603
                               cwd=str(self.checkout), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               universal_newlines=True, timeout=60)
         return done.returncode, done.stdout

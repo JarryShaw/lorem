@@ -44,6 +44,8 @@ import sys
 import tempfile
 import unittest
 
+from tests._bash import bash_argv
+
 try:
     import yaml
 except ImportError:  # the test legs install nothing
@@ -898,7 +900,7 @@ class TestTheSteps(unittest.TestCase):
                    'GITHUB_OUTPUT': self.output, 'LC_ALL': 'C'}
         environ.update(env)
         # As a runner's `shell: bash` step runs it, with no startup files.
-        return subprocess.run([BASH, '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', found['run']],
+        return subprocess.run(bash_argv('-e', '-o', 'pipefail', '-c', found['run'], executable=BASH),
                               cwd=self.root, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True, timeout=60)
 
