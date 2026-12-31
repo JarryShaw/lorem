@@ -5,7 +5,7 @@ Ported from DictDumper#150.
 
 * :class:`TestTheConfiguredFloor`: :file:`.coveragerc`, which coverage reads, sets
   ``fail_under`` to :data:`FLOOR`, over every line and branch of :mod:`lorem` but
-  :data:`EXCLUDED`'s.
+  :data:`EXCLUDED`'s, and no option but :data:`OPTIONS`.
 * :class:`TestTheFloor`: :file:`util/coverage_report.py` still writes the summary
   the comment renders when a total is under the coverage configuration's
   ``fail_under``, then fails.
@@ -42,6 +42,8 @@ SCRIPT = os.path.join(ROOT, 'util', 'coverage_report.py')
 FLOOR = 100
 #: ``exclude_lines``: a broader pattern would keep the total while measuring less.
 EXCLUDED = ['if self.debug:', 'pragma: no cover', 'raise NotImplementedError', 'if __name__ == .__main__.:']
+#: Every option by section: another, such as ``exclude_also`` or ``skip_covered``, could measure or show less.
+OPTIONS = {'run': ['branch', 'source'], 'report': ['exclude_lines', 'fail_under', 'ignore_errors', 'omit']}
 #: The commit the coverage leg measured, and its base's, reversed.
 SHA = '1234567890abcdef1234567890abcdef12345678'
 BASE_SHA = SHA[::-1]
@@ -90,7 +92,7 @@ class TestTheConfiguredFloor(unittest.TestCase):
         self.assertEqual(config.get('run', 'source'), 'lorem')
         self.assertEqual(config.get('report', 'exclude_lines').strip().splitlines(), EXCLUDED)
         self.assertEqual(config.get('report', 'omit').split(), ['.venv/*'])
-        self.assertFalse(config.has_option('report', 'partial_branches'))
+        self.assertEqual({section: sorted(config[section]) for section in config.sections()}, OPTIONS)
 
 
 @unittest.skipIf(sys.version_info < (3, 7), 'util/coverage_report.py needs Python 3.7')

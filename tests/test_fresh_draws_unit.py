@@ -2,7 +2,8 @@
 """``count=None`` makes each generator draw fresh text on every ``next()`` (#185, #186).
 
 An integer ``count`` keeps what it gave, under :func:`random.seed` as well, which :mod:`tests.test_seeded_unit`
-holds, and a ``get_*`` function returns one string, so it still refuses ``None``.
+holds, and a ``get_*`` function returns one string, so it refuses ``None``. Seeded output is a 1.x contract
+(#132), so :data:`GOLDEN` holds what ``count=None`` (#186) gives under each seed.
 
 """
 
@@ -15,7 +16,7 @@ import random
 import re
 import unittest
 import warnings
-from typing import Any, Callable, List
+from typing import Any, Callable, Dict, List
 from unittest import mock
 
 import lorem
@@ -27,6 +28,30 @@ GETTERS = (lorem.get_word, lorem.get_sentence, lorem.get_paragraph)
 #: A three-word pool, and the ranges that draw two words a sentence and two sentences a paragraph, with no comma.
 POOL = ['a', 'b', 'c']
 SHAPE = {'comma': (0, 0), 'word_range': (2, 2)}
+
+#: A ``count=None`` call of each generator.
+SEEDED = {
+    'word': lambda: draw(lorem.word, 5, count=None),
+    'sentence': lambda: draw(lorem.sentence, 3, count=None, word_range=(2, 4)),
+    'paragraph': lambda: draw(lorem.paragraph, 2, count=None, word_range=(1, 2), sentence_range=(1, 2)),
+}  # type: Dict[str, Callable[[], List[str]]]
+
+#: What each of :data:`SEEDED` gives, and the next ``random.getrandbits(32)``, by seed.
+GOLDEN = {
+    0: {
+        'word': (['sed', 'mollit', 'aliquip', 'velit', 'ipsum'], 1024847607),
+        'sentence': (['Sed mollit.', 'Aliquip velit ipsum ullamco, excepteur anim.', 'Cillum nostrud proident.'],
+                     468399889),
+        'paragraph': (['Sed. Mollit.', 'Aliquip velit.'], 1294704107),
+    },
+    1: {
+        'word': (['eu', 'voluptate', 'labore', 'consectetur', 'aliqua'], 3846467028),
+        'sentence': (['Eu voluptate labore consectetur.', 'Aliqua anim esse incididunt, ex nostrud tempor.',
+                      'Eiusmod fugiat aliquip consequat.'], 2529745433),
+        'paragraph': (['Eu voluptate, labore consectetur. Aliqua anim, esse incididunt, ex nostrud.',
+                       'Tempor eiusmod, fugiat aliquip.'], 1885325846),
+    },
+}
 
 
 def draw(generator: Callable[..., Any], number: int, **kwargs: Any) -> List[Any]:
@@ -48,6 +73,14 @@ class TestFreshDraws(unittest.TestCase):
                 self.assertGreater(len(set(draw(func, 20, count=None))), 1)
                 random.seed(0)
                 self.assertEqual(len(set(draw(func, 20, count=1))), 1)
+
+    def test_seeded(self) -> None:
+        for seed, calls in GOLDEN.items():
+            self.assertEqual(set(calls), set(SEEDED))
+            for name, expected in calls.items():
+                with self.subTest(seed=seed, call=name):
+                    random.seed(seed)
+                    self.assertEqual((SEEDED[name](), random.getrandbits(32)), expected)
 
     def test_each_next_draws_the_next_words(self) -> None:
         """The pool, in the order :func:`random.shuffle` leaves it, a pass at a time."""

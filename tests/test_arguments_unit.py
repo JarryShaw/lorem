@@ -119,12 +119,18 @@ class TestBadInput(unittest.TestCase):
                         func(count=count)
 
     def test_count_not_an_integer(self) -> None:
-        """A generator takes ``None`` as well (#186); a ``get_*`` function returns one string, so it does not."""
+        """A generator takes ``None`` as well (#186); a ``get_*`` function returns one string, so it does not.
+
+        The error names the count, and suppresses the :exc:`TypeError` of reading it as an integer.
+
+        """
         for func in GENERATORS + GETTERS:
             for count in (1.5, '3', [1, 2]) + ((None,) if func in GETTERS else ()):
                 with self.subTest(func=func.__name__, count=count):
-                    with self.assertRaisesRegex(TypeError, r'^count must be an integer, not '):
+                    with self.assertRaises(TypeError) as caught:
                         func(count=count)
+                    self.assertEqual(str(caught.exception), 'count must be an integer, not {!r}'.format(count))
+                    self.assertTrue(caught.exception.__suppress_context__)
 
     def test_getter_count_below_zero(self) -> None:
         for func in GETTERS:
@@ -159,7 +165,7 @@ class TestBadInput(unittest.TestCase):
                         self.assertTrue(func(count=(1.0, 3)))
 
     def test_empty_pool(self) -> None:
-        """A sized pool is refused on the call, an unsized one once drawn from."""
+        """A sized pool is refused on the call, an unsized one once drawn from, its :exc:`StopIteration` suppressed."""
         for func in GENERATORS:
             for pool in ([], (), ''):
                 with self.subTest(func=func.__name__, pool=pool):
@@ -169,12 +175,14 @@ class TestBadInput(unittest.TestCase):
             with self.subTest(func=func.__name__):
                 with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
                     func(pool=[])
-        with self.assertRaisesRegex(ValueError, r'^the word pool is empty$'):  # unsized, once drawn from
+        with self.assertRaisesRegex(ValueError, r'^the word pool is empty$') as caught:  # unsized, once drawn from
             next(lorem.sentence(pool=iter(())))
+        self.assertTrue(caught.exception.__suppress_context__)
         generator = lorem.LoremGenerator(pool=[])
         for _ in range(2):
-            with self.assertRaisesRegex(ValueError, r'^the word pool is empty$'):
+            with self.assertRaisesRegex(ValueError, r'^the word pool is empty$') as caught:
                 generator.gen_word()
+            self.assertTrue(caught.exception.__suppress_context__)
 
     def test_zero_draw(self) -> None:
         """A paragraph's ``word_range`` or ``sentence_range`` that draws zero, or one of them below zero.
