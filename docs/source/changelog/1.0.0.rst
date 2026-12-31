@@ -1,11 +1,13 @@
 1.0.0 -- 2019-09-27
 ===================
 
-*Reconstructed from the git history and the GitHub Release.*
+*Reconstructed from the git history, the GitHub Release and PyPI.*
 
 The first release: lorem ipsum words, sentences and paragraphs, each from a
 generator or as one string, drawn from the words of the original passage.
 Preceded by the ``v0.1.0`` tag (2019-09-27), which has no GitHub Release.
+Includes ``0.1.0rc1`` to ``0.1.0rc3`` (2019-09-27), pre-releases on PyPI that no
+tag or GitHub Release marks, dated by their PyPI upload, in UTC.
 
 * **Added** -- :func:`~lorem.word`, :func:`~lorem.sentence` and
   :func:`~lorem.paragraph` yield ``count`` random words, sentences or paragraphs,

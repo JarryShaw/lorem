@@ -21,9 +21,11 @@ All notable changes to lorem are recorded here, newest first.
    The releases up to 1.3.0 are reconstructed from the git history and the GitHub
    Releases, and dated by the GitHub Release's publication, or by the tag where a
    release has none, in UTC. Each page summarises its release rather than
-   enumerating every change. The releases before 1.3.0 are not on PyPI. A pre- or
-   post-release has no page of its own: the page of the final release that follows
-   it includes it, so 1.3.0.post1 to 1.3.0.post3 go on 1.4.0's.
+   enumerating every change. Every release from 1.0.0 is on PyPI, as are 0.1.0rc1
+   to 0.1.0rc3, pre-releases that no tag or GitHub Release marks, dated by their
+   upload. A pre- or post-release has no page of its own: the page of the final
+   release that follows it includes it, so 1.3.0.post1 to 1.3.0.post3 go on
+   1.4.0's.
 
 * **1.4.0** (unreleased) -- ``count=None`` for fresh text, warnings ahead of 2.0.0,
   bad counts and empty pools refused on the call, ``import lorem`` on 3.5, and one
