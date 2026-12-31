@@ -9,9 +9,9 @@
   release App's client id or its key, through :func:`guard_problems`: either way the
   run says which is missing and mints no token. Its fault rows break each half.
 
-:mod:`tests.project.test_ci_python_versions` drives the script itself. Every test
-reads :file:`.github/` with PyYAML, which the test legs do not install and the source
-distribution does not ship, so each skips there. Ported from DictDumper's.
+:mod:`tests.project.test_ci_python_versions` and :mod:`tests.project.test_update_python_versions`
+drive the script itself. Every test reads :file:`.github/` with PyYAML, which the test legs do not
+install and the source distribution does not ship, so each skips there. Ported from DictDumper's.
 
 """
 
