@@ -12,6 +12,7 @@ import typing
 import unittest
 
 import lorem
+from tests._tiers import shown
 
 #: The public names, in :data:`lorem.__all__`'s order.
 PUBLIC = ['LoremGenerator', 'word', 'sentence', 'paragraph', 'get_word', 'get_sentence', 'get_paragraph']
@@ -69,7 +70,7 @@ class TestPython35Syntax(unittest.TestCase):
         for base, _, files in os.walk(os.path.join(ROOT, 'tests')):
             paths.extend(os.path.join(base, name) for name in files if name.endswith('.py'))
         for path in paths:
-            with self.subTest(path=os.path.relpath(path, ROOT)):
+            with self.subTest(path=shown(path)):
                 with open(path, 'rb') as file:
                     tokens = [token for token in tokenize.tokenize(file.readline)
                               if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT)]

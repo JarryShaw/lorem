@@ -61,9 +61,27 @@ class InvalidTierError(ValueError):
     """A test module's ``__tier__`` is not one module-level string literal naming a tier."""
 
 
+def _inside(path, directory):
+    """``path`` relative to ``directory``, or None where it is not inside it: outside it, or on another drive, where
+    :func:`os.path.relpath` raises :exc:`ValueError` on Windows."""
+    try:
+        found = os.path.relpath(os.path.abspath(path), os.path.abspath(directory))
+    except ValueError:
+        return None
+    return None if found == os.pardir or found.startswith(os.pardir + os.sep) else found
+
+
 def relative(path):
-    """``path`` relative to :data:`ROOT`, with ``/`` separators."""
-    return os.path.relpath(os.path.abspath(path), ROOT).replace(os.sep, '/')
+    """``path`` relative to :data:`ROOT`, with ``/`` separators, or None where it is not under :data:`ROOT`."""
+    found = _inside(path, ROOT)
+    return None if found is None else found.replace(os.sep, '/')
+
+
+def shown(path):
+    """``path`` as a message names it: :func:`relative` where it is under :data:`ROOT`, else absolute, with ``/``
+    separators either way."""
+    found = relative(path)
+    return os.path.abspath(path).replace(os.sep, '/') if found is None else found
 
 
 def _read(path):
@@ -113,7 +131,7 @@ def declared_tier(path):
     source = _read(path)
     if MARKER not in source:
         return None
-    where = relative(path)
+    where = shown(path)
     try:
         tree = ast.parse(source, filename=path)
     except (SyntaxError, ValueError):
@@ -129,9 +147,9 @@ def declared_tier(path):
     node = top[0].value
     value = _string(node) if node is not None else None
     if value not in TIERS:
-        shown = 'nothing' if node is None else repr(value) if value is not None else 'a ' + type(node).__name__
+        given = 'nothing' if node is None else repr(value) if value is not None else 'a ' + type(node).__name__
         raise InvalidTierError('{}:{}: {} is set to {}, not one of the string literals {}'.format(
-            where, top[0].lineno, MARKER, shown, ', '.join(map(repr, TIERS))))
+            where, top[0].lineno, MARKER, given, ', '.join(map(repr, TIERS))))
     return value
 
 
@@ -237,51 +255,61 @@ def tier_modules(tier, start=None):
     return [path for path in test_modules(start) if module_tier(path) == tier]
 
 
-def _module_file(name):
-    """The file of the module dotted ``name`` under :data:`ROOT`, or None where there is none."""
-    base = os.path.join(ROOT, *name.split('.'))
-    for path in (base + '.py', os.path.join(base, '__init__.py')):
-        if os.path.isfile(path):
-            return path
-    return None
+def _module_files(base, parts):
+    """The file of each module on the way to the dotted name ``parts`` under the directory ``base``, ``base``'s own
+    ``__init__.py`` first."""
+    found = []
+    for end in range(len(parts) + 1):
+        stem = os.path.join(base, *parts[:end])
+        for path in ((stem + '.py',) if end else ()) + (os.path.join(stem, '__init__.py'),):
+            if os.path.isfile(path):
+                found.append(os.path.abspath(path))
+                break
+    return found
 
 
 def _module_name(path):
-    name = os.path.splitext(relative(path))[0].replace('/', '.')
+    """The dotted name the module at ``path`` imports as: from :data:`ROOT`, discovery's top-level directory, where
+    it is under it, and otherwise from the top of its own packages."""
+    found = relative(path)
+    if found is None:
+        directory, found = os.path.split(os.path.abspath(path))
+        while os.path.isfile(os.path.join(directory, '__init__.py')):
+            directory, package = os.path.split(directory)
+            if not package:  # a drive's or the file system's root
+                break
+            found = package + '/' + found
+    name = os.path.splitext(found)[0].replace('/', '.')
     return name[:-len('.__init__')] if name.endswith('.__init__') else name
 
 
 def imported(path):
     """The files under :data:`TESTS` the module at ``path`` imports, by an ``import`` or ``from`` anywhere in it,
-    with the ``__init__.py`` of each package on the way."""
+    with the ``__init__.py`` of each package on the way: an absolute import from :data:`ROOT`, as the suite imports
+    it, and a relative one from the module's own package."""
     tree = ast.parse(_read(path), filename=path)
-    package = _module_name(path) if os.path.basename(path) == '__init__.py' else _module_name(path).rpartition('.')[0]
-    names = []
+    found = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            names.extend(alias.name for alias in node.names)
+            for alias in node.names:
+                found.update(_module_files(ROOT, alias.name.split('.')))
         elif isinstance(node, ast.ImportFrom):
-            base = node.module or ''
+            base, parts = ROOT, node.module.split('.') if node.module else []
             if node.level:
-                parts = package.split('.')
-                parent = '.'.join(parts[:len(parts) - node.level + 1])
-                base = parent + '.' + base if base else parent
-            names.append(base)
-            names.extend(base + '.' + alias.name for alias in node.names if alias.name != '*')
-    found = set()
-    for name in names:
-        parts = name.split('.')
-        for end in range(1, len(parts) + 1):
-            module = _module_file('.'.join(parts[:end]))
-            if module is not None and os.path.abspath(module).startswith(TESTS + os.sep):
-                found.add(os.path.abspath(module))
-    return found
+                base = os.path.dirname(os.path.abspath(path))
+                for _ in range(node.level - 1):
+                    base = os.path.dirname(base)
+            found.update(_module_files(base, parts))
+            for alias in node.names:
+                if alias.name != '*':
+                    found.update(_module_files(base, parts + [alias.name]))
+    return {module for module in found if _inside(module, TESTS) is not None}
 
 
 def every_leg():
-    """What a leg running the ``ALL`` tier alone imports from :file:`tests/`, as sorted paths relative to
-    :data:`ROOT`: each ``ALL`` module, the hook and this module, and what they import, transitively, with the
-    ``__init__.py`` of each package on the way."""
+    """What a leg running the ``ALL`` tier alone imports from :file:`tests/`, sorted, each as :func:`shown` names it:
+    each ``ALL`` module, the hook and this module, and what they import, transitively, with the ``__init__.py`` of
+    each package on the way."""
     todo = [os.path.join(TESTS, '__init__.py'), os.path.join(TESTS, '_tiers.py')] + tier_modules(TIER_ALL)
     seen = set()
     while todo:
@@ -290,11 +318,10 @@ def every_leg():
             seen.add(path)
             todo.extend(imported(path))
             directory = os.path.dirname(path)
-            while ((directory == TESTS or directory.startswith(TESTS + os.sep))
-                   and os.path.isfile(os.path.join(directory, '__init__.py'))):
+            while _inside(directory, TESTS) is not None and os.path.isfile(os.path.join(directory, '__init__.py')):
                 todo.append(os.path.join(directory, '__init__.py'))
                 directory = os.path.dirname(directory)
-    return sorted(relative(path) for path in seen)
+    return sorted(shown(path) for path in seen)
 
 
 def selected(environ=None):

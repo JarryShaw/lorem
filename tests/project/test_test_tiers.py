@@ -4,6 +4,9 @@
 * :class:`TestTheMarker` -- a module states its tier with one module-level ``__tier__``, ``'ALL'`` or ``'LATEST'``,
   under a ``#: Test tier (#172):`` reason, read by AST or, where this Python cannot parse the module, by its
   text. Anything else fails, no marker is ``LATEST``, and a module comparing the interpreter states its tier.
+* :class:`TestAPathOffTheRoot` -- a module outside :data:`ROOT`, or on another drive, as a Windows runner's
+  temporary directory is: :func:`~tests._tiers.relative` is None, a message names it whole, and its module name
+  and imports are its own.
 * :class:`TestTheSuite` -- the tiers partition the suite: the package tests are ``ALL``, those under
   :file:`tests/project/` ``LATEST`` but :data:`PROJECT_ALL`, and an ``ALL`` module imports no ``LATEST`` one.
 * :class:`TestTheHook` -- ``unittest discover -s tests -t .`` calls each package's hook, which loads every module
@@ -24,6 +27,7 @@ __tier__ = 'ALL'
 
 import ast
 import importlib.util
+import ntpath
 import os
 import re
 import shutil
@@ -71,6 +75,46 @@ class Test(unittest.TestCase):
 BROKEN = 'def broken(:\n'
 
 needs_makefile = unittest.skipUnless(os.path.isfile(MAKEFILE), 'the sdist ships no Makefile')
+#: :func:`os.path.relpath` and :func:`os.path.commonpath` themselves, before a test patches them.
+RELPATH, COMMONPATH = os.path.relpath, os.path.commonpath
+
+
+def under_root(path):
+    """Whether ``path`` is :data:`ROOT` or inside it, by its text: :func:`os.path.commonpath` raises on two drives."""
+    full, root = os.path.normcase(os.path.abspath(path)), os.path.normcase(ROOT)
+    return full == root or full.startswith(root + os.sep)
+
+
+def drive(path):
+    """The drive ``path`` is on as a Windows runner has it: ``D:``, the checkout's, under :data:`ROOT`, and ``C:``,
+    the temporary directory's, anywhere else."""
+    return 'D:' if under_root(path) else 'C:'
+
+
+def on_another_drive(path, start=os.curdir):
+    """:func:`os.path.relpath` as a Windows runner has it, where ntpath raises for two drives."""
+    drives = [drive(name) for name in (path, start)]
+    if drives[0] != drives[1]:
+        raise ValueError('path is on mount {!r}, start on mount {!r}'.format(*drives))
+    return RELPATH(path, start)
+
+
+def common_on_one_drive(paths):
+    """:func:`os.path.commonpath` as a Windows runner has it, where ntpath raises for two drives."""
+    if len({drive(path) for path in paths}) > 1:
+        raise ValueError("Paths don't have the same drive")
+    return COMMONPATH(paths)
+
+
+class WindowsOs(object):
+    """:mod:`os` as Windows has it, for the path functions of :mod:`tests._tiers`: :mod:`ntpath` and its
+    separators, and :mod:`os` for the rest."""
+
+    path = ntpath
+    sep, altsep, pardir, curdir = ntpath.sep, ntpath.altsep, ntpath.pardir, ntpath.curdir
+
+    def __getattr__(self, name):
+        return getattr(os, name)
 
 
 def write(root, name, text):
@@ -189,6 +233,111 @@ class TestTheMarker(unittest.TestCase):
                 with self.subTest(module=module):
                     self.assertIsNotNone(_tiers.declared_tier(path), '{} compares the interpreter; state its tier '
                                                                      'with __tier__'.format(module))
+
+
+class TestAPathOffTheRoot(unittest.TestCase):
+    """A module outside :data:`ROOT`, checked as this file system has it and as on another drive (#181)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='lorem-181-')
+        self.addCleanup(tmp.cleanup)
+        self.tmp = os.path.realpath(tmp.name)
+        if under_root(self.tmp):
+            self.skipTest('the temporary directory is under the checkout')
+
+    def each_drive(self, check):
+        for label, relpath, commonpath in (('outside the root', RELPATH, COMMONPATH),
+                                           ('on another drive', on_another_drive, common_on_one_drive)):
+            with self.subTest(drive=label), mock.patch.multiple('os.path', relpath=relpath, commonpath=commonpath):
+                check()
+
+    def test_it_has_no_relative_path_and_shows_whole(self):
+        probe = write(self.tmp, 'tests/test_probe.py', '')
+        inside = os.path.join(ROOT, 'tests', '_tiers.py')
+
+        def check():
+            self.assertIsNone(_tiers.relative(probe))
+            self.assertIsNone(_tiers.relative(ROOT + '-other' + os.sep + 'test_probe.py'))
+            self.assertEqual(_tiers.shown(probe), os.path.abspath(probe).replace(os.sep, '/'))
+            self.assertEqual((_tiers.relative(inside), _tiers.shown(inside)), ('tests/_tiers.py', 'tests/_tiers.py'))
+        self.each_drive(check)
+
+    def test_its_marker_reads_and_a_bad_one_names_it(self):
+        good = write(self.tmp, 'tests/test_good.py', "#: Test tier (#172): a probe.\n__tier__ = 'ALL'\n")
+        bad = write(self.tmp, 'tests/test_bad.py', "__tier__ = 'PERIODIC'\n")
+        unparsed = write(self.tmp, 'tests/test_unparsed.py', "__tier__ = 'all'\n" + BROKEN)
+
+        def check():
+            self.assertEqual((_tiers.module_tier(good), _tiers.reason(good)), ('ALL', 'a probe.'))
+            for path in (bad, unparsed):
+                with self.assertRaises(_tiers.InvalidTierError) as caught:
+                    _tiers.declared_tier(path)
+                self.assertIn(os.path.abspath(path).replace(os.sep, '/') + ':1: ', str(caught.exception))
+        self.each_drive(check)
+
+    def test_its_module_name_is_its_own(self):
+        init = write(self.tmp, 'tests/__init__.py', '')
+        probe = write(self.tmp, 'tests/test_probe.py', '')
+        alone = write(self.tmp, 'test_alone.py', '')
+
+        def check():
+            self.assertEqual([_tiers._module_name(path) for path in (probe, init, alone)],
+                             ['tests.test_probe', 'tests', 'test_alone'])
+            self.assertEqual(_tiers._module_name(os.path.join(ROOT, 'tests', 'project', 'test_test_tiers.py')),
+                             'tests.project.test_test_tiers')
+        self.each_drive(check)
+
+    def test_its_relative_import_is_its_own_package(self):
+        """``from . import _tiers`` there is its own ``tests/_tiers.py``, outside :data:`~tests._tiers.TESTS`, not
+        this tree's."""
+        write(self.tmp, 'tests/__init__.py', '')
+        write(self.tmp, 'tests/_tiers.py', '')
+        probe = write(self.tmp, 'tests/test_probe.py', 'from . import _tiers\nimport tests.project\n')
+
+        def check():
+            self.assertEqual(_tiers.imported(probe), {os.path.join(_tiers.TESTS, '__init__.py'),
+                                                      os.path.join(_tiers.TESTS, 'project', '__init__.py')})
+        self.each_drive(check)
+
+
+class TestWindowsPaths(unittest.TestCase):
+    """The path functions of :mod:`tests._tiers` with :mod:`os.path` swapped for :mod:`ntpath`, on a virtual ``C:``
+    and ``D:``: no stand-in for one call, so a call that raises on two drives cannot hide behind it (#181)."""
+
+    ROOT = 'D:\\lorem-181-virtual\\lorem'
+
+    def setUp(self):
+        for name, value in (('os', WindowsOs()), ('ROOT', self.ROOT), ('TESTS', ntpath.join(self.ROOT, 'tests'))):
+            patcher = mock.patch.object(_tiers, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_path_under_the_root_is_relative_to_it(self):
+        # Windows compares a path without case, and takes either separator.
+        for path in (self.ROOT + '\\tests\\project\\test_probe.py',
+                     'd:\\LOREM-181-virtual\\Lorem\\tests/project\\test_probe.py'):
+            with self.subTest(path=path):
+                self.assertEqual((_tiers.relative(path), _tiers.shown(path)), ('tests/project/test_probe.py',) * 2)
+                self.assertEqual(_tiers._module_name(path), 'tests.project.test_probe')
+        self.assertEqual(_tiers._inside(_tiers.TESTS, _tiers.TESTS), '.')
+
+    def test_a_path_on_another_drive_or_beside_the_root_is_not(self):
+        other = 'C:\\lorem-181-virtual\\Temp\\tests\\test_probe.py'
+        with self.assertRaises(ValueError):  # what the runner hit
+            ntpath.relpath(other, self.ROOT)
+        for path in (other, self.ROOT + '-other\\tests\\test_probe.py'):
+            with self.subTest(path=path):
+                self.assertIsNone(_tiers.relative(path))
+                self.assertIsNone(_tiers._inside(path, _tiers.TESTS))
+                self.assertEqual(_tiers.shown(path), path.replace('\\', '/'))
+                self.assertEqual(_tiers._module_name(path), 'test_probe')
+
+    def test_the_drive_model_reads_a_drive_by_text(self):
+        """:class:`TestAPathOffTheRoot`'s stand-ins tell the drives apart without a call that raises on two."""
+        with mock.patch.multiple(sys.modules[__name__], os=WindowsOs(), ROOT=self.ROOT):
+            self.assertEqual([drive(path) for path in (self.ROOT, self.ROOT + '\\tests\\test_probe.py',
+                                                       'C:\\lorem-181-virtual\\Temp', self.ROOT + '-other')],
+                             ['D:', 'D:', 'C:', 'C:'])
 
 
 class TestTheSuite(unittest.TestCase):
