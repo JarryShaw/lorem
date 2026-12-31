@@ -15,7 +15,9 @@ House Conventions
    * :ref:`process` -- the repository rather than any of its code;
    * :ref:`documentation` -- the prose itself, on these pages and in the API
      reference, rather than any code at all;
-   * :ref:`test-coverage` -- what the test suite has to prove.
+   * :ref:`test-coverage` -- what the test suite has to prove;
+   * :ref:`public-signatures` -- how a public function or class of :mod:`lorem`
+     takes its arguments.
 
    **A ruling that stays in its thread is a ruling that gets rediscovered.** So a
    question answered in a way the code cannot express on its own -- a
@@ -28,3 +30,4 @@ House Conventions
    process
    documentation
    test-coverage
+   public-signatures

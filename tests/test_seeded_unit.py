@@ -22,7 +22,8 @@ islice = itertools.islice
 def generate() -> List[str]:
     """Call each :class:`lorem.LoremGenerator` method."""
     gen = lorem.LoremGenerator(pool=('p', 'q', 'r'), dupe=2)
-    return [gen.gen_word(), gen.gen_sentence((0, 1), (2, 3)), gen.gen_paragraph((0, 1), (1, 2), (2, 2))]
+    return [gen.gen_word(), gen.gen_sentence(comma=(0, 1), word_range=(2, 3)),
+            gen.gen_paragraph(comma=(0, 1), word_range=(1, 2), sentence_range=(2, 2))]
 
 
 #: Representative calls of every public function.

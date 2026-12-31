@@ -74,12 +74,16 @@ The :mod:`lorem` module provides two different ways for getting random paragraph
                     pool=_TEXT) -> str
 
 """
+import functools
+import inspect
 import itertools
 import operator
 import os
 import random
+import warnings
 from collections.abc import Sized
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple, Union
+from typing import (Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple, TypeVar, Union,
+                    cast)
 
 __all__ = [
     'LoremGenerator',
@@ -98,6 +102,9 @@ _TEXT = ('ad', 'adipiscing', 'aliqua', 'aliquip', 'amet', 'anim', 'aute', 'cillu
          'laborum', 'lorem', 'magna', 'minim', 'mollit', 'nisi', 'non', 'nostrud', 'nulla',
          'occaecat', 'officia', 'pariatur', 'proident', 'qui', 'quis', 'reprehenderit', 'sed',
          'sint', 'sit', 'sunt', 'tempor', 'ullamco', 'ut', 'velit', 'veniam', 'voluptate')
+
+#: A function or method :func:`_deprecate_positional` wraps.
+_F = TypeVar('_F', bound=Callable[..., Any])
 
 
 def _random_cycle(iterable: Iterable[Any]) -> Iterator[Any]:
@@ -148,6 +155,37 @@ def _check_pool(pool: Iterable[str]) -> None:
         raise ValueError('pool must hold at least one word')
 
 
+def _deprecate_positional(keep: int = 1) -> Callable[[_F], _F]:
+    """Warn with :exc:`DeprecationWarning` when a call passes a parameter after the first ``keep`` by position.
+
+    ``keep`` counts ``self`` and the primary input. The wrapper keeps the function's signature, for
+    :func:`inspect.signature` through ``__wrapped__`` and for a type checker through ``_F``, so the deprecation is
+    runtime-only (:issue:`179`). The warning is attributed to the caller, so it names the line to change, and only
+    a call that binds warns, so one raising :exc:`TypeError` raises it alone, even under ``-W error``.
+
+    """
+    def decorate(func: _F) -> _F:
+        signature = inspect.signature(func)
+        params = list(signature.parameters)
+        name = '{}.{}()'.format(func.__module__, func.__qualname__.replace('.__init__', ''))
+
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            names = params[keep:len(args)]
+            if names:
+                try:
+                    signature.bind(*args, **kwargs)
+                except TypeError:
+                    pass  # func raises it, unwarned
+                else:
+                    warnings.warn('passing {} to {} by position is deprecated; lorem 2.0.0 makes {} keyword-only'
+                                  .format(', '.join(map(repr, names)), name, 'it' if len(names) == 1 else 'them'),
+                                  DeprecationWarning, stacklevel=2)
+            return func(*args, **kwargs)
+        return cast(_F, wrapper)
+    return decorate
+
+
 class LoremGenerator:
     """Generate random words.
 
@@ -157,6 +195,10 @@ class LoremGenerator:
 
     .. versionadded:: 1.2.0
 
+    .. deprecated:: 1.4.0
+
+       Passing ``dupe`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes it keyword-only.
+
     """
 
     @property
@@ -164,6 +206,7 @@ class LoremGenerator:
         """Return the current random word pool."""
         return self._pool
 
+    @_deprecate_positional(keep=2)
     def __init__(self, pool: Iterable[str] = _TEXT, dupe: int = 1) -> None:
         self._text = pool
         self._pool = self._gen_pool(dupe)
@@ -189,6 +232,7 @@ class LoremGenerator:
                 yield text
             random.shuffle(pool)
 
+    @_deprecate_positional()
     def gen_word(self,  # pylint: disable=dangerous-default-value
                  func: Optional[Union[str, Callable[..., str]]] = None,
                  args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {}) -> str:
@@ -210,6 +254,11 @@ class LoremGenerator:
 
            Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
 
+        .. deprecated:: 1.4.0
+
+           Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 2.0.0
+           makes them keyword-only.
+
         """
         try:
             text = next(self.pool)
@@ -222,13 +271,15 @@ class LoremGenerator:
                 text = func(text, *args, **kwargs)
         return text
 
+    @_deprecate_positional()
     def gen_sentence(self, comma: Tuple[int, int],
                      word_range: Tuple[int, int]) -> str:
         """Generate random sentence.
 
         Args:
-            comma: Random range for number of commas. The function will use :func:`random.randint`
-                to choose a random integer as the number of commas.
+            comma: Random range for the most commas a sentence takes. The function will use
+                :func:`random.randint` to choose that number, then add each comma, and the clause after it,
+                with even odds, ending the sentence at the first it does not add.
             word_range: Random range for number of words in each comma-separated clause of a sentence. The
                 function will use :func:`random.randint` to choose a random integer as the number of words.
 
@@ -241,6 +292,11 @@ class LoremGenerator:
         .. versionchanged:: 1.4.0
 
            Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
+
+        .. deprecated:: 1.4.0
+
+           Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes
+           them keyword-only.
 
         """
         text = self.gen_word(func='capitalize')
@@ -257,14 +313,16 @@ class LoremGenerator:
             break
         return text + '.'
 
+    @_deprecate_positional()
     def gen_paragraph(self, comma: Tuple[int, int],
                       word_range: Tuple[int, int],
                       sentence_range: Tuple[int, int]) -> str:
         """Generate random paragraph.
 
         Args:
-            comma: Random range for number of commas. The function will use :func:`random.randint`
-                to choose a random integer as the number of commas.
+            comma: Random range for the most commas a sentence takes. The function will use
+                :func:`random.randint` to choose that number, then add each comma, and the clause after it,
+                with even odds, ending the sentence at the first it does not add.
             word_range: Random range for number of words in each comma-separated clause of a sentence. The
                 function will use :func:`random.randint` to choose a random integer as the number of words.
             sentence_range: Random range for number of sentences in each paragraph. The function
@@ -280,6 +338,11 @@ class LoremGenerator:
 
            Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
 
+        .. deprecated:: 1.4.0
+
+           Passing ``comma``, ``word_range`` or ``sentence_range`` by position emits a
+           :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
+
         """
         text = self.gen_sentence(comma=comma, word_range=word_range)
         for _ in range(random.randint(*sentence_range) - 1):  # nosec: B311 # filler text, not security
@@ -287,6 +350,7 @@ class LoremGenerator:
         return text
 
 
+@_deprecate_positional()
 # pylint: disable-next=dangerous-default-value
 def word(count: int = 1, func: Optional[Union[str, Callable[..., str]]] = None,
          args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {}, *,
@@ -337,6 +401,11 @@ def word(count: int = 1, func: Optional[Union[str, Callable[..., str]]] = None,
        Raises on the call for either (on iteration for an empty unsized ``pool``), where iterating
        raised :exc:`TypeError` or :exc:`RuntimeError`.
 
+    .. deprecated:: 1.4.0
+
+       Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes
+       them keyword-only.
+
     """
     count = _count(count)
     if count > 0:
@@ -350,6 +419,7 @@ def word(count: int = 1, func: Optional[Union[str, Callable[..., str]]] = None,
     return generate()
 
 
+@_deprecate_positional()
 def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
              word_range: Tuple[int, int] = (4, 8), *,
              pool: Iterable[str] = _TEXT) -> Iterator[str]:
@@ -363,8 +433,9 @@ def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
 
     Args:
         count: Number of random sentences generated before they repeat.
-        comma: Random range for number of commas. The function will use :func:`random.randint`
-            to choose a random integer as the number of commas.
+        comma: Random range for the most commas a sentence takes. The function will use
+            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
+            with even odds, ending the sentence at the first it does not add.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words.
         pool: List of words to be used as random word pool.
@@ -395,6 +466,11 @@ def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
        Raises on the call for either (on iteration for an empty unsized ``pool``), where iterating
        hung or raised :exc:`TypeError` or :exc:`RuntimeError`.
 
+    .. deprecated:: 1.4.0
+
+       Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes them
+       keyword-only.
+
     """
     count = _count(count, 1)
     _check_pool(pool)
@@ -406,6 +482,7 @@ def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
     return generate()
 
 
+@_deprecate_positional()
 def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
               word_range: Tuple[int, int] = (4, 8),
               sentence_range: Tuple[int, int] = (5, 10), *,
@@ -424,8 +501,9 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
 
     Args:
         count: Number of random paragraphs generated before they repeat.
-        comma: Random range for number of commas. The function will use :func:`random.randint`
-            to choose a random integer as the number of commas.
+        comma: Random range for the most commas a sentence takes. The function will use
+            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
+            with even odds, ending the sentence at the first it does not add.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words.
         sentence_range: Random range for number of sentences in each paragraph. The function
@@ -462,6 +540,11 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
        that draws a number that leaves no words (zero, or one negative) raises :exc:`ValueError`, not
        :exc:`RuntimeError`.
 
+    .. deprecated:: 1.4.0
+
+       Passing ``comma``, ``word_range`` or ``sentence_range`` by position emits a
+       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
+
     """
     count = _count(count, 1)
     _check_pool(pool)
@@ -479,6 +562,7 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
     return generate()
 
 
+@_deprecate_positional()
 # pylint: disable-next=dangerous-default-value
 def get_word(count: Union[int, Tuple[int, int]] = 1,
              sep: str = ' ',
@@ -535,11 +619,17 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
        string or list raised :exc:`ValueError` from :func:`itertools.islice`, and :exc:`ValueError`
        for an empty ``pool``, not :exc:`RuntimeError`.
 
+    .. deprecated:: 1.4.0
+
+       Passing ``sep``, ``func``, ``args``, ``kwargs`` or ``pool`` by position emits a
+       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
+
     """
     count = _draw_count(count)
-    return sep.join(itertools.islice(word(count, func, args, kwargs, pool=pool), count))
+    return sep.join(itertools.islice(word(count=count, func=func, args=args, kwargs=kwargs, pool=pool), count))
 
 
+@_deprecate_positional()
 def get_sentence(count: Union[int, Tuple[int, int]] = 1,
                  sep: str = ' ',
                  comma: Tuple[int, int] = (0, 2),
@@ -558,8 +648,9 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
             2-element tuple of :obj:`int`, the function will use :func:`random.randint` to
             choose a random integer as the number of random sentences.
         sep: Separator between each sentence.
-        comma: Random range for number of commas. The function will use :func:`random.randint`
-            to choose a random integer as the number of commas.
+        comma: Random range for the most commas a sentence takes. The function will use
+            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
+            with even odds, ending the sentence at the first it does not add.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words.
         pool: List of words to be used as random word pool.
@@ -586,13 +677,19 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
        string or list raised :exc:`ValueError` from :func:`itertools.islice`, and :exc:`ValueError`
        for an empty ``pool``, not :exc:`RuntimeError`.
 
+    .. deprecated:: 1.4.0
+
+       Passing ``sep``, ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0
+       makes them keyword-only.
+
     """
     count = _draw_count(count)
     if not count:
         return sep.join(())
-    return sep.join(itertools.islice(sentence(count, comma, word_range, pool=pool), count))
+    return sep.join(itertools.islice(sentence(count=count, comma=comma, word_range=word_range, pool=pool), count))
 
 
+@_deprecate_positional()
 def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
                   sep: str = os.linesep,
                   comma: Tuple[int, int] = (0, 2),
@@ -617,8 +714,9 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
             a random integer as the number of random paragraphs.
         sep: Separator between each paragraph. The default value is OS-dependent as :data:`os.linesep`
             (``\r\n`` on Windows, ``\n`` on POSIX).
-        comma: Random range for number of commas. The function will use :func:`random.randint` to choose
-            a random integer as the number of commas.
+        comma: Random range for the most commas a sentence takes. The function will use
+            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
+            with even odds, ending the sentence at the first it does not add.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words.
         sentence_range: Random range for number of sentences in each paragraph. The function will use
@@ -651,8 +749,14 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
        a number that leaves no words (zero, or one negative) raises :exc:`ValueError`, not
        :exc:`RuntimeError`.
 
+    .. deprecated:: 1.4.0
+
+       Passing ``sep``, ``comma``, ``word_range`` or ``sentence_range`` by position emits a
+       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
+
     """
     count = _draw_count(count)
     if not count:
         return sep.join(())
-    return sep.join(itertools.islice(paragraph(count, comma, word_range, sentence_range, pool=pool), count))
+    return sep.join(itertools.islice(paragraph(count=count, comma=comma, word_range=word_range,
+                                               sentence_range=sentence_range, pool=pool), count))

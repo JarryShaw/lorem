@@ -44,9 +44,11 @@ MODULE = re.compile(r'^\.\. +(?:py:)?(?:module|currentmodule|automodule):: +(\S+
 #: An autodoc directive, capturing its kind and the name it documents.
 AUTO = re.compile(r'^\.\. +(?:py:)?auto(\w+):: +(\S+)', re.M)
 #: An autodoc directive whose content opens with a version note.
-AUTO_NOTE = re.compile(r'^\.\. +(?:py:)?auto\w+::[^\n]*\n(?:[ \t]+:[^\n]*\n)*[ \t]*\n[ \t]+\.\. +version', re.M)
+AUTO_NOTE = re.compile(r'^\.\. +(?:py:)?auto\w+::[^\n]*\n(?:[ \t]+:[^\n]*\n)*[ \t]*\n'
+                       r'[ \t]+\.\. +(?:version|deprecated)', re.M)
 #: A version note, capturing its version.
-VERSION_NOTE = re.compile(r'^[ \t]*\.\. +version(?:added|changed|deprecated|removed):: +(\d+(?:\.\d+)*)', re.M)
+VERSION_NOTE = re.compile(r'^[ \t]*\.\. +(?:version(?:added|changed|deprecated|removed)|deprecated):: +(\d+(?:\.\d+)*)',
+                          re.M)
 #: A ``.. mermaid::`` block, capturing its options and its indented body.
 MERMAID = re.compile(r'^\.\. mermaid::[ \t]*\n((?:[ \t]+:[^\n]*\n)*)((?:[ \t]*\n|[ \t]+[^\n]*\n)+)', re.M)
 #: A diagram's leading front matter, capturing its YAML.
