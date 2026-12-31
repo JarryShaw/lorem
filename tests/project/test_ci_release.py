@@ -14,7 +14,8 @@ its commit, and the release credentials reach only the jobs naming their environ
 * :class:`TestWhatItShips`: one ``py3-none-any`` wheel and the source distribution, built once on ``latest``, and
   one ``noarch`` conda package, built once, installed on each platform before ``conda`` uploads it.
 * :class:`TestRetired`: no step pushes a branch, force-pushes or deletes a tag or a release, and nothing reads the
-  ``LOREM`` personal token, imports ``pkg_resources`` or uses a retired action.
+  ``LOREM`` personal token, imports ``pkg_resources`` or uses a retired action, or any owner's push or changelog
+  action.
 * :class:`TestHardening`: commit pins, token scopes, caps, no ``run:`` splicing an expression, and one run per tag
   or on ``main``, never cancelled.
 * :class:`TestTheSteps` runs the inline steps under ``bash`` on scratch trees, and checks that each script step
@@ -777,6 +778,13 @@ class TestRetired(unittest.TestCase):
                     self.assertNotRegex(str(found.get('run', '')), r'git\s+push|--force|\bgit\s+tag\b|--delete')
                     self.assertNotRegex(str(found.get('run', '')), r'\bgh\s+release\s+delete|\bgit\s+push\s+:')
 
+    def test_no_step_uses_a_push_or_changelog_action(self):
+        """Of any owner, not only the retired ones :data:`RETIRED` names."""
+        for job_id, job in jobs().items():
+            for found in job.get('steps', []):
+                with self.subTest(job=job_id, step=found.get('name')):
+                    self.assertNotRegex(str(found.get('uses', '')), r'github-push-action|generate-release-changelog')
+
     def test_no_retired_action_personal_token_or_pkg_resources(self):
         self.assertNotIn('cleanup', jobs())
         raw = text(NAME)
@@ -967,9 +975,25 @@ class TestTheSteps(unittest.TestCase):
         self.assertIn('Contents and Workflows read and write and is installed on this repository', message)
         self.assertNotIn('GITHUB_TOKEN', message)
 
+    def test_a_refused_release_with_github_token_names_the_apps_setup(self):
+        """The variable to set, and the environment and secret the mint step reads the App's key from (#131)."""
+        job = jobs()['github']
+        mint = next(found for found in job['steps'] if found.get('id') == 'app_token')
+        self.assertEqual(mint['with']['client-id'], '${{ vars.RELEASE_APP_CLIENT_ID }}')
+        key = re.fullmatch(r'\$\{\{ secrets\.(\w+) \}\}', mint['with']['private-key'])
+        self.assertIsNotNone(key, mint['with']['private-key'])
+        secret = key.group(1)
+        setup = ("set it to the release App's Client ID, and store the App's key as the {} environment's {} secret "
+                 '(#131).'.format(job['environment'], secret))
+        self.assertEqual((job['environment'], secret), ('github-release', 'RELEASE_APP_PRIVATE_KEY'))
+        for outcome in ('skipped', 'failure', ''):
+            with self.subTest(outcome=outcome):
+                self.assertIn('vars.RELEASE_APP_CLIENT_ID is unset: ' + setup, self.explain(outcome))
+        self.assertNotIn(setup, self.explain('success'))
+
     def test_a_refused_release_off_a_tag_push_names_the_tag_ruleset(self):
-        ruleset = ('a refusal citing repository rules is the release tags ruleset, which needs the release App as a '
-                   'bypass actor.')
+        ruleset = ('Off a tag push this creates v1.4.0 too, so a refusal citing repository rules is the release tags '
+                   'ruleset, which needs the release App as a bypass actor.')
         for outcome in ('success', 'skipped'):
             for event in ('workflow_dispatch', 'workflow_run'):
                 with self.subTest(outcome=outcome, event=event):
