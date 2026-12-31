@@ -27,10 +27,12 @@ repository's own text -- these pages, :file:`docs/source/conf.py`,
 :file:`.readthedocs.yaml` -- or drive a :file:`util/` script, or the packaging
 metadata. Those importing no :mod:`lorem` are pins, whose answer does not vary by
 interpreter. Each skips, naming the file, where the source distribution leaves out
-what it reads. Those reading a workflow need PyYAML, the isort check isort, and the
-bump-version and Get Version tests packaging, and each skips without its package, so
-CI runs them in Unit Tests' ``project-tests`` job, which installs all three
-(:ref:`project-pins`).
+what it reads. Those reading a workflow need PyYAML, the isort check isort, the
+bump-version and Get Version tests packaging, and the tests of the Sphinx build and of
+furo's and Jinja2's templates the pins of :file:`docs/requirements.txt`. Each skips
+without its package, so CI runs them in Unit Tests' ``project-tests`` job, which
+installs them all (:ref:`project-pins`), and a gate on any other package fails
+:file:`tests/project/test_dependency_gates.py` until its tables say what installs it.
 
 .. _test-tiers:
 

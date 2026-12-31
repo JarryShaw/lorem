@@ -125,7 +125,7 @@ class TestTheWorkflowShape(unittest.TestCase):
         project = self.jobs['project-tests']
         self.assertEqual(project['needs'], ['changes'])
         install, tests = project['steps'][-2:]
-        self.assertEqual(install['run'], 'python -m pip install PyYAML packaging isort')
+        self.assertEqual(install['run'], 'python -m pip install PyYAML packaging isort -r docs/requirements.txt')
         self.assertEqual(tests['run'],
                          'python util/cap_file_size.py python -m unittest discover -s tests/project -t . -v')
         self.assertEqual(self.jobs['gate']['steps'][-2]['run'], install['run'])
