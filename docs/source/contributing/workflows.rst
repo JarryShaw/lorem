@@ -415,7 +415,8 @@ Lint
 ----
 
 **Lint** runs the Python linters over :file:`lorem/`, vermin over what every test leg
-imports from :file:`tests/` too (:ref:`test-tiers`), then actionlint over the workflows, on every pull request into ``main`` or
+imports from :file:`tests/` too (:ref:`test-tiers`), then actionlint over the
+workflows, on every pull request into ``main`` or
 ``develop``, every Saturday and on dispatch. Each linter step runs its
 :file:`Makefile` target as ``make <target> RUN=``, so CI and a local run share its
 flags (:issue:`165`). Lint runs no isort:
