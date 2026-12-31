@@ -76,6 +76,12 @@ At a Glance
      - --
      - Mon 05:41
      - ``workflow_dispatch``
+   * - Issue and PR Kinds
+     - :file:`cron-issue-pr-kinds.yml`
+     - --
+     - --
+     - Mon 06:17
+     - ``workflow_dispatch``
    * - Milestone
      - :file:`milestone.yml`
      - --
@@ -135,16 +141,16 @@ deploy key or the release App's token, which starts runs where one raised with
 ``GITHUB_TOKEN`` would start none. Through the deploy key, Sync Develop's ``merge``
 pushes ``develop``, which starts the push runs of Unit Tests, Python Compatibility and
 CodeQL there. Through the App's token, Create Release publishes its ``release``
-(`Create Release`_), and the ``pr`` job of Sync Develop or Python Versions opens a
-pull request or moves its head. Its ``pull_request`` event starts its checks, the
-workflows `At a Glance`_ lists under ``pull_request``, and Milestone and Project
-Status through ``pull_request_target``.
+(`Create Release`_), and the ``pr`` job of Sync Develop, Python Versions or Issue and
+PR Kinds opens a pull request or moves its head. Its ``pull_request`` event starts
+its checks, the workflows `At a Glance`_ lists under ``pull_request``, and Milestone
+and Project Status through ``pull_request_target``.
 
 .. mermaid::
 
    flowchart TD
        accTitle: Runs one workflow starts in another
-       accDescr: Flowchart: a completed Unit Tests run starts Coverage Comment, CI Reports, GitHub Pages, Unit Tests Re-run and Create Release, and a completed Python Compatibility run starts CI Reports. Create Release's release starts Project Status on Release, which dispatches Project Status. Sync Develop's push of develop starts the push runs there, and the pull requests of Sync Develop and Python Versions start the pull-request checks, Milestone and Project Status.
+       accDescr: Flowchart: a completed Unit Tests run starts Coverage Comment, CI Reports, GitHub Pages, Unit Tests Re-run and Create Release, and a completed Python Compatibility run starts CI Reports. Create Release's release starts Project Status on Release, which dispatches Project Status. Sync Develop's push of develop starts the push runs there, and the pull requests of Sync Develop, Python Versions and Issue and PR Kinds start the pull-request checks, Milestone and Project Status.
 
        UT["Unit Tests"] ==>|"workflow_run"| CC["Coverage Comment"]
        UT ==>|"workflow_run"| CR["CI Reports"]
@@ -160,9 +166,11 @@ Status through ``pull_request_target``.
        PSR -->|"workflow_dispatch"| PS["Project Status"]
        PS ~~~ SD
        PS ~~~ PV
+       PS ~~~ IK
        SD["Sync Develop"] -->|"push"| DPR["Push runs on develop"]
        SD -->|"pull_request"| PRC["Pull-request checks,<br/>Milestone and Project Status"]
        PV["Python Versions"] -->|"pull_request"| PRC
+       IK["Issue and PR Kinds"] -->|"pull_request"| PRC
 
 ``workflow_run`` fires for every completion of the named workflow, whatever started
 it, and runs the default branch's copy of the downstream file. So each downstream job
@@ -184,9 +192,10 @@ Conda Dry Run -- only pull-request runs may be superseded.** GitHub cancels a
 *pending* run whenever a newer one joins its group, whatever ``cancel-in-progress``
 says, so a group shared by a branch's pushes would leave a pushed commit untested.
 They key a pull request's group on its ref and every other event's on its run id.
-Sync Develop, Stable Branch and Python Versions each keep one group, and GitHub
-Pages' ``deploy-pages`` and ``publish-pages`` jobs one per ref outside a dispatch, so
-a pending run or job there gives way to the next, which reads its branch afresh.
+Sync Develop, Stable Branch, Python Versions and Issue and PR Kinds each keep one
+group, and GitHub Pages' ``deploy-pages`` and ``publish-pages`` jobs one per ref
+outside a dispatch, so a pending run or job there gives way to the next, which reads
+its branch afresh.
 
 Only a pull request's runs are cancelled in progress, and of those only CodeQL's
 writes: a pull request's CodeQL upload is superseded along with its run. Lint's and
@@ -451,6 +460,29 @@ from ``main``, and it does so too where moving it would push a workflow file ``m
 changed since, which the App's token cannot push, closing its open pull request and
 opening a new one.
 
+Issue and PR Kinds
+------------------
+
+**Issue and PR Kinds** keeps :file:`tests/project/issue_pr_roles_fixtures/kinds.json`
+current, the snapshot of the tracker
+:file:`tests/project/test_docs_issue_pr_roles_unit.py` checks each ``:issue:``,
+``:pr:`` and ``:discussion:`` role against (:issue:`167`,
+:doc:`conventions/documentation`). The snapshot records no Discussion, so a
+``:discussion:`` role fails on a number it records. Every Monday, or on dispatch, its
+``detect`` job runs ``python3 util/issue_pr_kinds.py --github-output`` on a checkout
+of ``develop``, which carries the tests, with a read-only token and no secret. It
+proposes nothing when the file is unchanged, or when the open pull request from
+``bot/issue-pr-kinds`` already holds it, so an unmerged proposal is not re-pushed
+every week. Otherwise ``pr``, on ``main`` with the release App configured, mints the
+App's token with contents and pull requests write and runs the script with
+``--publish`` after ``gh auth setup-git``: it commits the file on the ``develop``
+commit ``detect`` read, force-pushes ``bot/issue-pr-kinds``, and opens that branch's
+one pull request into ``develop`` if none is open. It never pushes ``develop`` or
+``main``, and the next proposal replaces a hand edit to the branch, so edit
+``develop`` instead. Where moving the branch would change a workflow file
+``develop`` changed since, which that token cannot push, it deletes the branch and
+pushes it afresh, which closes its open pull request, if any, and opens a new one.
+
 Milestone and Project Status
 ----------------------------
 
@@ -574,10 +606,10 @@ the first three over each file under :file:`.github/workflows/`:
 *  **No persisted token.** Each ``actions/checkout`` sets ``persist-credentials:
    false``, keeping the job's token out of :file:`.git/config`, where any later step
    could reuse it. Sync Develop's ``merge`` and Create Release's ``tag`` push through
-   the maintenance deploy key over ssh, which needs none. Python Versions' ``pr``
-   pushes with the release App's token after ``gh auth setup-git``, which makes
-   :program:`gh` git's credential helper, reading the token from ``GH_TOKEN`` rather
-   than from disk. Stable Branch's ``mirror`` and Sync Develop's ``pr`` move their
+   the maintenance deploy key over ssh, which needs none. Python Versions' and Issue
+   and PR Kinds' ``pr`` push with the release App's token after
+   ``gh auth setup-git``, which makes :program:`gh` git's credential helper, reading
+   the token from ``GH_TOKEN`` rather than from disk. Stable Branch's ``mirror`` and Sync Develop's ``pr`` move their
    branch through the API and push nothing.
 *  **A cap on every job.** Each job that runs steps sets ``timeout-minutes``, where
    GitHub's default is six hours. A job-level ``uses:`` cannot take one, so it calls
@@ -599,11 +631,11 @@ Deployment ``environment:``
 ---------------------------
 
 The jobs holding the release App's key declare the environment it is stored in:
-Python Versions' ``pr``, Sync Develop's ``pr`` and Stable Branch's ``mirror`` declare
-``environment: release-app``, and Create Release's ``github`` declares
-``github-release``, so the key reaches it only once the release is approved. Sync
-Develop's ``merge`` and Create Release's ``tag`` declare ``conda-tag``, for the deploy
-key they push with. GitHub gives an environment's secrets only to a job that names it.
+Python Versions' ``pr``, Issue and PR Kinds' ``pr``, Sync Develop's ``pr`` and
+Stable Branch's ``mirror`` declare ``environment: release-app``, and Create Release's
+``github`` declares ``github-release``, so the key reaches it only once the release is
+approved. Sync Develop's ``merge`` and Create Release's ``tag`` declare ``conda-tag``,
+for the deploy key they push with. GitHub gives an environment's secrets only to a job that names it.
 Where ``vars.RELEASE_APP_CLIENT_ID`` is unset, ``github`` spends ``GITHUB_TOKEN`` and
 the ``release-app`` jobs are skipped. A skipped job logs nothing, so a job that runs
 warns instead: the job each ``pr`` needs, from its ``Say why no pull request opens``
