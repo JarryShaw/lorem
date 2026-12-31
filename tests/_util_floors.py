@@ -1,0 +1,21 @@
+# -*- coding: utf-8 -*-
+"""The two floors of :file:`util/` (#182): lorem's own for the scripts a KTLO leg compiles, ``latest`` for the rest.
+
+Python Compatibility's ``Compile the util scripts`` compiles :data:`UTIL_FLOOR_SCRIPTS`
+on each KTLO leg, down to :data:`UTIL_FLOOR`, and the whole of :file:`util/` on a
+supported leg alone. Standard library only, and kept to Python 3.5, so an ``ALL``
+module may import it (#172).
+
+"""
+
+__all__ = ['UTIL_FLOOR', 'UTIL_FLOOR_SCRIPTS']
+
+#: The oldest Python a KTLO leg runs, the oldest version of :file:`.github/python-versions.toml`.
+UTIL_FLOOR = (3, 5)
+
+#: The :file:`util/` scripts held to :data:`UTIL_FLOOR`, each with what runs it on a KTLO leg.
+UTIL_FLOOR_SCRIPTS = {
+    'util/_actions.py': 'imported by util/leg_summary.py',
+    'util/cap_file_size.py': "the leg's Python, under the test command of unit-tests.yml's test-ktlo",
+    'util/leg_summary.py': "the leg's python3, in the KTLO summary of test-ktlo and of python-compatibility.yml",
+}

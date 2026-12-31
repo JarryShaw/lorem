@@ -18,9 +18,11 @@ import tempfile
 import unittest
 
 from tests._bash import bash_argv
+from tests._util_floors import UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
 # The readers, kept to Python 3.5 for the ALL modules, and re-exported for the modules importing them from here.
 from tests._workflow_files import (ROOT, WORKFLOWS, names, needs_tree, needs_yaml, steps, text,
                                    workflow, yaml)
+from tests.project.test_ci_python_versions import read_tiers
 
 TEST = 'python -m unittest discover -s tests -t . -v'
 COVERAGE = 'python -m coverage run --parallel-mode -m unittest discover -s tests -t .'
@@ -249,6 +251,20 @@ class CompatibilityTest(unittest.TestCase):
     def test_installs_the_wheel(self):
         install = next(step for step in steps(self.job) if step.get('id') == 'install')
         self.assertEqual(install['run'], 'python -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheel/*.whl')
+
+    def test_ktlo_compiles_the_floor_scripts(self):
+        """A KTLO leg compiles :data:`~tests._util_floors.UTIL_FLOOR_SCRIPTS`, and a supported leg all of util/."""
+        compile_util = next(step for step in steps(self.job) if step.get('id') == 'compile-util')
+        self.assertEqual(compile_util['run'].splitlines()[:5],
+                         ['if [ "$KTLO" = true ]; then', '  set -- ' + ' '.join(sorted(UTIL_FLOOR_SCRIPTS)), 'else',
+                          '  set -- util', 'fi'])
+        for script in UTIL_FLOOR_SCRIPTS:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, script)), script)
+
+    def test_the_floor_is_the_oldest_version(self):
+        """:data:`~tests._util_floors.UTIL_FLOOR` is the oldest CPython of .github/python-versions.toml."""
+        oldest = min(tuple(map(int, version.split('.'))) for version in read_tiers()[1]['cpython'])
+        self.assertEqual(UTIL_FLOOR, oldest)
 
 
 @needs_tree
