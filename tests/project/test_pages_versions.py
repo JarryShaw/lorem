@@ -13,6 +13,17 @@ Ported from DictDumper's :file:`tests/project/test_pages_versions.py` (DictDumpe
   ``make -C docs html``'s, gets the redirects in the folder the publish cleans and
   deploys. :class:`TestTheSite` checks the script names :file:`docs/source/conf.py`'s
   sites, and that no page of the build takes a redirect's path.
+* :class:`TestTheWorkflow` evaluates the workflow per event (#137): no push triggers
+  it, only a Unit Tests verdict for the commit built publishes, only the publish
+  writes, the build reads no secret or token, and one target publishes the build
+  it downloads.
+* :class:`TestTheNewerBuildCheck` runs ``Check gh-pages holds no newer build``
+  against a stand-in ``gh`` applying the step's ``--jq`` with ``jq``: only a build
+  behind the one gh-pages holds skips the publish.
+* :class:`TestTheConf` runs the statements of :file:`docs/source/conf.py` that
+  follow the host, and checks the sidebar against furo's own where furo is
+  installed. :class:`TestTheSwitch` renders the sidebar template with each host's
+  context, where Jinja2 is installed.
 
 The script needs Python 3.10, so a test loading or running it skips below that. No
 test reads Read the Docs itself, whose versions are the project's settings. A test
@@ -25,6 +36,9 @@ the source distribution, which ships none of them.
 __tier__ = 'LATEST'
 
 import ast
+import configparser
+import functools
+import html.parser
 import importlib.util
 import json
 import os
@@ -34,19 +48,33 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+import urllib.parse
 
+from tests import _workflows
+from tests._bash import FAKE_GH, bash_argv
 from tests.project import test_ci_workflows as workflows
+from tests.project.test_sync_develop import evaluate_condition
 
 ROOT = workflows.ROOT
 SCRIPT = os.path.join(ROOT, 'util', 'pages_versions.py')
 DOCS = os.path.join(ROOT, 'docs')
 CONF = os.path.join(DOCS, 'source', 'conf.py')
+TEMPLATE = os.path.join(DOCS, 'source', '_templates', 'sidebar', 'versions.html')
+#: Jinja2, which renders the sidebar templates: Sphinx's dependency, which no job running the tests installs.
+HAS_JINJA2 = importlib.util.find_spec('jinja2') is not None
+NO_JINJA2 = 'Jinja2, which Sphinx installs, is not installed'
+#: furo, whose ``theme.conf`` lists its own sidebar.
+HAS_FURO = importlib.util.find_spec('furo') is not None
 PAGES = 'deploy-pages.yml'
 #: The site root GitHub Pages serves, a project site under ``/lorem/``.
 SITE = 'https://jarryshaw.github.io/lorem/'
 #: Where Read the Docs serves every version.
 READ_THE_DOCS = 'https://lorem.jarryshaw.me/en/'
+#: The events the workflow runs on; a pull request and a manual run build but
+#: publish nothing.
+EVENTS = ('workflow_run', 'schedule', 'pull_request', 'workflow_dispatch')
 #: Release tags in PEP 440 order, each kind of pre- and post-release among them, on
 #: lines no real tag is on, so none is in :data:`UNBUILT`.
 RELEASES = ('v0.7.0', 'v0.8.4', 'v0.8.4.post2', 'v0.8.4.post10', 'v0.10.0', 'v1.10.0.dev1', 'v1.10.0.dev2',
@@ -68,6 +96,8 @@ BUILT = ('v0.1.2', 'v1.1.2', 'v1.2.0', 'v1.3.0', 'v1.3.0.post1', 'v1.3.0.post2',
 #: The versions built from a branch, in the map's order: ``develop`` as ``latest``,
 #: and Stable Branch's mirror of ``main`` as ``stable``.
 BRANCHES = ('latest', 'stable')
+#: The commit each context checks out, and another.
+SHA, OTHER = '1' * 40, '2' * 40
 #: Node.js, which runs the ``404.html`` script.
 NODE = shutil.which('node')
 #: Runs ``404.html``'s script with ``location`` and ``fetch`` stubbed, and prints
@@ -122,6 +152,104 @@ def conf_literal(name):
     (value,) = [node.value for node in tree.body if isinstance(node, ast.Assign)
                 and [getattr(target, 'id', None) for target in node.targets] == [name]]
     return ast.literal_eval(value)
+
+
+def holds(condition, context, cancelled=False):
+    """Whether ``condition`` holds in ``context``, on a run ``cancelled`` or not."""
+    text = str(condition).replace('always()', 'true').replace('cancelled()', 'true' if cancelled else 'false')
+    return evaluate_condition(text, context)
+
+
+def github(event, run=None):
+    """The ``github`` context of ``event``; a ``workflow_run``'s run is a green push to ``main`` at :data:`SHA`,
+    bar the fields ``run`` gives."""
+    completed = {'conclusion': 'success', 'event': 'push', 'head_branch': 'main', 'head_sha': SHA, **(run or {})}
+    return {'event_name': event, 'ref': 'refs/heads/main', 'run_id': '7', 'sha': SHA,
+            'event': {'workflow_run': completed} if event == 'workflow_run' else {}}
+
+
+def needs(gate='skipped', build='success'):
+    return {'gate': {'result': gate}, 'deploy-pages': {'result': build}}
+
+
+#: The names conf.py binds from the host.
+CONF_NAMES = frozenset({
+    'READTHEDOCS', 'DOCS_VERSION', 'DOCS_VERSION_TYPE', 'DOCS_GIT_IDENTIFIER', 'LATEST_BRANCH', 'DOCS_TAG',
+    'AUTOMATED_RELEASE', 'DOCS_BRANCH', 'REPOSITORY', 'html_theme_options', 'html_sidebars', 'GITHUB_PAGES',
+    'ogp_site_url', 'html_baseurl', 'html_css_files', 'READ_THE_DOCS', 'DOCS_RELEASE', 'LATEST_LABEL',
+    'DOCS_VERSION_LABEL', 'DOCS_SWITCH', 'DOCS_STABLE', 'html_context',
+})
+
+
+@functools.lru_cache(maxsize=1)
+def conf_code():
+    """The statements of conf.py that bind one of :data:`CONF_NAMES`, or branch on one."""
+    with open(CONF, encoding='utf-8') as file:
+        tree = ast.parse(file.read())
+    body = []
+    for node in tree.body:
+        targets = {target.id for target in getattr(node, 'targets', []) if isinstance(target, ast.Name)}
+        inside = {name.id for name in ast.walk(node) if isinstance(name, ast.Name)}
+        if targets & CONF_NAMES or (isinstance(node, ast.If) and inside & CONF_NAMES):
+            body.append(node)
+    return compile(ast.Module(body=body, type_ignores=[]), CONF, 'exec')
+
+
+def conf_settings(release='1.3.0', **environ):
+    """What those statements set, for ``release`` as ``lorem.__version__`` and ``environ`` as the environment."""
+    namespace = {'os': types.SimpleNamespace(environ=environ), 're': re, 'release': release}
+    exec(conf_code(), namespace)  # conf.py's own statements
+    return namespace
+
+
+def read_the_docs(version, kind, identifier):
+    """The variables Read the Docs sets for building ``version`` from a ``kind`` checked out as ``identifier``."""
+    return {'READTHEDOCS': 'True', 'READTHEDOCS_VERSION': version, 'READTHEDOCS_VERSION_TYPE': kind,
+            'READTHEDOCS_GIT_IDENTIFIER': identifier, 'READTHEDOCS_CANONICAL_URL': url(version)}
+
+
+#: The switch's branch versions, by slug and label, on every host.
+SWITCH = [('stable', 'stable'), ('latest', 'latest (develop)')]
+#: Each host's build, the environment it sets and the release it builds, and the
+#: version, label and switch versions conf.py gives it. A pre-release on ``main``
+#: gets no release entry, as Read the Docs' automation rule builds none; an
+#: ``rtd/<tag>`` branch, served under its tag's slug, documents that tag; and a
+#: ``stable`` built from the newest release tag, where no ``stable`` branch exists,
+#: is ``stable`` still.
+HOSTS = (
+    ('GitHub Pages', {}, '1.3.0', 'stable', '1.3.0 (stable)', [*SWITCH, ('v1.3.0', 'v1.3.0')]),
+    ('GitHub Pages, a post-release', {}, '1.3.0.post3', 'stable', '1.3.0.post3 (stable)',
+     [*SWITCH, ('v1.3.0.post3', 'v1.3.0.post3')]),
+    ('GitHub Pages, a pre-release', {}, '1.4.0a1', 'stable', '1.4.0a1 (stable)', SWITCH),
+    ('Read the Docs stable', read_the_docs('stable', 'branch', 'stable'), '1.3.0', 'stable', '1.3.0 (stable)',
+     [*SWITCH, ('v1.3.0', 'v1.3.0')]),
+    ('Read the Docs stable from a tag', read_the_docs('stable', 'tag', 'v1.3.0.post3'), '1.3.0.post3', 'stable',
+     '1.3.0.post3 (stable)', [*SWITCH, ('v1.3.0.post3', 'v1.3.0.post3')]),
+    ('Read the Docs latest', read_the_docs('latest', 'branch', 'develop'), '1.4.0a1', 'latest', 'latest (develop)',
+     SWITCH),
+    ('Read the Docs rtd/<tag> branch', read_the_docs('v1.1.2', 'branch', 'rtd/v1.1.2'), '1.1.2', 'v1.1.2', '1.1.2',
+     [*SWITCH, ('v1.1.2', 'v1.1.2')]),
+    ('Read the Docs other branch', read_the_docs('feature-x', 'branch', 'feature/x'), '1.4.0a1', 'feature-x',
+     'feature-x', SWITCH),
+    ('Read the Docs tag', read_the_docs('v1.4.0', 'tag', 'v1.4.0'), '1.4.0', 'v1.4.0', '1.4.0',
+     [*SWITCH, ('v1.4.0', 'v1.4.0')]),
+    ('Read the Docs pre-release tag', read_the_docs('v1.4.0a1', 'tag', 'v1.4.0a1'), '1.4.0a1', 'v1.4.0a1', '1.4.0a1',
+     [*SWITCH, ('v1.4.0a1', 'v1.4.0a1')]),
+    ('Read the Docs pull request', read_the_docs('172', 'external', '172'), '1.4.0a1', '172', 'pull request #172',
+     SWITCH),
+    ('Read the Docs unknown type', read_the_docs('v1.3.0', 'unknown', 'v1.3.0'), '1.3.0', 'v1.3.0', 'v1.3.0', SWITCH),
+)
+#: The branch each host's edit button edits, where it is not ``main``: the build's
+#: own, and ``develop`` for a pull request, whose branch Read the Docs does not
+#: expose, and for a tag the automation rule does not build.
+EDITED = {'Read the Docs latest': 'develop', 'Read the Docs rtd/<tag> branch': 'rtd/v1.1.2',
+          'Read the Docs other branch': 'feature/x', 'Read the Docs pre-release tag': 'develop',
+          'Read the Docs pull request': 'develop'}
+
+
+def stable(environ):
+    """Where the switch's ``stable`` opens a page from: the other host's ``main`` build."""
+    return SITE if environ else url('stable')
 
 
 class TestTheVersions(unittest.TestCase):
@@ -354,7 +482,7 @@ class TestTheStep(unittest.TestCase):
         self.assertNotIn('if', redirects)
 
     def test_the_build_is_the_docs_makefiles(self):
-        """``make -C docs html``, as DictDumper builds it, writes the folder the redirects go into."""
+        """``make -C docs html`` writes the folder the redirects go into."""
         shipped(os.path.join(DOCS, 'Makefile'))
         lines = self.build['Install and Build 🔧']['run'].splitlines()
         self.assertIn('make -C docs html', lines)
@@ -373,6 +501,200 @@ class TestTheStep(unittest.TestCase):
         for option in ('target-folder', 'clean-exclude'):
             with self.subTest(option=option):
                 self.assertNotIn(option, options)
+
+
+class TestTheWorkflow(unittest.TestCase):
+    """Which job runs on which event, what each may write, and what the publish pushes (#137)."""
+
+    def setUp(self):
+        shipped(_workflows.WORKFLOWS / PAGES)
+        self.spec = _workflows.load(PAGES)
+        self.jobs = self.spec['jobs']
+        self.build = {step.get('name'): step for step in self.jobs['deploy-pages']['steps']}
+        self.deploy = next(step for step in self.jobs['publish-pages']['steps']
+                           if str(step.get('uses', '')).startswith('JamesIves/github-pages-deploy-action@'))
+
+    def runs(self, job, event, results=None, cancelled=False, run=None):
+        context = {'github': github(event, run), 'needs': needs() if results is None else results}
+        return holds(self.jobs[job]['if'], context, cancelled)
+
+    def test_no_push_triggers_it(self):
+        """``main``'s build chains off Unit Tests, and Read the Docs serves ``develop``'s."""
+        self.assertEqual(sorted(self.spec['on']), sorted(EVENTS))
+        self.assertEqual(self.spec['on']['workflow_run'], {'workflows': ['Unit Tests'], 'types': ['completed']})
+        self.assertEqual(_workflows.load('unit-tests.yml')['name'], 'Unit Tests')
+
+    def test_the_gate_runs_where_no_verdict_is_carried(self):
+        """The schedule and a manual run test the commit they build; a ``workflow_run`` carries its verdict."""
+        gate = self.jobs['gate']
+        self.assertEqual((gate['uses'], gate['with']), ('./.github/workflows/unit-tests.yml', {'gate-only': True}))
+        for event in EVENTS:
+            with self.subTest(event=event):
+                self.assertIs(self.runs('gate', event), event in ('schedule', 'workflow_dispatch'))
+        self.assertEqual(self.jobs['deploy-pages']['needs'], ['gate'])
+
+    def test_a_workflow_run_builds_only_under_a_verdict_for_its_checkout(self):
+        self.assertTrue(self.runs('deploy-pages', 'workflow_run', needs(gate='skipped')))
+        for field, value in (('conclusion', 'failure'), ('conclusion', 'cancelled'), ('event', 'pull_request'),
+                             ('head_branch', 'develop'), ('head_sha', OTHER)):
+            with self.subTest(**{field: value}):
+                self.assertFalse(self.runs('deploy-pages', 'workflow_run', needs(gate='skipped'), run={field: value}))
+
+    def test_the_gate_holds_the_build(self):
+        for event in ('schedule', 'workflow_dispatch'):
+            with self.subTest(event=event):
+                self.assertTrue(self.runs('deploy-pages', event, needs(gate='success')))
+                self.assertFalse(self.runs('deploy-pages', event, needs(gate='failure')))
+                self.assertFalse(self.runs('deploy-pages', event, needs(gate='success'), cancelled=True))
+        self.assertTrue(self.runs('deploy-pages', 'pull_request', needs(gate='skipped')))
+
+    def test_only_a_publishing_event_publishes(self):
+        for event in EVENTS:
+            with self.subTest(event=event):
+                self.assertIs(self.runs('publish-pages', event), event in ('workflow_run', 'schedule'))
+        for result in ('skipped', 'failure', 'cancelled'):
+            with self.subTest(build=result):
+                self.assertFalse(self.runs('publish-pages', 'schedule', needs(build=result)))
+
+    def test_only_the_publish_writes(self):
+        """``contents: write`` is ``publish-pages``' alone, and ``discussions: write`` ``discussion``'s.
+
+        ``deploy-pages``, which runs a pull request's own code, reads no secret and not the token, by name, by index
+        or whole, in its keys or the workflow's own.
+        """
+        self.assertEqual(self.spec['permissions'], {})
+        scopes = {job_id: job.get('permissions', self.spec['permissions']) for job_id, job in self.jobs.items()}
+        self.assertEqual(scopes, {'gate': {'contents': 'read'}, 'deploy-pages': {'contents': 'read'},
+                                  'publish-pages': {'actions': 'read', 'contents': 'write'},
+                                  'discussion': {'contents': 'read', 'discussions': 'write'}})
+        self.assertEqual(_workflows.job_reads(self.spec, 'deploy-pages'), set())
+
+    def test_a_read_outside_a_step_or_not_by_name_is_caught(self):
+        """Each form of read in ``deploy-pages``, and what :func:`tests._workflows.job_reads` names it."""
+        step = 'Read the Python versions'
+        for where, env, name in (
+                ('workflow', {'LEAK': '${{ secrets.GITHUB_TOKEN }}'}, 'secrets.GITHUB_TOKEN'),
+                ('job', {'LEAK': '${{ secrets.GITHUB_TOKEN }}'}, 'secrets.GITHUB_TOKEN'),
+                ('step', {'LEAK': "${{ secrets['GITHUB_TOKEN'] }}"}, 'secrets.GITHUB_TOKEN'),
+                ('step', {'LEAK': "${{ github['token'] }}"}, 'github.token'),
+                ('step', {'LEAK': '${{ toJSON(secrets) }}'}, 'secrets'),
+                ('step', {'LEAK': '${{ toJSON(github) }}'}, 'github'),
+                ('step', {'LEAK': '${{ SECRETS.GITHUB_TOKEN }}'}, 'secrets.GITHUB_TOKEN'),
+                ('step', {'LEAK': '${{ secrets.github_token }}'}, 'secrets.GITHUB_TOKEN'),
+                ('step', {'LEAK': '${{ GITHUB.TOKEN }}'}, 'github.token'),
+                ('step', {'LEAK': '${{ toJSON(SECRETS) }}'}, 'secrets'),
+                ('step', {'LEAK': '${{ github[matrix.key] }}'}, 'github'),
+                ('step', {'LEAK': "${{ github[format('{0}', 'token')] }}"}, 'github'),
+                ('step', {'LEAK': '${{ join(github.*) }}'}, 'github'),
+                ('step', {'LEAK': '${{ secrets[matrix.key] }}'}, 'secrets'),
+        ):
+            with self.subTest(where=where, env=env):
+                spec = _workflows.load(PAGES)
+                job = spec['jobs']['deploy-pages']
+                target = {'workflow': spec, 'job': job,
+                          'step': next(found for found in job['steps'] if found.get('name') == step)}[where]
+                target.setdefault('env', {}).update(env)
+                self.assertEqual(_workflows.job_reads(spec, 'deploy-pages'), {name})
+
+    def test_one_target_publishes_the_build_it_downloads(self):
+        publish = self.jobs['publish-pages']
+        self.assertEqual(publish['concurrency'], {'group': 'publish-pages-${{ github.ref }}',
+                                                  'cancel-in-progress': False})
+        self.assertNotIn('env', publish)
+        self.assertEqual(self.deploy['with']['commit-message'], 'Publish the documentation of ${{ github.sha }}')
+        self.assertEqual(self.deploy['if'], "steps.fresh.outputs.publish == 'true'")
+        self.assertEqual(self.build['Upload the built site']['if'], "${{ github.event_name != 'pull_request' }}")
+        self.assertIn("'s/^Publish the documentation of \\([0-9a-f]\\{40\\}\\)$/\\1/p'",
+                      next(step['run'] for step in publish['steps'] if step.get('id') == 'fresh'))
+        (download,) = [step['run'] for step in publish['steps'] if 'gh run download' in step.get('run', '')]
+        # Every attempt's site, the latest moved to the folder published.
+        name = self.build['Upload the built site']['with']['name']
+        self.assertTrue(name.endswith('-${{ github.run_attempt }}'), name)
+        self.assertIn(f"--pattern '{name[:-len('${{ github.run_attempt }}')]}*'", download)
+        self.assertTrue(download.endswith(f'mv "$site" {self.deploy["with"]["folder"]}\n'), download)
+
+
+@unittest.skipIf(shutil.which('jq') is None or shutil.which('bash') is None or os.name == 'nt',
+                 'needs jq, bash and a POSIX shell')
+class TestTheNewerBuildCheck(unittest.TestCase):
+    """The step under ``bash -e``, as a step with no ``shell:`` runs, against :data:`tests._bash.FAKE_GH`."""
+
+    REPOSITORY = 'JarryShaw/lorem'
+    #: The call reading the build gh-pages holds, and the one comparing it with :data:`SHA`'s.
+    HEAD = f'api repos/{REPOSITORY}/commits/gh-pages --jq .commit.message'
+    COMPARE = f'api repos/{REPOSITORY}/compare/{OTHER}...{SHA} --jq .status'
+
+    def setUp(self):
+        shipped(_workflows.WORKFLOWS / PAGES)
+        (step,) = [step for step in _workflows.steps(PAGES, 'publish-pages') if step.get('id') == 'fresh']
+        self.assertEqual(step['name'], 'Check gh-pages holds no newer build')
+        self.assertNotIn('shell', step)
+        self.script = step['run']
+        tmp = tempfile.TemporaryDirectory(prefix='lorem-137-')
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        os.mkdir(os.path.join(self.tmp, 'bin'))
+        gh = os.path.join(self.tmp, 'bin', 'gh')
+        with open(gh, 'w', encoding='utf-8') as file:
+            file.write(FAKE_GH)
+        os.chmod(gh, 0o755)
+        os.mkdir(os.path.join(self.tmp, 'replies'))
+
+    def check(self, message, status):
+        """The step where gh-pages' head commit says ``message`` and the compare ``status``, ``None`` for a 404.
+
+        Returns:
+            The finished step, its ``gh`` calls, and what it wrote to ``$GITHUB_OUTPUT``.
+
+        """
+        replies = os.path.join(self.tmp, 'replies')
+        for reply in os.listdir(replies):
+            os.remove(os.path.join(replies, reply))
+        prefix = 'GET-repos_{}'.format(self.REPOSITORY.replace('/', '_'))
+        if message is not None:
+            with open(os.path.join(replies, f'{prefix}_commits_gh-pages.json'), 'w', encoding='utf-8') as file:
+                json.dump({'sha': '3' * 40, 'commit': {'message': message}}, file)
+        if status is not None:
+            with open(os.path.join(replies, f'{prefix}_compare_{OTHER}...{SHA}.json'), 'w', encoding='utf-8') as file:
+                json.dump({'status': status, 'ahead_by': 1, 'behind_by': 1}, file)
+        calls, output = os.path.join(self.tmp, 'calls'), os.path.join(self.tmp, 'output')
+        for path in (calls, output):
+            with open(path, 'w', encoding='utf-8'):
+                pass
+        jq = os.path.dirname(shutil.which('jq') or '')
+        env = {'PATH': '{}:{}:/usr/bin:/bin'.format(os.path.join(self.tmp, 'bin'), jq), 'LC_ALL': 'C',
+               'GH_TOKEN': 'token', 'GITHUB_REPOSITORY': self.REPOSITORY, 'GITHUB_SHA': SHA, 'GITHUB_OUTPUT': output,
+               'CALLS': calls, 'REPLIES': replies}
+        done = subprocess.run(bash_argv('-e', '-c', self.script, executable=shutil.which('bash')), env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+        with open(calls, encoding='utf-8') as file:
+            made = file.read().splitlines()
+        with open(output, encoding='utf-8') as file:
+            return done, made, file.read()
+
+    def test_only_a_build_behind_the_published_one_is_held(self):
+        """gh-pages' head names the build it holds, and the compare of that commit with this one decides.
+
+        Anything else publishes: a build ahead of it or beside it, a head naming no build or this one, and a failed
+        call.
+        """
+        marker = f'Publish the documentation of {OTHER}'
+        for case, message, status, calls, publish in (
+                ('behind', marker, 'behind', [self.HEAD, self.COMPARE], 'false'),
+                ('ahead', marker, 'ahead', [self.HEAD, self.COMPARE], 'true'),
+                ('diverged', marker, 'diverged', [self.HEAD, self.COMPARE], 'true'),
+                ('compare fails', marker, None, [self.HEAD, self.COMPARE], 'true'),
+                ('no marker line', f'Update the docs\n\n{marker}.', 'behind', [self.HEAD], 'true'),
+                ('this build', f'Publish the documentation of {SHA}', 'behind', [self.HEAD], 'true'),
+                ('no gh-pages', None, 'behind', [self.HEAD], 'true'),
+        ):
+            with self.subTest(case=case):
+                done, made, output = self.check(message, status)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual((made, output), (calls, f'publish={publish}\n'))
+                held = (f'::notice title=Newer documentation already published::gh-pages holds the build of {OTHER}, '
+                        f'which {SHA} is behind on main, so this older build is not published\n')
+                self.assertEqual(done.stdout, held if publish == 'false' else '')
 
 
 class TestTheSite(unittest.TestCase):
@@ -398,6 +720,164 @@ class TestTheSite(unittest.TestCase):
             tree = ast.parse(file.read())
         self.assertNotIn('html_extra_path', {getattr(target, 'id', None) for node in tree.body
                                              for target in getattr(node, 'targets', [])})
+
+
+class TestTheConf(unittest.TestCase):
+    """What the host sets, by running the statements of conf.py that read it."""
+
+    def setUp(self):
+        shipped(CONF)
+
+    def test_read_the_docs_names_its_own_url_and_keeps_the_switch(self):
+        """Every build shows the switch."""
+        pages = conf_settings()['html_sidebars']
+        for host, environ, release, *_ in HOSTS:
+            if not environ:
+                continue
+            settings = conf_settings(release, **environ)
+            canonical = environ['READTHEDOCS_CANONICAL_URL']
+            with self.subTest(host=host):
+                self.assertEqual((settings['ogp_site_url'], settings['html_baseurl']), (canonical, canonical))
+                self.assertEqual(settings['html_sidebars'], pages)
+
+    def test_every_other_build_is_mains_at_the_pages_root(self):
+        settings = conf_settings()
+        self.assertEqual((settings['ogp_site_url'], settings['html_baseurl']), (SITE, SITE))
+        self.assertEqual(settings['html_theme_options']['source_branch'], 'main')
+        self.assertEqual(settings['html_context']['docs_version'], 'stable')
+
+    def test_each_host_names_its_version_and_the_others(self):
+        """The version, its label, and the switch's versions, per host."""
+        for host, environ, release, version, label, switch in HOSTS:
+            with self.subTest(host=host):
+                self.assertEqual(conf_settings(release, **environ)['html_context'], {
+                    'docs_read_the_docs': READ_THE_DOCS, 'docs_version': version, 'docs_version_label': label,
+                    'docs_switch': switch, 'docs_stable': stable(environ), 'docs_on_read_the_docs': bool(environ)})
+
+    def test_the_edit_button_edits_the_builds_branch(self):
+        """:data:`EDITED`'s branch, and ``main`` for the rest."""
+        for host, environ, release, *_ in HOSTS:
+            with self.subTest(host=host):
+                self.assertEqual(conf_settings(release, **environ)['html_theme_options']['source_branch'],
+                                 EDITED.get(host, 'main'))
+
+    def test_the_context_turns_on_no_furo_template(self):
+        """furo's Read the Docs templates render on a ``READTHEDOCS`` or ``versions`` key."""
+        for host, environ, release, *_ in HOSTS:
+            context = conf_settings(release, **environ)['html_context']
+            with self.subTest(host=host):
+                self.assertEqual([key for key in context if not key.startswith('docs_')], [])
+
+    def test_one_literal_names_the_pages_site(self):
+        """conf.py names the Pages root once, as ``GITHUB_PAGES``, and the switch reads it from there."""
+        with open(CONF, encoding='utf-8') as file:
+            self.assertEqual(file.read().count(f"'{SITE}'"), 1)
+
+    def test_the_switch_is_under_the_brand(self):
+        for host, environ, release, *_ in HOSTS:
+            settings = conf_settings(release, **environ)
+            with self.subTest(host=host):
+                self.assertEqual(settings['html_sidebars']['**'][:2], ['sidebar/brand.html', 'sidebar/versions.html'])
+                self.assertIn('versions.css', settings['html_css_files'])
+        self.assertTrue(os.path.isfile(TEMPLATE))
+        self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(CONF), '_static', 'versions.css')))
+
+    @unittest.skipUnless(HAS_FURO, 'furo is not installed')
+    def test_the_rest_is_furos_own_list(self):
+        """Under the switch, furo's ``theme.conf`` list, and nothing else."""
+        import furo  # pylint: disable=import-outside-toplevel
+        theme = configparser.ConfigParser()
+        theme.read(os.path.join(os.path.dirname(furo.__file__), 'theme', 'furo', 'theme.conf'), encoding='utf-8')
+        brand, *rest = (name.strip() for name in theme['theme']['sidebars'].split(','))
+        for host, environ, release, *_ in HOSTS:
+            with self.subTest(host=host):
+                self.assertEqual(conf_settings(release, **environ)['html_sidebars']['**'],
+                                 [brand, 'sidebar/versions.html', *rest])
+
+
+class Switch(html.parser.HTMLParser):
+    """The rendered switch: its label, each entry's text, URL and whether it is current, and its note."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.nav = {}
+        self.label = ''
+        self.entries = []
+        self.notes = []
+        self.stack = []
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'nav':
+            self.nav = dict(attrs)
+        self.stack.append((tag, dict(attrs)))
+
+    def handle_endtag(self, tag):
+        self.stack.pop()
+
+    def handle_data(self, data):
+        if not data.strip() or not self.stack:
+            return
+        tag, attrs = self.stack[-1]
+        if tag == 'strong':
+            self.label += data
+        elif tag in ('a', 'span'):
+            self.entries.append((data, attrs.get('href'), attrs.get('aria-current') == 'page'))
+        elif tag == 'p' and 'sidebar-versions-note' in (attrs.get('class') or ''):
+            self.notes.append(data)
+
+
+@unittest.skipUnless(HAS_JINJA2, NO_JINJA2)
+class TestTheSwitch(unittest.TestCase):
+    """The sidebar template, rendered with each host's ``html_context``."""
+
+    PAGES = ('index', 'contributing/testing')
+
+    def setUp(self):
+        shipped(CONF)
+
+    def render(self, context, pagename):
+        import jinja2  # pylint: disable=import-outside-toplevel
+        with open(TEMPLATE, encoding='utf-8') as file:
+            template = jinja2.Environment(autoescape=True).from_string(file.read())
+        return Switch(template.render(pagename=pagename, file_suffix='.html',
+                                      content_root='../' * pagename.count('/') or './', **context))
+
+    def test_each_version_opens_the_same_page(self):
+        """On Read the Docs, bar the build's own, and ``stable`` on the other host."""
+        for host, environ, release, version, label, switch in HOSTS:
+            context = conf_settings(release, **environ)['html_context']
+            for pagename in self.PAGES:
+                rendered = self.render(context, pagename)
+                page = f'{SITE}{pagename}.html'
+                with self.subTest(host=host, pagename=pagename):
+                    self.assertEqual(rendered.nav,
+                                     {'class': 'sidebar-versions', 'aria-label': 'Documentation versions'})
+                    self.assertEqual(rendered.label, label)
+                    self.assertEqual(
+                        [(text, href and urllib.parse.urljoin(page, href), current)
+                         for text, href, current in rendered.entries],
+                        [*((name, f'{stable(environ)}{pagename}.html', False) if slug == 'stable' else
+                           (name, None, True) if slug == version else
+                           (name, f'{url(slug)}{pagename}.html', False) for slug, name in switch),
+                         ('all releases', f'{SITE}changelog.html', False)])
+
+    def test_stable_crosses_to_the_other_host(self):
+        """Every Read the Docs build's ``stable`` opens GitHub Pages, and GitHub Pages' opens Read the Docs."""
+        pagename = 'contributing/testing'
+        for host, environ, release, *_ in HOSTS:
+            rendered = self.render(conf_settings(release, **environ)['html_context'], pagename)
+            target = f'{SITE}{pagename}.html' if environ else f'{url("stable")}{pagename}.html'
+            with self.subTest(host=host):
+                self.assertEqual([(href, current) for text, href, current in rendered.entries if text == 'stable'],
+                                 [(target, False)])
+
+    def test_only_github_pages_says_where_the_others_are(self):
+        for host, environ, release, *_ in HOSTS:
+            rendered = self.render(conf_settings(release, **environ)['html_context'], 'index')
+            with self.subTest(host=host):
+                self.assertEqual(rendered.notes, [] if environ else ['latest and each release are on Read the Docs'])
 
 
 if __name__ == '__main__':
