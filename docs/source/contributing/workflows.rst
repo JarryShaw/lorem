@@ -252,6 +252,38 @@ library (:doc:`testing`). Every step that runs the tests runs them under
 writing without bound errors rather than filling the runner's disk (:issue:`166`);
 the Windows leg runs without it, as Windows has no ``RLIMIT_FSIZE``.
 
+.. _unit-tests-tiers:
+
+Test Tiers on Each Leg
+~~~~~~~~~~~~~~~~~~~~~~
+
+A leg off ``latest`` runs the ``ALL`` test tier alone, and every other job running
+the suite runs both tiers (:ref:`test-tiers`, :issue:`172`). The legs off ``latest``
+set ``LOREM_TEST_TIER`` on their ``Run unit tests`` step; no other step sets it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Job
+     - ``LOREM_TEST_TIER``
+     - Tiers
+   * - ``test``, each leg off ``latest``
+     - ``ALL``
+     - ``ALL``
+   * - ``test-ktlo``, every leg
+     - ``ALL``
+     - ``ALL``
+   * - ``test``'s ``latest`` leg, ``coverage``'s base, ``platforms``, ``gate``,
+       ``sdist-tests``
+     - unset
+     - ``ALL`` and ``LATEST``
+   * - ``project-tests``
+     - unset
+     - :file:`tests/project/`, both tiers
+
+``test``'s step sets it from an expression, ``ALL`` where ``matrix.python-version``
+is not ``latest`` and empty where it is. Python Compatibility runs no tests.
+
 Light Pull Requests
 ~~~~~~~~~~~~~~~~~~~
 
@@ -299,11 +331,13 @@ through it.
 Project Tests
 ~~~~~~~~~~~~~
 
-The modules under :file:`tests/project/` run in every leg, with the unit tests, but
-those reading a workflow need PyYAML, the isort check isort, and the bump-version
-and Get Version tests packaging, which no leg installs, so they skip there.
-``project-tests`` runs :file:`tests/project/` once more, on ``latest`` with PyYAML,
-packaging and isort, on every diff, and ``required-checks`` needs it.
+The modules under :file:`tests/project/` are ``LATEST``, but for the few that test
+what runs on the older Pythons too (:ref:`test-tiers`), so ``test``'s ``latest`` leg
+runs them with the unit tests. Those reading a workflow need PyYAML, the isort check
+isort, and the bump-version and Get Version tests packaging, which no test leg
+installs, so they skip there. ``project-tests`` runs :file:`tests/project/` once more,
+on ``latest`` with PyYAML, packaging and isort, on every diff, and
+``required-checks`` needs it.
 ``gate-only: true``, the input a calling workflow passes, runs the ``gate`` job alone
 instead: the full suite, with the same three, on ``latest``. GitHub Pages calls it so
 on a scheduled or manual run, and
@@ -365,8 +399,8 @@ either and every Saturday. ``wheel`` builds the one wheel, on ``latest``, and ea
 compiles :file:`lorem/` with ``PYTHONWARNINGS=error::SyntaxWarning`` and imports
 :mod:`lorem` from outside the checkout, failing on the checkout's copy, and
 ``Compile the util scripts`` compiles :file:`util/` with each leg's own parser: every
-script on a supported leg, and on a KTLO leg the two that run there,
-:file:`util/_actions.py` and :file:`util/leg_summary.py`.
+script on a supported leg, and on a KTLO leg the three that run there,
+:file:`util/_actions.py`, :file:`util/cap_file_size.py` and :file:`util/leg_summary.py`.
 
 A supported leg is ``Compat Python 3.N``, a required context. A KTLO leg is
 ``Compat Python 3.N (KTLO)``, and each of its steps continues on error, so its check
@@ -380,8 +414,9 @@ KTLO legs are left out of the matrix there.
 Lint
 ----
 
-**Lint** runs the Python linters over :file:`lorem/`, vermin over :file:`tests/`
-too, then actionlint over the workflows, on every pull request into ``main`` or
+**Lint** runs the Python linters over :file:`lorem/`, vermin over what every test leg
+imports from :file:`tests/` too (:ref:`test-tiers`), then actionlint over the
+workflows, on every pull request into ``main`` or
 ``develop``, every Saturday and on dispatch. Each linter step runs its
 :file:`Makefile` target as ``make <target> RUN=``, so CI and a local run share its
 flags (:issue:`165`). Lint runs no isort:

@@ -17,6 +17,9 @@ its own config. The workflow's side of each step is :mod:`tests.project.test_ci_
 
 """
 
+#: Test tier (#172): drives the util/release_*.py scripts, which run on one interpreter.
+__tier__ = 'LATEST'
+
 import contextlib
 import glob
 import http.client

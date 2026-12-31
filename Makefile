@@ -58,6 +58,10 @@ isort:
 # Flag sets are variables so that `vermin` and `vermin-ci` share one; vermin.ini
 # sets the rest.
 VERMIN_FLAGS = --eval-annotations -vv
+# What every test leg imports from tests/, as tests/_tiers.py lists it: the ALL
+# tier's modules and what they load (#172). The LATEST tier runs on `latest`
+# alone, so it may use newer syntax. Any python3 runs the list, which keeps to 3.5.
+VERMIN_TESTS = $(or $(shell python3 tests/_tiers.py),$(error tests/_tiers.py listed no file))
 # `--py-version` is the `requires-python` floor: pylint otherwise assumes the
 # Python it runs on.
 PYLINT_FLAGS = --load-plugins=pylint.extensions.check_elif,pylint.extensions.docstyle,pylint.extensions.overlapping_exceptions --disable=all --enable=F,E,W,R,basic,classes,format,imports,refactoring,else_if_used,docstyle,use-implicit-booleaness-not-comparison-to-string,overlapping-except --disable=blacklisted-name,invalid-name,missing-class-docstring,missing-function-docstring,missing-module-docstring,design,too-many-lines,too-many-nested-blocks,broad-except,singleton-comparison,ungrouped-imports --max-line-length=120 --init-import=yes --py-version=3.5
@@ -67,13 +71,13 @@ PYCODESTYLE_FLAGS = --max-line-length=120
 
 vermin:
 	mkdir -p temp
-	$(RUN) vermin $(VERMIN_FLAGS) lorem tests > temp/vermin.txt
+	$(RUN) vermin $(VERMIN_FLAGS) lorem $(VERMIN_TESTS) > temp/vermin.txt
 	command -v code >/dev/null && code temp/vermin.txt || cat temp/vermin.txt
 
 # What CI runs: the report goes to stdout and vermin's exit status propagates,
 # where `vermin` stops at the redirect with the report unread.
 vermin-ci:
-	$(RUN) vermin $(VERMIN_FLAGS) lorem tests
+	$(RUN) vermin $(VERMIN_FLAGS) lorem $(VERMIN_TESTS)
 
 pylint:
 	$(RUN) pylint $(PYLINT_FLAGS) lorem

@@ -17,6 +17,9 @@ The script needs Python 3.8, so each test skips below it.
 
 """
 
+#: Test tier (#172): drives util/index_listed.py, which runs on one interpreter.
+__tier__ = 'LATEST'
+
 import contextlib
 import hashlib
 import http.client

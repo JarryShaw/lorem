@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """The :mod:`lorem` package as a whole: what it exports, that it ships typed, and that its hints resolve."""
 
+#: Test tier (#172): the package's surface and type hints, on every Python it supports.
+__tier__ = 'ALL'
+
 import inspect
 import os
 import re

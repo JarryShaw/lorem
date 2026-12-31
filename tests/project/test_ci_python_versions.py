@@ -2,13 +2,16 @@
 """The Python version tiers of #137: the tier file, its reader, its weekly updater, and the prose restating them.
 
 The tier file is read with a line pattern, as the file is laid out one version a
-line, so the tiers are pinned on every leg. Its reader and updater need
+line, so the tiers are pinned without :mod:`tomllib`. Its reader and updater need
 :mod:`tomllib`, so their tests run from 3.11, and the ones reading the workflows
 need PyYAML. Every file is read with LF line ends, as the updater's ubuntu runner
 checks it out, whatever this checkout's are. An sdist ships no ``.github/``, so
 every test here skips there.
 
 """
+
+#: Test tier (#172): reads the tier file and drives its reader and updater, which run on one interpreter.
+__tier__ = 'LATEST'
 
 import collections
 import copy

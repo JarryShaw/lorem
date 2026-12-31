@@ -27,6 +27,9 @@ The :file:`.github/dependabot.yml` checks need PyYAML and skip without it.
 
 """
 
+#: Test tier (#172): reads the Contributing pages, a question about the tree.
+__tier__ = 'LATEST'
+
 import ast
 import pathlib
 import re

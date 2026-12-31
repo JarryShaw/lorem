@@ -40,6 +40,9 @@ itself from PyPCAPKit's.
 
 """
 
+#: Test tier (#172): reads the docs and drives util/issue_pr_kinds.py, which runs on one interpreter.
+__tier__ = 'LATEST'
+
 import ast
 import importlib
 import io

@@ -8,6 +8,9 @@
 
 """
 
+#: Test tier (#172): reads the packaging files; it imports lorem for its __version__ alone.
+__tier__ = 'LATEST'
+
 import operator
 import os
 import re

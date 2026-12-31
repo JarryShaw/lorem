@@ -27,6 +27,9 @@ skip on an older one. The source distribution does not ship :file:`.github/`, so
 
 """
 
+#: Test tier (#172): drives util/installed_package.py, which runs on one interpreter.
+__tier__ = 'LATEST'
+
 import importlib.util
 import os
 import pathlib

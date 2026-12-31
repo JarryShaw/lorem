@@ -21,6 +21,9 @@ the second without PyYAML too.
 
 """
 
+#: Test tier (#172): drives util/coverage_report.py, which runs on latest alone.
+__tier__ = 'LATEST'
+
 import configparser
 import importlib.util
 import os

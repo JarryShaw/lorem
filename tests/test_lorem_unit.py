@@ -2,6 +2,9 @@
 # pylint: disable=protected-access, unused-argument
 """Each :mod:`lorem` function, with :mod:`random` and the word pool mocked."""
 
+#: Test tier (#172): each lorem function, on every Python it supports.
+__tier__ = 'ALL'
+
 import itertools
 import unittest
 from typing import Any, Callable, Iterator, List, Optional, Sequence, TypeVar

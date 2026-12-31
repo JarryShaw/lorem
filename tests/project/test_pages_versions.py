@@ -21,6 +21,9 @@ the source distribution, which ships none of them.
 
 """
 
+#: Test tier (#172): drives util/pages_versions.py, which runs on one interpreter.
+__tier__ = 'LATEST'
+
 import ast
 import importlib.util
 import json
