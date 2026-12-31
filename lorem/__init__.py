@@ -28,7 +28,7 @@ The :mod:`lorem` module provides two different ways for getting random words.
 
    .. code-block:: python
 
-      word(count=1, *, func=None, args=(), kwargs={}, pool=_TEXT) -> Iterator[str]
+      word(count=None, *, func=None, args=(), kwargs={}, pool=_TEXT) -> Iterator[str]
 
 2. :func:`get_word` -- return random words
 
@@ -45,7 +45,7 @@ The :mod:`lorem` module provides two different ways for getting random sentences
 
    .. code-block:: python
 
-      sentence(count=1, *, comma=(0, 2), word_range=(4, 8), pool=_TEXT) -> Iterator[str]
+      sentence(count=None, *, comma=(0, 2), word_range=(4, 8), pool=_TEXT) -> Iterator[str]
 
 2. :func:`get_sentence` -- return random sentences
 
@@ -62,7 +62,7 @@ The :mod:`lorem` module provides two different ways for getting random paragraph
 
    .. code-block:: python
 
-      paragraph(count=1, *, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10),
+      paragraph(count=None, *, comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10),
                 pool=_TEXT) -> Iterator[str]
 
 2. :func:`get_paragraph` -- return random paragraphs
@@ -101,29 +101,6 @@ _TEXT = ('ad', 'adipiscing', 'aliqua', 'aliquip', 'amet', 'anim', 'aute', 'cillu
          'sint', 'sit', 'sunt', 'tempor', 'ullamco', 'ut', 'velit', 'veniam', 'voluptate')
 
 
-def _random_cycle(iterable: Iterable[Any]) -> Iterator[Any]:
-    """Randomly cycle the given iterable.
-
-    Args:
-        iterable: Iterable to be cycled.
-
-    Returns:
-        Randomly cycled iterable.
-
-    """
-    pool: list[Any] = []
-    for item in iterable:
-        yield item
-        pool.append(item)
-    random.shuffle(pool)
-
-    while True:
-        # NOTE: not `yield from`, which hands send() to the list iterator, which has none.
-        for item in pool:  # pylint: disable=use-yield-from
-            yield item
-        random.shuffle(pool)
-
-
 def _count(count: Any, least: int | None = None) -> int:
     """Return ``count`` as an :obj:`int`: :exc:`TypeError` unless an integer, :exc:`ValueError` if below ``least``."""
     try:
@@ -154,19 +131,21 @@ def _letters(pool: Iterable[str]) -> Iterable[str]:
     return tuple(pool) if isinstance(pool, str) else pool
 
 
-def _below_one(value: Any) -> bool:
-    """Whether ``value`` is a pair of integers :func:`random.randint` draws from, with a low bound below one.
+def _check_range(name: str, value: Any) -> None:
+    """Raise :exc:`ValueError` for a pair of integers with a low bound below one, which could draw an empty clause.
 
-    Anything else gets no warning, so a range that raises raises alone, and an iterator is not consumed.
+    Anything else goes to :func:`random.randint` as given, so a range that raises there raises on the draw, and an
+    iterator is not consumed (:issue:`206`).
 
     """
     if not isinstance(value, Sequence):
-        return False
+        return
     try:
-        low, high = map(operator.index, value)
+        low, _ = map(operator.index, value)
     except (TypeError, ValueError):
-        return False
-    return low < 1 and low <= high
+        return
+    if low < 1:
+        raise ValueError(f"{name}'s low bound must be at least 1, not {low!r}")
 
 
 def _warn(message: str) -> None:
@@ -184,42 +163,18 @@ def _warn(message: str) -> None:
     warnings.warn(message, DeprecationWarning, stacklevel=level)
 
 
-def _changes(name: str, pool: Any = None, word_range: Any = None, sentence_range: Any = None) -> list[str]:
+def _changes(name: str, pool: Any = None) -> list[str]:
     """The warning for each of 2.0.0's smaller changes a call to ``name`` passes (:issue:`187`), in parameter order."""
     messages: list[str] = []
     if isinstance(pool, str):
         messages.append(f'passing a str as pool to lorem.{name}() is deprecated, since it draws its letters as '
                         'words; lorem 2.0.0 refuses it')
-    if _below_one(word_range):
-        messages.append(f'passing a word_range whose low bound is below 1 to lorem.{name}() is deprecated; '
-                        'lorem 2.0.0 gives every clause at least one word')
-    if _below_one(sentence_range):
-        messages.append(f'passing a sentence_range whose low bound is below 1 to lorem.{name}() is deprecated; '
-                        'pass a low bound of 1 or more')
     return messages
 
 
-def _warn_changes(name: str, pool: Any = None, word_range: Any = None, sentence_range: Any = None) -> None:
+def _warn_changes(name: str, pool: Any = None) -> None:
     """Warn for each of 2.0.0's smaller changes a call to ``name`` passes, as :func:`_changes` lists them."""
-    for message in _changes(name, pool, word_range, sentence_range):
-        _warn(message)
-
-
-def _warn_unless_lorem(messages: list[str]) -> None:
-    """Warn ``messages``, unless the method calling this was called by lorem itself.
-
-    lorem passes a method the ranges its own caller gave, and warned for already (:issue:`187`). A call from
-    anywhere else warns, a subclass's override included, and so does every call where no frame can be read.
-
-    """
-    if not messages:
-        return
-    frame = inspect.currentframe()
-    for _ in range(2):  # the method, then its caller
-        frame = frame.f_back if frame is not None else None
-    if frame is not None and frame.f_globals is globals():
-        return
-    for message in messages:
+    for message in _changes(name, pool):
         _warn(message)
 
 
@@ -242,7 +197,7 @@ class LoremGenerator:
 
     Args:
         pool: List of words to be used as random word pool.
-        dupe: Duplication to generate the word pool.
+        dupe: How many copies of ``pool`` each pass over it draws, each pass a fresh shuffle.
 
     .. versionadded:: 1.2.0
 
@@ -254,6 +209,9 @@ class LoremGenerator:
     .. versionchanged:: 2.0.0
 
        Takes ``dupe`` as a keyword-only parameter, so passing it by position raises :exc:`TypeError`.
+
+       Shuffles a fresh copy of the pool for each pass, so a :func:`random.seed` takes effect from the next
+       pass, where it shuffled one copy in place, which a reseed never reached.
 
     """
 
@@ -286,16 +244,17 @@ class LoremGenerator:
             An infinite loop word pool.
 
         """
-        pool: list[str] = []
+        words: list[str] = []
         for _ in range(dupe):
-            pool.extend(self._text)
-        random.shuffle(pool)
+            words.extend(self._text)
 
-        while pool:
+        while words:
+            # NOTE: a fresh copy each pass, so a held generator follows a random.seed() from its next pass (#205).
+            pool = words.copy()
+            random.shuffle(pool)
             # NOTE: not `yield from`, which hands send() to the list iterator, which has none.
             for text in pool:  # pylint: disable=use-yield-from
                 yield text
-            random.shuffle(pool)
 
     def gen_word(self, *,  # pylint: disable=dangerous-default-value
                  func: str | Callable[..., str] | None = None,
@@ -343,26 +302,24 @@ class LoremGenerator:
         """Generate random sentence.
 
         Args:
-            comma: Random range for the most commas a sentence takes. The function will use
-                :func:`random.randint` to choose that number, then add each comma, and the clause after it,
-                with even odds, ending the sentence at the first it does not add.
+            comma: Random range for the number of commas in a sentence. The function will use
+                :func:`random.randint` to choose that number, and place that many commas, each before a
+                clause of its own.
             word_range: Random range for number of words in each comma-separated clause of a sentence. The
-                function will use :func:`random.randint` to choose a random integer as the number of words.
+                function will use :func:`random.randint` to choose a random integer as the number of words. Its
+                low bound must be at least 1.
 
         Returns:
             Random sentence.
 
         Raises:
-            ValueError: If the word pool is empty.
+            ValueError: If ``word_range``'s low bound is below 1, or the word pool is empty.
 
         .. versionchanged:: 1.4.0
 
            Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
 
         .. deprecated:: 1.4.0
-
-           A ``word_range`` whose low bound is below 1 emits a :exc:`DeprecationWarning`; 2.0.0 gives every
-           clause at least one word.
 
            A sentence whose first word has a capital after its first letter emits a
            :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
@@ -373,7 +330,12 @@ class LoremGenerator:
            Takes ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
            :exc:`TypeError`.
 
+           Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
+           did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it
+           warned.
+
         """
+        _check_range('word_range', word_range)
         self._drawn = None
         text = self.gen_word(func='capitalize')
         _warn_capital(self._drawn, text)
@@ -381,14 +343,9 @@ class LoremGenerator:
             text += ' ' + self.gen_word()
 
         for _ in range(random.randint(*comma)):  # nosec: B311 # filler text, not security
-            include_comma = random.choice([True, False])  # nosec: B311 # filler text, not security
-            if include_comma:
-                text += ','
-                for _ in range(random.randint(*word_range)):  # nosec: B311 # filler text, not security
-                    text += ' ' + self.gen_word()
-                continue
-            break
-        _warn_unless_lorem(_changes('LoremGenerator.gen_sentence', word_range=word_range))
+            text += ','
+            for _ in range(random.randint(*word_range)):  # nosec: B311 # filler text, not security
+                text += ' ' + self.gen_word()
         return text + '.'
 
     def gen_paragraph(self, *, comma: tuple[int, int],
@@ -397,29 +354,28 @@ class LoremGenerator:
         """Generate random paragraph.
 
         Args:
-            comma: Random range for the most commas a sentence takes. The function will use
-                :func:`random.randint` to choose that number, then add each comma, and the clause after it,
-                with even odds, ending the sentence at the first it does not add.
+            comma: Random range for the number of commas in a sentence. The function will use
+                :func:`random.randint` to choose that number, and place that many commas, each before a
+                clause of its own.
             word_range: Random range for number of words in each comma-separated clause of a sentence. The
-                function will use :func:`random.randint` to choose a random integer as the number of words.
-            sentence_range: Random range for number of sentences in each paragraph. The function
-                will use :func:`random.randint` to choose a random integer as the number of sentences.
+                function will use :func:`random.randint` to choose a random integer as the number of words. Its
+                low bound must be at least 1.
+            sentence_range: Random range for number of sentences in each paragraph. The function will use
+                :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
+                must be at least 1.
 
         Returns:
             Random paragraph.
 
         Raises:
-            ValueError: If the word pool is empty.
+            ValueError: If ``word_range``'s or ``sentence_range``'s low bound is below 1, or the word pool is
+                empty.
 
         .. versionchanged:: 1.4.0
 
            Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
 
         .. deprecated:: 1.4.0
-
-           A ``word_range`` or ``sentence_range`` whose low bound is below 1 emits a
-           :exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low bound
-           of 1 or more.
 
            A sentence whose first word has a capital after its first letter emits a
            :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
@@ -430,12 +386,16 @@ class LoremGenerator:
            Takes ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing one by
            position raises :exc:`TypeError`.
 
+           Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
+           did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low bound is
+           below 1, where it warned.
+
         """
+        _check_range('word_range', word_range)
+        _check_range('sentence_range', sentence_range)
         text = self.gen_sentence(comma=comma, word_range=word_range)
         for _ in range(random.randint(*sentence_range) - 1):  # nosec: B311 # filler text, not security
             text += ' ' + self.gen_sentence(comma=comma, word_range=word_range)
-        _warn_unless_lorem(_changes('LoremGenerator.gen_paragraph', word_range=word_range,
-                                    sentence_range=sentence_range))
         return text
 
 
@@ -444,24 +404,23 @@ _POOL = vars(LoremGenerator)['pool']
 
 
 # pylint: disable-next=dangerous-default-value
-def word(count: int | None = 1, *, func: str | Callable[..., str] | None = None,
+def word(count: int | None = None, *, func: str | Callable[..., str] | None = None,
          args: tuple[Any, ...] = (), kwargs: dict[str, Any] = {},
          pool: Iterable[str] = _TEXT) -> Iterator[str]:
-    """Iterate over random words indefinitely, repeating ``count`` of them in order, or drawing afresh.
+    """Iterate over random words indefinitely, drawing a fresh one on every :func:`next`.
 
     .. code-block:: python
 
         >>> random.seed(0)
-        >>> list(itertools.islice(word(count=3), 6))
-        ['minim', 'quis', 'id', 'minim', 'quis', 'id']
-        >>> list(itertools.islice(word(count=3, func='capitalize'), 3))
-        ['Nisi', 'Nulla', 'Nisi']
-        >>> list(itertools.islice(word(count=3, func=lambda s: s.upper()), 3))
-        ['TEMPOR', 'CUPIDATAT', 'NULLA']
+        >>> list(itertools.islice(word(), 6))
+        ['sed', 'mollit', 'aliquip', 'velit', 'ipsum', 'ullamco']
+        >>> list(itertools.islice(word(func='capitalize'), 3))
+        ['Occaecat', 'Magna', 'Sed']
+        >>> list(itertools.islice(word(func=lambda s: s.upper()), 3))
+        ['IPSUM', 'MOLLIT', 'COMMODO']
 
     Args:
-        count: Number of random words generated before they repeat, or :obj:`None` to draw a fresh word
-            on every :func:`next`. A count of zero or below yields nothing.
+        count: :obj:`None`, or an integer, which draws the same; zero or below yields nothing.
         func: Filter function. It can be an attribute name of :obj:`str`, or a customised
             function that takes the original :obj:`str` and returns the modified :obj:`str`.
         args: Additional positional arguments for ``func``.
@@ -506,6 +465,9 @@ def word(count: int | None = 1, *, func: str | Callable[..., str] | None = None,
        Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises
        :exc:`TypeError`.
 
+       Draws a fresh word on every :func:`next`, a shuffled pass over ``pool`` at a time, and ``count``
+       defaults to :obj:`None`, where an integer ``count`` repeated its words.
+
     """
     if count is not None:
         count = _count(count)
@@ -522,21 +484,18 @@ def _word(count: int | None, func: str | Callable[..., str] | None, args: tuple[
     pool = _letters(pool)
 
     def generate() -> Iterator[str]:
-        if count is None:
-            lorem = LoremGenerator(pool=pool)
-            while True:
-                yield lorem.gen_word(func=func, args=args, kwargs=kwargs)
-        lorem = LoremGenerator(pool=pool, dupe=count)
-        yield from itertools.cycle(lorem.gen_word(func=func,
-                                                  args=args,
-                                                  kwargs=kwargs) for _ in range(count))
+        if count is not None and count <= 0:
+            return
+        lorem = LoremGenerator(pool=pool)
+        while True:
+            yield lorem.gen_word(func=func, args=args, kwargs=kwargs)
     return generate()
 
 
-def sentence(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
+def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
              word_range: tuple[int, int] = (4, 8),
              pool: Iterable[str] = _TEXT) -> Iterator[str]:
-    """Iterate over random sentences indefinitely, repeating ``count`` of them in random order, or drawing afresh.
+    """Iterate over random sentences indefinitely, drawing a fresh one on every :func:`next`.
 
     .. code-block:: python
 
@@ -545,13 +504,13 @@ def sentence(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
         ['Sed mollit aliquip velit ipsum.']
 
     Args:
-        count: Number of random sentences generated before they repeat, or :obj:`None` to draw a fresh
-            sentence on every :func:`next`.
-        comma: Random range for the most commas a sentence takes. The function will use
-            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
-            with even odds, ending the sentence at the first it does not add.
+        count: :obj:`None`, or an integer of one or more, which draws the same.
+        comma: Random range for the number of commas in a sentence. The function will use
+            :func:`random.randint` to choose that number, and place that many commas, each before a
+            clause of its own.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
-            function will use :func:`random.randint` to choose a random integer as the number of words.
+            function will use :func:`random.randint` to choose a random integer as the number of words. Its
+            low bound must be at least 1.
         pool: List of words to be used as random word pool.
 
     Returns:
@@ -559,7 +518,7 @@ def sentence(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`.
-        ValueError: If ``count`` is below one, or ``pool`` holds no words.
+        ValueError: If ``count`` is below one, ``word_range``'s low bound is below 1, or ``pool`` holds no words.
 
     .. versionchanged:: 1.1.0
 
@@ -587,9 +546,6 @@ def sentence(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
-       A ``word_range`` whose low bound is below 1 emits a :exc:`DeprecationWarning`; 2.0.0 gives every
-       clause at least one word.
-
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
@@ -599,57 +555,62 @@ def sentence(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
        Takes ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
        :exc:`TypeError`.
 
+       Draws a fresh sentence on every :func:`next`, and ``count`` defaults to :obj:`None`, where an integer
+       ``count`` repeated its sentences. Places exactly the number of commas ``comma`` draws, where each went
+       in with even odds until one did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound
+       is below 1, where it warned.
+
     """
     if count is not None:
         count = _count(count, 1)
-    sentences = _sentence(count, comma, word_range, pool)
-    _warn_changes('sentence', pool, word_range=word_range)
+    _check_range('word_range', word_range)
+    sentences = _sentence(comma, word_range, pool)
+    _warn_changes('sentence', pool)
     return sentences
 
 
-def _sentence(count: int | None, comma: tuple[int, int], word_range: tuple[int, int],
-              pool: Iterable[str]) -> Iterator[str]:
+def _sentence(comma: tuple[int, int], word_range: tuple[int, int], pool: Iterable[str]) -> Iterator[str]:
     """As :func:`_word`, for :func:`sentence`; :meth:`LoremGenerator.gen_sentence` warns for a capital it lowers."""
     _check_pool(pool)
     pool = _letters(pool)
 
     def generate() -> Iterator[str]:
-        if count is None:
-            lorem = LoremGenerator(pool=pool)
-            while True:
-                yield lorem.gen_sentence(comma=comma, word_range=word_range)
-        lorem = LoremGenerator(pool=pool, dupe=count)
-        yield from _random_cycle(lorem.gen_sentence(comma=comma,
-                                                    word_range=word_range) for _ in range(count))
+        lorem = LoremGenerator(pool=pool)
+        while True:
+            yield lorem.gen_sentence(comma=comma, word_range=word_range)
     return generate()
 
 
-def paragraph(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
+def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
               word_range: tuple[int, int] = (4, 8),
               sentence_range: tuple[int, int] = (5, 10),
               pool: Iterable[str] = _TEXT) -> Iterator[str]:
-    """Iterate over random paragraphs indefinitely, repeating ``count`` of them in random order, or drawing afresh.
+    """Iterate over random paragraphs indefinitely, drawing a fresh one on every :func:`next`.
 
     .. code-block:: python
 
         >>> random.seed(0)
         >>> print(next(paragraph()))
-        Laborum velit enim fugiat velit magna. Sit nulla aute irure nulla in. Reprehenderit veniam labore
-        ullamco elit incididunt duis. Ut ad minim eu labore deserunt reprehenderit enim, culpa ad
-        ipsum et voluptate excepteur do cillum. Lorem qui sit id nostrud in dolor, ex labore labore
-        cillum. Aute ex quis esse laborum. Irure cillum irure ea, tempor ad consequat mollit enim
-        laboris excepteur. Nostrud esse sit quis sunt sunt, est duis aliquip ut fugiat aliquip.
+        Sed mollit aliquip velit ipsum. Ullamco excepteur anim cillum nostrud proident exercitation. Est
+        fugiat occaecat cupidatat, tempor ad veniam adipiscing non minim do dolor. Duis voluptate elit
+        laboris consequat officia culpa. Labore reprehenderit enim amet nisi quis, consectetur lorem irure
+        ut magna aute, nulla ea commodo sit. Deserunt laborum esse id eiusmod qui eu in, incididunt dolore
+        aliqua ex sunt pariatur et sint. Esse est ipsum fugiat. Reprehenderit cillum nulla adipiscing nisi,
+        ad eiusmod mollit irure incididunt, proident minim aliquip consequat. Ullamco nostrud qui in do
+        tempor ex voluptate, officia enim sit aute excepteur pariatur duis eu, sed non consectetur commodo
+        sint amet id dolore.
 
     Args:
-        count: Number of random paragraphs generated before they repeat, or :obj:`None` to draw a fresh
-            paragraph on every :func:`next`.
-        comma: Random range for the most commas a sentence takes. The function will use
-            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
-            with even odds, ending the sentence at the first it does not add.
+        count: :obj:`None`, or an integer of one or more, which draws the same.
+        comma: Random range for the number of commas in a sentence. The function will use
+            :func:`random.randint` to choose that number, and place that many commas, each before a
+            clause of its own.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
-            function will use :func:`random.randint` to choose a random integer as the number of words.
-        sentence_range: Random range for number of sentences in each paragraph. The function
-            will use :func:`random.randint` to choose a random integer as the number of sentences.
+            function will use :func:`random.randint` to choose a random integer as the number of words. Its
+            low bound must be at least 1.
+        sentence_range: Random range for number of sentences in each paragraph. The function will use
+            :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
+            must be at least 1.
         pool: List of words to be used as random word pool.
 
     Returns:
@@ -657,9 +618,8 @@ def paragraph(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`.
-        ValueError: If ``count`` is below one, or ``pool`` holds no words; on iteration, if ``count`` is
-            an integer and ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero,
-            or one negative).
+        ValueError: If ``count`` is below one, ``word_range``'s or ``sentence_range``'s low bound is below 1,
+            or ``pool`` holds no words.
 
     .. versionchanged:: 1.1.0
 
@@ -689,10 +649,6 @@ def paragraph(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
-       A ``word_range`` or ``sentence_range`` whose low bound is below 1 emits a
-       :exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low bound
-       of 1 or more.
-
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
@@ -702,34 +658,31 @@ def paragraph(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
        Takes ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing one by
        position raises :exc:`TypeError`.
 
+       Draws a fresh paragraph on every :func:`next`, and ``count`` defaults to :obj:`None`, where an integer
+       ``count`` repeated its paragraphs. Places exactly the number of commas ``comma`` draws, where each went
+       in with even odds until one did not, and raises :exc:`ValueError` for a ``word_range`` or
+       ``sentence_range`` whose low bound is below 1, where it warned.
+
     """
     if count is not None:
         count = _count(count, 1)
-    paragraphs = _paragraph(count, comma, word_range, sentence_range, pool)
-    _warn_changes('paragraph', pool, word_range=word_range, sentence_range=sentence_range)
+    _check_range('word_range', word_range)
+    _check_range('sentence_range', sentence_range)
+    paragraphs = _paragraph(comma, word_range, sentence_range, pool)
+    _warn_changes('paragraph', pool)
     return paragraphs
 
 
-def _paragraph(count: int | None, comma: tuple[int, int], word_range: tuple[int, int],
-               sentence_range: tuple[int, int], pool: Iterable[str]) -> Iterator[str]:
+def _paragraph(comma: tuple[int, int], word_range: tuple[int, int], sentence_range: tuple[int, int],
+               pool: Iterable[str]) -> Iterator[str]:
     """As :func:`_word`, for :func:`paragraph`; :meth:`LoremGenerator.gen_sentence` warns for a capital it lowers."""
     _check_pool(pool)
     pool = _letters(pool)
 
     def generate() -> Iterator[str]:
-        if count is None:
-            lorem = LoremGenerator(pool=pool)
-            while True:
-                yield lorem.gen_paragraph(comma=comma, word_range=word_range, sentence_range=sentence_range)
-        words = random.randint(*word_range)  # nosec: B311 # filler text, not security
-        sentences = random.randint(*sentence_range)  # nosec: B311 # filler text, not security
-        if count * words * sentences <= 0:
-            raise ValueError(f'word_range drew {words} and sentence_range drew {sentences}, so the paragraphs '
-                             'have no words to draw from')
-        lorem = LoremGenerator(pool=pool, dupe=count * words * sentences)
-        yield from _random_cycle(lorem.gen_paragraph(comma=comma,
-                                                     word_range=word_range,
-                                                     sentence_range=sentence_range) for _ in range(count))
+        lorem = LoremGenerator(pool=pool)
+        while True:
+            yield lorem.gen_paragraph(comma=comma, word_range=word_range, sentence_range=sentence_range)
     return generate()
 
 
@@ -745,11 +698,11 @@ def get_word(count: int | tuple[int, int] = 1, *,
 
         >>> random.seed(0)
         >>> get_word(count=3)
-        'minim quis id'
+        'sed mollit aliquip'
         >>> get_word(count=3, func='capitalize')
-        'Nisi Nulla Nisi'
+        'Occaecat Magna Sed'
         >>> get_word(count=3, func=lambda s: s.upper())
-        'TEMPOR CUPIDATAT NULLA'
+        'IPSUM MOLLIT COMMODO'
 
     Args:
         count: Number of random words. To generate random number of words, supply a 2-element
@@ -801,6 +754,8 @@ def get_word(count: int | tuple[int, int] = 1, *,
        Takes ``sep``, ``func``, ``args``, ``kwargs`` and ``pool`` as keyword-only parameters, so passing one by
        position raises :exc:`TypeError`.
 
+       Draws a shuffled pass over ``pool`` at a time, where it shuffled ``count`` copies of it together.
+
     """
     count = _draw_count(count)
     text = sep.join(itertools.islice(_word(count, func, args, kwargs, pool), count))
@@ -826,11 +781,12 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
             2-element tuple of :obj:`int`, the function will use :func:`random.randint` to
             choose a random integer as the number of random sentences.
         sep: Separator between each sentence.
-        comma: Random range for the most commas a sentence takes. The function will use
-            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
-            with even odds, ending the sentence at the first it does not add.
+        comma: Random range for the number of commas in a sentence. The function will use
+            :func:`random.randint` to choose that number, and place that many commas, each before a
+            clause of its own.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
-            function will use :func:`random.randint` to choose a random integer as the number of words.
+            function will use :func:`random.randint` to choose a random integer as the number of words. Its
+            low bound must be at least 1.
         pool: List of words to be used as random word pool.
 
     Returns:
@@ -841,7 +797,8 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
             :func:`random.randint` as given, so one that is not an integer raises its :exc:`TypeError` or
             :exc:`ValueError` by Python version; before 3.12, an integral float such as ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words, or ``count`` is a tuple whose high bound is below its low one.
+            no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s low
+            bound is below 1.
 
     .. versionchanged:: 1.2.0
 
@@ -862,9 +819,6 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
-       A ``word_range`` whose low bound is below 1 emits a :exc:`DeprecationWarning`; 2.0.0 gives every
-       clause at least one word.
-
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
@@ -874,13 +828,18 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
        Takes ``sep``, ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
        :exc:`TypeError`.
 
+       Draws a shuffled pass over ``pool`` at a time, where it shuffled ``count`` copies of it together. Places
+       exactly the number of commas ``comma`` draws, where each went in with even odds until one did not, and
+       raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it warned.
+
     """
     count = _draw_count(count)
+    _check_range('word_range', word_range)
     if count:
-        text = sep.join(itertools.islice(_sentence(count, comma, word_range, pool), count))
+        text = sep.join(itertools.islice(_sentence(comma, word_range, pool), count))
     else:
         text = sep.join(())
-    _warn_changes('get_sentence', pool, word_range=word_range)
+    _warn_changes('get_sentence', pool)
     return text
 
 
@@ -896,11 +855,14 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
 
         >>> random.seed(0)
         >>> print(get_paragraph())
-        Laborum velit enim fugiat velit magna. Sit nulla aute irure nulla in. Reprehenderit veniam labore
-        ullamco elit incididunt duis. Ut ad minim eu labore deserunt reprehenderit enim, culpa ad
-        ipsum et voluptate excepteur do cillum. Lorem qui sit id nostrud in dolor, ex labore labore
-        cillum. Aute ex quis esse laborum. Irure cillum irure ea, tempor ad consequat mollit enim
-        laboris excepteur. Nostrud esse sit quis sunt sunt, est duis aliquip ut fugiat aliquip.
+        Sed mollit aliquip velit ipsum. Ullamco excepteur anim cillum nostrud proident exercitation. Est
+        fugiat occaecat cupidatat, tempor ad veniam adipiscing non minim do dolor. Duis voluptate elit
+        laboris consequat officia culpa. Labore reprehenderit enim amet nisi quis, consectetur lorem irure
+        ut magna aute, nulla ea commodo sit. Deserunt laborum esse id eiusmod qui eu in, incididunt dolore
+        aliqua ex sunt pariatur et sint. Esse est ipsum fugiat. Reprehenderit cillum nulla adipiscing nisi,
+        ad eiusmod mollit irure incididunt, proident minim aliquip consequat. Ullamco nostrud qui in do
+        tempor ex voluptate, officia enim sit aute excepteur pariatur duis eu, sed non consectetur commodo
+        sint amet id dolore.
 
     Args:
         count: Number of random paragraphs. To generate random number of paragraphs, supply a
@@ -908,13 +870,15 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
             a random integer as the number of random paragraphs.
         sep: Separator between each paragraph. The default value is OS-dependent as :data:`os.linesep`
             (``\r\n`` on Windows, ``\n`` on POSIX).
-        comma: Random range for the most commas a sentence takes. The function will use
-            :func:`random.randint` to choose that number, then add each comma, and the clause after it,
-            with even odds, ending the sentence at the first it does not add.
+        comma: Random range for the number of commas in a sentence. The function will use
+            :func:`random.randint` to choose that number, and place that many commas, each before a
+            clause of its own.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
-            function will use :func:`random.randint` to choose a random integer as the number of words.
+            function will use :func:`random.randint` to choose a random integer as the number of words. Its
+            low bound must be at least 1.
         sentence_range: Random range for number of sentences in each paragraph. The function will use
-            :func:`random.randint` to choose a random integer as the number of sentences.
+            :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
+            must be at least 1.
         pool: List of words to be used as random word pool.
 
     Returns:
@@ -924,9 +888,9 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
         TypeError: If ``count`` is neither an integer nor a 2-element tuple. A tuple's bounds go to
             :func:`random.randint` as given, so one that is not an integer raises its :exc:`TypeError` or
             :exc:`ValueError` by Python version; before 3.12, an integral float such as ``2.0`` draws.
-        ValueError: If ``count`` is, or draws, a number below zero; or one above zero, and ``pool`` holds no
-            words, or ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero, or one
-            negative); or ``count`` is a tuple whose high bound is below its low one.
+        ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
+            no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s or
+            ``sentence_range``'s low bound is below 1.
 
     .. versionchanged:: 1.2.0
 
@@ -949,10 +913,6 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
        A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words;
        2.0.0 refuses it.
 
-       A ``word_range`` or ``sentence_range`` whose low bound is below 1 emits a
-       :exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low bound
-       of 1 or more.
-
        A sentence whose first word has a capital after its first letter emits a
        :exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts it
        as ``Iphone``); 2.0.0 capitalises only the first letter.
@@ -962,11 +922,18 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
        Takes ``sep``, ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing
        one by position raises :exc:`TypeError`.
 
+       Draws a shuffled pass over ``pool`` at a time, where it first drew a size and shuffled that many copies
+       of it together. Places exactly the number of commas ``comma`` draws, where each went in with even odds
+       until one did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low
+       bound is below 1, where it warned.
+
     """
     count = _draw_count(count)
+    _check_range('word_range', word_range)
+    _check_range('sentence_range', sentence_range)
     if count:
-        text = sep.join(itertools.islice(_paragraph(count, comma, word_range, sentence_range, pool), count))
+        text = sep.join(itertools.islice(_paragraph(comma, word_range, sentence_range, pool), count))
     else:
         text = sep.join(())
-    _warn_changes('get_paragraph', pool, word_range=word_range, sentence_range=sentence_range)
+    _warn_changes('get_paragraph', pool)
     return text

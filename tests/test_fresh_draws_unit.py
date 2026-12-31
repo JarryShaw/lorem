@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""``count=None`` makes each generator draw fresh text on every ``next()`` (#185, #186).
+"""Each generator draws fresh text on every ``next()``, whatever its ``count`` (#185, #186, #205).
 
-An integer ``count`` keeps what it gave, under :func:`random.seed` as well, which :mod:`tests.test_seeded_unit`
-holds, and a ``get_*`` function returns one string, so it refuses ``None``. Seeded output is a 1.x contract
-(#132), so :data:`GOLDEN` holds what ``count=None`` (#186) gives under each seed.
+``count`` defaults to :obj:`None`, an integer draws the same, and a ``get_*`` function returns one string, so it
+refuses ``None``. Words come a shuffled pass over a fresh copy of the pool at a time, so a :func:`random.seed`
+reaches a generator someone holds from its next pass. :data:`GOLDEN` holds what each gives under each seed, which
+is a 2.x contract on the same Python (#185).
 
 """
 
-#: Test tier (#172): lorem's count=None draws, on every Python it supports.
+#: Test tier (#172): lorem's fresh draws, on every Python it supports.
 __tier__ = 'ALL'
 
 import inspect
@@ -15,7 +16,6 @@ import itertools
 import random
 import re
 import unittest
-import warnings
 from typing import Any, Callable, Dict, List
 from unittest import mock
 
@@ -29,27 +29,29 @@ GETTERS = (lorem.get_word, lorem.get_sentence, lorem.get_paragraph)
 POOL = ['a', 'b', 'c']
 SHAPE = {'comma': (0, 0), 'word_range': (2, 2)}
 
-#: A ``count=None`` call of each generator.
+#: A default call of each generator.
 SEEDED = {
-    'word': lambda: draw(lorem.word, 5, count=None),
-    'sentence': lambda: draw(lorem.sentence, 3, count=None, word_range=(2, 4)),
-    'paragraph': lambda: draw(lorem.paragraph, 2, count=None, word_range=(1, 2), sentence_range=(1, 2)),
+    'word': lambda: draw(lorem.word, 5),
+    'sentence': lambda: draw(lorem.sentence, 3, word_range=(2, 4)),
+    'paragraph': lambda: draw(lorem.paragraph, 2, word_range=(1, 2), sentence_range=(1, 2)),
 }  # type: Dict[str, Callable[[], List[str]]]
 
 #: What each of :data:`SEEDED` gives, and the next ``random.getrandbits(32)``, by seed.
 GOLDEN = {
     0: {
         'word': (['sed', 'mollit', 'aliquip', 'velit', 'ipsum'], 1024847607),
-        'sentence': (['Sed mollit.', 'Aliquip velit ipsum ullamco, excepteur anim.', 'Cillum nostrud proident.'],
-                     468399889),
-        'paragraph': (['Sed. Mollit.', 'Aliquip velit.'], 1294704107),
+        'sentence': (['Sed mollit.', 'Aliquip velit ipsum ullamco, excepteur anim.',
+                      'Cillum nostrud, proident exercitation est fugiat.'], 4286255502),
+        'paragraph': (['Sed. Mollit.', 'Aliquip velit, ipsum ullamco, excepteur. Anim cillum, nostrud, proident '
+                       'exercitation.'], 3498108526),
     },
     1: {
         'word': (['eu', 'voluptate', 'labore', 'consectetur', 'aliqua'], 3846467028),
-        'sentence': (['Eu voluptate labore consectetur.', 'Aliqua anim esse incididunt, ex nostrud tempor.',
-                      'Eiusmod fugiat aliquip consequat.'], 2529745433),
-        'paragraph': (['Eu voluptate, labore consectetur. Aliqua anim, esse incididunt, ex nostrud.',
-                       'Tempor eiusmod, fugiat aliquip.'], 1885325846),
+        'sentence': (['Eu voluptate labore consectetur, aliqua anim esse incididunt, ex nostrud tempor.',
+                      'Eiusmod fugiat aliquip consequat, ea culpa, non magna dolor.',
+                      'Nisi sit sunt, occaecat est sed, veniam enim cupidatat minim.'], 1689440956),
+        'paragraph': (['Eu voluptate, labore, consectetur aliqua. Anim esse, incididunt ex, nostrud.',
+                       'Tempor eiusmod. Fugiat aliquip, consequat, ea culpa.'], 2357072719),
     },
 }
 
@@ -64,15 +66,24 @@ def keep_order(items: List[Any]) -> None:
 
 
 class TestFreshDraws(unittest.TestCase):
-    """With ``count=None``, each ``next()`` draws one item, where an integer ``count`` repeats its items."""
+    """Each ``next()`` draws one item, with ``count`` left out, :obj:`None` or an integer."""
 
     def test_distinct(self) -> None:
         for func in GENERATORS:
-            with self.subTest(func=func.__name__):
-                random.seed(0)
-                self.assertGreater(len(set(draw(func, 20, count=None))), 1)
-                random.seed(0)
-                self.assertEqual(len(set(draw(func, 20, count=1))), 1)
+            for count in (None, 1, 3):
+                with self.subTest(func=func.__name__, count=count):
+                    random.seed(0)
+                    self.assertEqual(len(set(draw(func, 20, count=count))), 20)
+
+    def test_an_integer_count_draws_as_none(self) -> None:
+        """An integer ``count`` neither repeats nor copies the pool, so it draws what :obj:`None` draws."""
+        for func in GENERATORS:
+            for count in (1, 2, 7):
+                with self.subTest(func=func.__name__, count=count):
+                    random.seed(0)
+                    expected = (draw(func, 10), random.getrandbits(32))
+                    random.seed(0)
+                    self.assertEqual((draw(func, 10, count=count), random.getrandbits(32)), expected)
 
     def test_seeded(self) -> None:
         for seed, calls in GOLDEN.items():
@@ -85,47 +96,64 @@ class TestFreshDraws(unittest.TestCase):
     def test_each_next_draws_the_next_words(self) -> None:
         """The pool, in the order :func:`random.shuffle` leaves it, a pass at a time."""
         with mock.patch('random.shuffle', keep_order):
-            self.assertEqual(draw(lorem.word, 7, count=None, pool=POOL), ['a', 'b', 'c', 'a', 'b', 'c', 'a'])
-            self.assertEqual(draw(lorem.word, 4, count=None, func='upper', pool=POOL), ['A', 'B', 'C', 'A'])
-            self.assertEqual(draw(lorem.sentence, 4, count=None, pool=POOL, **SHAPE),
-                             ['A b.', 'C a.', 'B c.', 'A b.'])
-            self.assertEqual(draw(lorem.paragraph, 3, count=None, pool=POOL, sentence_range=(2, 2), **SHAPE),
-                             ['A b. C a.', 'B c. A b.', 'C a. B c.'])
-            # An integer count draws its items once, then repeats them.
-            self.assertEqual(draw(lorem.word, 4, count=1, pool=POOL), ['a', 'a', 'a', 'a'])
-            self.assertEqual(draw(lorem.sentence, 3, count=1, pool=POOL, **SHAPE), ['A b.', 'A b.', 'A b.'])
+            for count in (None, 1):
+                with self.subTest(count=count):
+                    self.assertEqual(draw(lorem.word, 7, count=count, pool=POOL),
+                                     ['a', 'b', 'c', 'a', 'b', 'c', 'a'])
+                    self.assertEqual(draw(lorem.word, 4, count=count, func='upper', pool=POOL),
+                                     ['A', 'B', 'C', 'A'])
+                    self.assertEqual(draw(lorem.sentence, 4, count=count, pool=POOL, **SHAPE),
+                                     ['A b.', 'C a.', 'B c.', 'A b.'])
+                    self.assertEqual(draw(lorem.paragraph, 3, count=count, pool=POOL, sentence_range=(2, 2),
+                                          **SHAPE), ['A b. C a.', 'B c. A b.', 'C a. B c.'])
 
     def test_a_pass_draws_each_word_once(self) -> None:
         """``count`` does not duplicate the pool, so each pass over it draws every word once."""
         for seed in range(20):
             with self.subTest(seed=seed):
                 random.seed(seed)
-                words = draw(lorem.word, 6, count=None, pool=['a', 'b'])
-                sentences = draw(lorem.sentence, 4, count=None, pool=['a', 'b'], comma=(0, 0), word_range=(1, 1))
+                words = draw(lorem.word, 6, count=3, pool=['a', 'b'])
+                sentences = draw(lorem.sentence, 4, pool=['a', 'b'], comma=(0, 0), word_range=(1, 1))
                 self.assertEqual([sorted(words[index:index + 2]) for index in (0, 2, 4)], [['a', 'b']] * 3)
                 self.assertEqual([sorted(sentences[index:index + 2]) for index in (0, 2)], [['A.', 'B.']] * 2)
-                paragraphs = draw(lorem.paragraph, 2, count=None, pool=['a', 'b'], comma=(0, 0), word_range=(1, 1),
+                paragraphs = draw(lorem.paragraph, 2, pool=['a', 'b'], comma=(0, 0), word_range=(1, 1),
                                   sentence_range=(2, 2))
                 self.assertEqual([sorted(text.split()) for text in paragraphs], [['A.', 'B.']] * 2)
+                self.assertEqual(sorted(lorem.get_word(count=2, pool=['a', 'b']).split()), ['a', 'b'])
+
+    def test_a_pool_smaller_than_a_sentence(self) -> None:
+        """A sentence or paragraph longer than its pool draws it pass after pass."""
+        random.seed(0)
+        text = next(lorem.sentence(comma=(0, 0), word_range=(7, 7), pool=POOL))
+        words = text[:-1].lower().split()
+        self.assertEqual([sorted(words[index:index + 3]) for index in (0, 3)], [POOL] * 2)
+        self.assertIn(words[6], POOL)
+        self.assertEqual(lorem.get_paragraph(comma=(1, 1), word_range=(2, 2), sentence_range=(2, 2), pool=['x']),
+                         'X x, x x. X x, x x.')
+
+    def test_a_held_generator_follows_a_reseed(self) -> None:
+        """Each pass shuffles a fresh copy of the pool, so after a :func:`random.seed`, the next pass is the seed's."""
+        for seed in range(5):
+            with self.subTest(seed=seed):
+                random.seed(100)
+                words = lorem.word()
+                draw(lambda: words, len(lorem._TEXT))  # one whole pass
+                random.seed(seed)
+                held = draw(lambda: words, 10)
+                random.seed(seed)
+                self.assertEqual(held, draw(lorem.word, 10))
 
     def test_lazy(self) -> None:
-        """The call draws nothing, as with an integer ``count``; the first ``next()`` does."""
+        """The call draws nothing; the first ``next()`` does."""
         for func in GENERATORS:
-            with self.subTest(func=func.__name__):
-                random.seed(0)
-                state = random.getstate()
-                items = func(count=None)
-                self.assertEqual(random.getstate(), state)
-                next(items)
-                self.assertNotEqual(random.getstate(), state)
-
-    def test_any_range_that_draws(self) -> None:
-        """No word pool is duplicated by ``count``, so ranges that would leave an integer count no words draw."""
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', DeprecationWarning)  # the low bounds (#187)
-            paragraphs = lorem.paragraph(count=None, comma=(0, 0), word_range=(0, 0), sentence_range=(0, 0),
-                                         pool=POOL)
-        self.assertRegex(next(paragraphs), r'^[ABC]\.$')
+            for count in (None, 1):
+                with self.subTest(func=func.__name__, count=count):
+                    random.seed(0)
+                    state = random.getstate()
+                    items = func(count=count)
+                    self.assertEqual(random.getstate(), state)
+                    next(items)
+                    self.assertNotEqual(random.getstate(), state)
 
     def test_empty_pool(self) -> None:
         for func in GENERATORS:
@@ -144,18 +172,24 @@ class TestFreshDraws(unittest.TestCase):
 
 
 class TestDocs(unittest.TestCase):
-    """Each generator's docstring says what ``count=None`` does, and since which version."""
+    """Each generator's docstring says what ``count`` does, and since which version."""
 
     def test_docstrings(self) -> None:
         for func in GENERATORS:
             with self.subTest(func=func.__name__):
                 doc = inspect.getdoc(func)
-                self.assertRegex(' '.join(doc.split()), r'count: Number of random (\w+)s generated before they '
-                                                        r'repeat, or :obj:`None` to draw a fresh \1 on every '
-                                                        r':func:`next`\.')
+                self.assertRegex(doc.splitlines()[0], r'^Iterate over random (\w+)s indefinitely, drawing a fresh one '
+                                                      r'on every :func:`next`\.$')
+                self.assertRegex(' '.join(doc.split()), r'count: :obj:`None`, or an integer(?: of one or more)?, '
+                                                        r'which draws the same[.;]')
                 note = re.search(r'^\.\. versionchanged:: 1\.4\.0\n(.*?)^\.\. ', doc, re.M | re.S)
                 self.assertIsNotNone(note)
                 self.assertIn('Takes ``count=None``, to draw a fresh', note.group(1))
+                note = re.search(r'^\.\. versionchanged:: 2\.0\.0\n(.*)', doc, re.M | re.S)
+                self.assertIsNotNone(note)
+                self.assertRegex(' '.join(note.group(1).split()), r'Draws a fresh \w+ on every :func:`next`, .*'
+                                                                  r'``count`` defaults to :obj:`None`, where an '
+                                                                  r'integer ``count`` repeated its \w+s\.')
 
 
 if __name__ == '__main__':

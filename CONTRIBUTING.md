@@ -38,8 +38,9 @@ plain `unittest` and need only the standard library: a check needing a third-par
 without it. The modules under `tests/project/` are pins: they read the repository's own text, and
 skip, naming the file, where the source distribution leaves it out.
 
-**Output under a given `random.seed()` is part of the 1.x contract**, so a change must not alter what
-a seeded call returns (*The `breaking` Label* in `docs/source/contributing/conventions/process.rst`).
+**Output under a given `random.seed()` is part of the 2.x contract**, on the same Python with an
+ordered pool and a deterministic `func`, so a change must not alter what a seeded call returns (*The
+`breaking` Label* in `docs/source/contributing/conventions/process.rst`).
 
 ## Changelog Entries
 
