@@ -10,6 +10,7 @@
   ``downloaded`` over a scratch download.
 * :class:`TestReleaseStatus` runs ``release_status.py`` over the shapes a run can end in, a refused dispatch, the
   release App's tag push and a ``workflow_run`` whose version is tagged already included.
+* :class:`TestTheStandIns` checks what :meth:`Scratch.stub` writes on Windows, simulated (#171).
 
 The scripts need Python 3.8, so each test skips below it. Each repository sets git's automatic maintenance off in
 its own config. The workflow's side of each step is :mod:`tests.project.test_ci_release`'s.
@@ -17,18 +18,23 @@ its own config. The workflow's side of each step is :mod:`tests.project.test_ci_
 """
 
 import contextlib
+import glob
 import http.client
 import importlib.util
 import io
 import json
 import os
+import runpy
 import shutil
+import struct
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from unittest import mock
 
 from tests.project import test_ci_release as workflows
@@ -83,6 +89,45 @@ def remove(path):
         os.remove(path)
 
 
+#: Where pip's wheel holds distlib's launchers.
+DISTLIB = 'pip/_vendor/distlib/'
+LAUNCHERS = {}
+
+
+def launcher_name(pointer, platform):
+    """The console launcher distlib's ``ScriptMaker`` puts before a script on Windows, for ``pointer``-byte pointers
+    on the :func:`sysconfig.get_platform` platform ``platform``."""
+    return 't{}{}.exe'.format(64 if pointer == 8 else 32, '-arm' if platform == 'win-arm64' else '')
+
+
+#: This interpreter's launcher, named before a test simulates Windows, which :func:`sysconfig.get_platform` reads.
+LAUNCHER = launcher_name(struct.calcsize('P'), sysconfig.get_platform())
+
+
+def launcher(name=LAUNCHER):
+    """The launcher ``name``, this interpreter's by default, from the pip wheel :mod:`ensurepip` bundles.
+
+    Without it the stand-ins cannot run on Windows, so there it fails the test; elsewhere it skips it.
+
+    """
+    if name not in LAUNCHERS:
+        spec = importlib.util.find_spec('ensurepip')
+        wheels = glob.glob(os.path.join(spec.submodule_search_locations[0], '_bundled', 'pip-*.whl')) if spec else []
+        for wheel in sorted(wheels):
+            with zipfile.ZipFile(wheel) as archive:
+                if DISTLIB + name in archive.namelist():
+                    LAUNCHERS[name] = archive.read(DISTLIB + name)
+        if name not in LAUNCHERS:
+            message = 'no pip wheel bundled with ensurepip holds distlib/' + name
+            raise (AssertionError if sys.platform == 'win32' else unittest.SkipTest)(message)
+    return LAUNCHERS[name]
+
+
+def shebang(executable):
+    """The shebang line naming ``executable``, quoted where it holds a space, as distlib writes it on Windows."""
+    return '#!{}\n'.format('"{}"'.format(executable) if ' ' in executable else executable).encode('utf-8')
+
+
 class Scratch(unittest.TestCase):
     """A scratch directory, and an environment isolated from the caller's git and ``PATH`` extras."""
 
@@ -103,12 +148,30 @@ class Scratch(unittest.TestCase):
                          'XDG_CONFIG_HOME': os.path.join(home, '.config'), 'GIT_CONFIG_NOSYSTEM': '1', 'LC_ALL': 'C',
                          'GITHUB_OUTPUT': self.output, 'GITHUB_REPOSITORY': 'JarryShaw/lorem'})
 
+    def command(self, name):
+        """Where :meth:`stub` puts the command ``name``: ``name.exe`` on Windows, as ``CreateProcess`` runs a bare
+        ``name`` as that alone (#171)."""
+        return os.path.join(self.bin, name + '.exe' if os.name == 'nt' else name)
+
     def stub(self, name, source):
-        """Put a Python program named ``name`` first on ``PATH``."""
-        path = os.path.join(self.bin, name)
-        with open(path, 'w', encoding='utf-8') as file:
-            file.write('#!{}\n{}'.format(sys.executable, source))
-        os.chmod(path, 0o755)
+        """Put ``source``, a Python program this interpreter runs, first on ``PATH`` as the command ``name``.
+
+        Off Windows it is a script with a shebang. On Windows it is a ``.exe`` as pip writes a console script there:
+        :func:`launcher`, the shebang, then a zip archive holding ``source`` as ``__main__.py``, which the launcher
+        runs as ``python name.exe args``.
+
+        """
+        path = self.command(name)
+        if os.name != 'nt':
+            with open(path, 'w', encoding='utf-8') as file:
+                file.write('#!{}\n{}'.format(sys.executable, source))
+            os.chmod(path, 0o755)
+            return
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w') as zipped:
+            zipped.writestr('__main__.py', source)
+        with open(path, 'wb') as file:
+            file.write(launcher() + shebang(sys.executable) + archive.getvalue())
 
     def script(self, name, *args, cwd=None, **env):
         """Run ``python util/<name>.py args`` as a step runs it, ``env`` on top of :attr:`env`."""
@@ -388,13 +451,14 @@ ASSETS = {'assets': [
 ]}
 WHEEL = 'python_lorem-1.4.0-py3-none-any.whl'
 #: A ``gh`` that logs its arguments, prints ``$GH_VIEW`` for ``release view``, and exits ``$GH_VIEW_STATUS`` or
-#: ``$GH_UPLOAD_STATUS``.
+#: ``$GH_UPLOAD_STATUS``. It prints bytes, keeping gh's LF line ends, which Windows' text ``sys.stdout`` writes as
+#: CRLF (#171).
 FAKE_GH = '''\
 import os, sys
 with open(os.environ['GH_LOG'], 'a') as log:
     log.write(' '.join(sys.argv[1:]) + '\\n')
 if sys.argv[1:3] == ['release', 'view']:
-    sys.stdout.write(os.environ.get('GH_VIEW', ''))
+    sys.stdout.buffer.write(os.environ.get('GH_VIEW', '').encode('utf-8'))
     sys.exit(int(os.environ.get('GH_VIEW_STATUS', '0')))
 sys.exit(int(os.environ.get('GH_UPLOAD_STATUS', '0')))
 '''
@@ -434,14 +498,35 @@ class TestReleaseUpload(Scratch):
     def test_a_name_listed_twice_keeps_its_last_state(self):
         self.assertEqual(self.release_upload.states('a.whl\tstarter\na.whl\tuploaded\n'), {'a.whl': 'uploaded'})
 
+    def test_the_view_keeps_gh_line_ends_under_a_crlf_stdout(self):
+        """Windows' text ``sys.stdout``, simulated: a CR left on a state reads ``uploaded`` as another state, and the
+        script replaces a published file with its rebuild."""
+        program = os.path.join(self.root, 'gh.py')
+        with open(program, 'w', encoding='utf-8') as file:
+            file.write(FAKE_GH)
+        for newline in ('\n', '\r\n'):
+            with self.subTest(newline=newline), contextlib.ExitStack() as stack:
+                written = io.BytesIO()
+                stdout = io.TextIOWrapper(written, encoding='utf-8', newline=newline)
+                stack.enter_context(mock.patch.object(sys, 'stdout', stdout))
+                stack.enter_context(mock.patch.object(sys, 'argv', [program, 'release', 'view', 'v1.4.0']))
+                stack.enter_context(mock.patch.dict(os.environ, {'GH_LOG': self.log, 'GH_VIEW': VIEW}))
+                with self.assertRaises(SystemExit) as caught:
+                    runpy.run_path(program, run_name='__main__')
+                stdout.flush()
+                self.assertEqual((caught.exception.code, written.getvalue()), (0, VIEW.encode('utf-8')))
+                self.assertEqual(self.release_upload.states(written.getvalue().decode('utf-8').rstrip('\n')),
+                                 {'python_lorem-1.4.0.tar.gz': 'uploaded', 'partial.whl': 'starter'})
+
     def test_each_state_is_handled(self):
+        """``gh`` is given each file as :func:`glob.glob` names it, with the system's separator."""
         result = self.upload('dist/*', VIEW)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         repo = '--repo JarryShaw/lorem'
         self.assertEqual(self.calls(), [
             'release view v1.4.0 {} --json assets --jq {}'.format(repo, self.release_upload.ASSETS_JQ),
-            'release upload v1.4.0 dist/partial.whl {} --clobber'.format(repo),
-            'release upload v1.4.0 dist/{} {}'.format(WHEEL, repo),
+            'release upload v1.4.0 {} {} --clobber'.format(os.path.join('dist', 'partial.whl'), repo),
+            'release upload v1.4.0 {} {}'.format(os.path.join('dist', WHEEL), repo),
         ])
         self.assertEqual([line for line in result.stdout.splitlines() if line.startswith('::')], [
             "::warning title=partial.whl uploaded again::v1.4.0 holds it in state 'starter', not 'uploaded', so this "
@@ -464,10 +549,80 @@ class TestReleaseUpload(Scratch):
                 self.assertEqual(len(self.calls()), calls)
 
     def test_no_gh_is_the_shells_127(self):
-        os.remove(os.path.join(self.bin, 'gh'))
+        os.remove(self.command('gh'))
         result = self.upload('dist/*', PATH=self.bin)
         self.assertEqual(result.returncode, 127)
         self.assertIn('gh: command not found', result.stderr)
+
+
+class TestTheStandIns(Scratch):
+    """What :meth:`Scratch.stub` writes on Windows, simulated: the ``gh.exe`` a script's ``subprocess.run(['gh', ...])``
+    runs there.
+
+    Only the Windows leg runs one end to end: ``CreateProcess`` finding ``gh.exe`` first on ``PATH``, and the launcher
+    starting the shebang's interpreter with the arguments, passing its output and status through.
+
+    """
+
+    def windows(self):
+        """``gh``'s stand-in as :meth:`Scratch.stub` writes it on Windows."""
+        with mock.patch.object(os, 'name', 'nt'):
+            self.stub('gh', FAKE_GH)
+        self.assertEqual(os.listdir(self.bin), ['gh.exe'])
+        with open(os.path.join(self.bin, 'gh.exe'), 'rb') as file:
+            return file.read()
+
+    def test_it_is_the_launcher_its_shebang_and_the_program_zipped(self):
+        """The launcher reads the shebang ending where the appended archive starts, by its end-of-central-directory
+        record, as Python does."""
+        data = self.windows()
+        head = launcher() + shebang(sys.executable)
+        self.assertEqual(data[:2], b'MZ')
+        self.assertEqual(data[:len(head)], head)
+        end = data.rfind(b'PK\x05\x06')
+        size, offset = struct.unpack('<II', data[end + 12:end + 20])
+        self.assertEqual(end - size - offset, len(head))
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ['__main__.py'])
+            self.assertEqual(archive.read('__main__.py').decode('utf-8'), FAKE_GH)
+
+    def test_the_interpreter_runs_it_as_the_launcher_starts_it(self):
+        """``"<python>" "<gh.exe>" <args>``, which runs anywhere."""
+        self.windows()
+        log = os.path.join(self.root, 'gh.log')
+        result = subprocess.run([sys.executable, os.path.join(self.bin, 'gh.exe'), 'release', 'view', 'v1.4.0'],
+                                env=dict(self.env, GH_LOG=log, GH_VIEW=VIEW, GH_VIEW_STATUS='3'),
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual((result.returncode, result.stdout), (3, VIEW.encode('utf-8')), result.stderr)
+        with open(log, encoding='utf-8') as file:
+            self.assertEqual(file.read(), 'release view v1.4.0\n')
+
+    def test_the_shebang_quotes_a_path_with_a_space(self):
+        self.assertEqual(shebang('C:\\Python\\python.exe'), b'#!C:\\Python\\python.exe\n')
+        self.assertEqual(shebang('C:\\Program Files\\Python\\python.exe'),
+                         b'#!"C:\\Program Files\\Python\\python.exe"\n')
+
+    def test_a_missing_launcher_fails_on_windows_and_skips_elsewhere(self):
+        """Windows, simulated, where a skip would leave the stand-ins' tests unrun."""
+        for platform, raised in (('win32', AssertionError), ('linux', unittest.SkipTest)):
+            for bundled in (True, False):
+                with self.subTest(platform=platform, ensurepip=bundled), contextlib.ExitStack() as stack:
+                    stack.enter_context(mock.patch.object(sys, 'platform', platform))
+                    stack.enter_context(mock.patch.dict(LAUNCHERS, clear=True))
+                    if not bundled:
+                        stack.enter_context(mock.patch.object(importlib.util, 'find_spec', return_value=None))
+                    with self.assertRaises((AssertionError, unittest.SkipTest)) as caught:
+                        launcher('no-such-launcher.exe' if bundled else LAUNCHER)
+                    self.assertIs(type(caught.exception), raised)
+                    self.assertIn('no pip wheel bundled with ensurepip holds distlib/', str(caught.exception))
+
+    def test_each_windows_platform_has_its_console_launcher(self):
+        """As distlib's ``ScriptMaker`` picks one."""
+        for pointer, platform, name in ((8, 'win-amd64', 't64.exe'), (4, 'win32', 't32.exe'),
+                                        (8, 'win-arm64', 't64-arm.exe')):
+            with self.subTest(platform=platform):
+                self.assertEqual(launcher_name(pointer, platform), name)
+                self.assertEqual(launcher(name)[:2], b'MZ')
 
 
 #: Anaconda's release record, cut to what the check reads: a per-platform build, as lorem's releases up to 1.3 are,
@@ -749,7 +904,7 @@ class TestReleaseConda(Scratch):
 
     def test_a_failing_or_missing_conda_ends_with_its_status(self):
         self.assertEqual(self.build('', CONDA_STATUS='3').returncode, 3)
-        os.remove(os.path.join(self.bin, 'conda'))
+        os.remove(self.command('conda'))
         result = self.script('release_conda', 'build', LOREM_CONDA_OS='ubuntu-latest', LOREM_PYTHON_VERSION='3.15',
                              PATH=self.bin, TMPDIR=self.root)
         self.assertEqual(result.returncode, 127)
