@@ -9,7 +9,7 @@ behalf.
 
 """
 
-#: Test tier (#172): the deprecation warning's attribution and default filters differ by interpreter
+#: Test tier (#172): the deprecation warning's attribution and default filters differ by interpreter.
 __tier__ = 'ALL'
 
 import inspect
@@ -44,6 +44,22 @@ SIGNATURES = {
     'LoremGenerator.gen_sentence': (('self', POK), ('comma', POK), ('word_range', POK)),
     'LoremGenerator.gen_paragraph': (('self', POK), ('comma', POK), ('word_range', POK), ('sentence_range', POK)),
 }  # type: Dict[str, Tuple[Tuple[str, Any], ...]]
+
+#: Each callable's default for every parameter that has one: a call leaving one out gets it.
+DEFAULTS = {
+    'word': {'count': 1, 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
+    'sentence': {'count': 1, 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
+    'paragraph': {'count': 1, 'comma': (0, 2), 'word_range': (4, 8), 'sentence_range': (5, 10),
+                  'pool': lorem._TEXT},
+    'get_word': {'count': 1, 'sep': ' ', 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
+    'get_sentence': {'count': 1, 'sep': ' ', 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
+    'get_paragraph': {'count': 1, 'sep': os.linesep, 'comma': (0, 2), 'word_range': (4, 8),
+                      'sentence_range': (5, 10), 'pool': lorem._TEXT},
+    'LoremGenerator': {'pool': lorem._TEXT, 'dupe': 1},
+    'LoremGenerator.gen_word': {'func': None, 'args': (), 'kwargs': {}},
+    'LoremGenerator.gen_sentence': {},
+    'LoremGenerator.gen_paragraph': {},
+}  # type: Dict[str, Dict[str, Any]]
 
 #: How many leading parameters each callable takes by position without a warning: ``count``, or ``self`` and
 #: any primary input.
@@ -116,6 +132,16 @@ class TestSignatures(unittest.TestCase):
                                  expected)
                 self.assertEqual(signature, inspect.signature(inspect.unwrap(func), follow_wrapped=False))
                 self.assertEqual(typing.get_type_hints(func), typing.get_type_hints(inspect.unwrap(func)))
+
+    def test_defaults(self) -> None:
+        """Each parameter's default is the one :data:`DEFAULTS` pins, so a call leaving it out gives the same."""
+        self.assertEqual(set(DEFAULTS), set(SIGNATURES))
+        for name, expected in DEFAULTS.items():
+            func = lorem.LoremGenerator.__init__ if name == 'LoremGenerator' else target(name)
+            with self.subTest(name=name):
+                parameters = inspect.signature(func).parameters.values()
+                self.assertEqual({param.name: param.default for param in parameters
+                                  if param.default is not param.empty}, expected)
 
     def test_class_signature(self) -> None:
         self.assertEqual(list(inspect.signature(lorem.LoremGenerator).parameters), ['pool', 'dupe'])

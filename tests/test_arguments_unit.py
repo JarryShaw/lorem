@@ -173,11 +173,12 @@ class TestBadInput(unittest.TestCase):
         self.assertEqual(list(lorem.word(count=0)), [])
         self.assertEqual(list(lorem.word(count=-1, pool=[])), [])
         self.assertEqual(lorem.get_word(count=0), '')
-        self.assertEqual(lorem.get_sentence(count=0, pool=[]), '')
         self.assertEqual(lorem.get_paragraph(count=(0, 0)), '')
+        self.assertEqual(list(lorem.word(count=0, pool=[])), [])
         for func in GETTERS:
             with self.subTest(func=func.__name__):
                 self.assertEqual(func(count=0, sep=b''), b'')
+                self.assertEqual(func(count=0, pool=[]), '')  # a zero count reads no pool
         self.assertEqual(lorem.get_word(count=True, pool=['x']), 'x')
         # A low bound below one warns (#187), and draws as before.
         with self.assertWarns(DeprecationWarning):

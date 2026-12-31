@@ -34,7 +34,9 @@ CALLS = {
     'word_pool': lambda: list(islice(lorem.word(count=4, pool=('a', 'b', 'c')), 5)),
     'sentence': lambda: list(islice(lorem.sentence(count=2, word_range=(2, 4)), 3)),
     'sentence_comma': lambda: next(lorem.sentence(comma=(1, 3), word_range=(1, 3))),
+    'sentence_default': lambda: next(lorem.sentence()),
     'paragraph': lambda: next(lorem.paragraph(word_range=(2, 3), sentence_range=(2, 3))),
+    'paragraph_default': lambda: next(lorem.paragraph()),
     'paragraph_pool': lambda: list(islice(lorem.paragraph(count=2, comma=(0, 0), word_range=(1, 2),
                                                           sentence_range=(1, 2), pool=('x', 'y')), 3)),
     'get_word': lambda: lorem.get_word(count=(2, 5), sep='-'),
@@ -54,9 +56,17 @@ GOLDEN = {
         'get_word': ('in-ipsum-qui-proident-mollit', 430272795),
         'get_word_func': ('Ab Ab Cd', 1739178872),
         'paragraph': ('Ex adipiscing. Enim pariatur duis. Quis qui ea, sint ullamco.', 1765833703),
+        'paragraph_default': ('Laborum velit enim fugiat velit magna. Sit nulla aute irure nulla in. '
+                              'Reprehenderit veniam labore ullamco elit incididunt duis. Ut ad minim eu '
+                              'labore deserunt reprehenderit enim, culpa ad ipsum et voluptate excepteur do '
+                              'cillum. Lorem qui sit id nostrud in dolor, ex labore labore cillum. Aute ex '
+                              'quis esse laborum. Irure cillum irure ea, tempor ad consequat mollit enim '
+                              'laboris excepteur. Nostrud esse sit quis sunt sunt, est duis aliquip ut '
+                              'fugiat aliquip.', 3347335581),
         'paragraph_pool': (['Y.', 'Y. X.', 'Y.'], 1358054485),
         'sentence': (['Occaecat mollit ullamco.', 'Ex nisi.', 'Ex nisi.'], 3141722290),
         'sentence_comma': ('Sed.', 391769539),
+        'sentence_default': ('Sed mollit aliquip velit ipsum.', 3449629565),
         'word': (['minim', 'quis', 'id', 'minim', 'quis', 'id', 'minim'], 1539983294),
         'word_func': (['occaecat', 'mollIt', 'occaecat'], 2089261940),
         'word_pool': (['b', 'a', 'c', 'c', 'b'], 2167613558),
@@ -71,6 +81,13 @@ GOLDEN = {
         'get_word_func': ('Ab Cd Cd', 2127877499),
         'paragraph': ('Occaecat eiusmod aliquip. Voluptate dolor pariatur, officia ex sunt, laboris '
                       'quis irure.', 1271622434),
+        'paragraph_default': ('Nostrud amet anim ex minim ad, in ut quis enim ad culpa. Occaecat sed commodo '
+                              'duis cillum aute. Consequat aliquip amet anim nulla, pariatur cupidatat '
+                              'deserunt minim magna elit. Laboris eiusmod nostrud duis ex consectetur amet. '
+                              'Est voluptate cupidatat officia deserunt. Proident eu culpa consectetur culpa '
+                              'anim ad. Officia officia aliquip deserunt quis sit officia adipiscing, '
+                              'aliquip ea ipsum sit reprehenderit, voluptate occaecat deserunt laborum '
+                              'exercitation ex adipiscing culpa.', 1375470614),
         'paragraph_pool': (['Y y. X.', 'X x. X y.', 'X x. X y.'], 3871601465),
         'sentence': ([
                          'Voluptate lorem enim, mollit qui amet nulla, ut non laboris.',
@@ -78,6 +95,8 @@ GOLDEN = {
                          'Id do.',
                      ], 4041622260),
         'sentence_comma': ('Eu voluptate labore.', 2180628982),
+        'sentence_default': ('Eu voluptate labore consectetur aliqua anim esse incididunt, ex nostrud tempor '
+                             'eiusmod fugiat aliquip.', 1220455187),
         'word': (['nisi', 'laboris', 'labore', 'nisi', 'laboris', 'labore', 'nisi'], 1340050970),
         'word_func': (['voluptate', 'lorem', 'voluptate'], 1647934407),
         'word_pool': (['b', 'c', 'a', 'c', 'b'], 2095328386),

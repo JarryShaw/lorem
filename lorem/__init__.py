@@ -330,7 +330,7 @@ class LoremGenerator:
             pool.extend(self._text)
         random.shuffle(pool)
 
-        while pool:  # pragma: no cover
+        while pool:
             # NOTE: not `yield from`, which hands send() to the list iterator, which has none.
             for text in pool:  # pylint: disable=use-yield-from
                 yield text

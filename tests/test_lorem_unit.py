@@ -103,8 +103,25 @@ class TestLorem(unittest.TestCase):
         word = inst.gen_word(func='replace', args=('i', 'I'))
         self.assertEqual(word, 'Ipsum')
 
-        word = inst.gen_word(func=lambda s, **kwargs: s, kwargs={'test': 'null'})
-        self.assertEqual(word, 'lorem')
+        word = inst.gen_word(func=lambda s, end='': s + end, kwargs={'end': '!'})
+        self.assertEqual(word, 'lorem!')
+
+    def test_func_takes_args_and_kwargs(self) -> 'None':
+        """``func`` gets ``args`` and ``kwargs``, as a :class:`str` method or a callable, on every path to it."""
+        pool = ['a{x}']
+        cases = (
+            ('replace', ('a', 'A'), {}, 'A{x}'),
+            ('format', (), {'x': '!'}, 'a!'),
+            (lambda s, end='': s + end, ('!',), {}, 'a{x}!'),
+            (lambda s, end='': s + end, (), {'end': '!'}, 'a{x}!'),
+        )
+        for func, args, kwargs, expected in cases:
+            with self.subTest(func=func, args=args, kwargs=kwargs):
+                options = {'func': func, 'args': args, 'kwargs': kwargs}
+                self.assertEqual(lorem.LoremGenerator(pool=pool).gen_word(**options), expected)
+                self.assertEqual(islice(lorem.word(count=2, pool=pool, **options), 3), [expected] * 3)
+                self.assertEqual(islice(lorem.word(count=None, pool=pool, **options), 3), [expected] * 3)
+                self.assertEqual(lorem.get_word(count=2, pool=pool, **options), ' '.join([expected] * 2))
 
     def test_gen_sentence(self) -> 'None':
         """Test :func:`lorem.LoremGenerator.gen_sentence`."""
