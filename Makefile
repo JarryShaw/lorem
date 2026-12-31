@@ -1,4 +1,4 @@
-.PHONY: bootstrap setup pipenv dist-clean dist-build test coverage docs docs-clean vermin vermin-ci pylint mypy bandit pycodestyle
+.PHONY: bootstrap setup pipenv dist-clean dist-build test coverage docs docs-clean docs-autobuild isort vermin vermin-ci pylint mypy bandit pycodestyle mypy-types
 
 export PIPENV_VENV_IN_PROJECT=1
 export PIPENV_CACHE_DIR ?= $(CURDIR)/.pipenv-cache
@@ -47,6 +47,14 @@ docs:
 docs-clean:
 	$(RUN) $(MAKE) -C $(DOCS) clean
 
+docs-autobuild:
+	SPHINXOPTS="--watch ../lorem" $(RUN) $(MAKE) -C $(DOCS) livehtml
+
+# isort reads its settings from [tool.isort] in pyproject.toml, so an editor's
+# isort agrees with this target.
+isort:
+	$(RUN) isort lorem util/*.py
+
 # Flag sets are variables so that `vermin` and `vermin-ci` share one; vermin.ini
 # sets the rest.
 VERMIN_FLAGS = --eval-annotations -vv
@@ -78,3 +86,6 @@ bandit:
 
 pycodestyle:
 	$(RUN) pycodestyle $(PYCODESTYLE_FLAGS) lorem
+
+mypy-types:
+	$(RUN) mypy --install-types

@@ -46,9 +46,9 @@ jobs:
       publish: ${{ steps.update.outputs.publish }}
       # `warning` where the run asks for a hand without failing.
       status: ${{ steps.run-report.outputs.status }}
-      # The attempt whose report this job uploaded, for `discussion` to post
-      #. Empty where it uploaded none: `artifact-id` is empty unless the
-      # upload succeeded, and an empty output is not set.
+      # The attempt whose report this job uploaded, for `discussion` to post.
+      # Empty where it uploaded none: `artifact-id` is empty unless the upload
+      # succeeded, and an empty output is not set.
       report-attempt: ${{ case(steps.upload-report.outputs.artifact-id != '', github.run_attempt, '') }}
 
     steps:

@@ -117,7 +117,8 @@ def _random_cycle(iterable: Iterable[Any]) -> Iterator[Any]:
     random.shuffle(pool)
 
     while True:
-        for item in pool:
+        # NOTE: not `yield from`, which hands send() to the list iterator, which has none.
+        for item in pool:  # pylint: disable=use-yield-from
             yield item
         random.shuffle(pool)
 
@@ -136,13 +137,14 @@ def _count(count: Any, least: Optional[int] = None) -> int:
 def _draw_count(count: Any) -> int:
     """Return a ``get_*`` function's count, drawn with :func:`random.randint` if a tuple, as :func:`_count`."""
     if isinstance(count, tuple):
-        count = random.randint(*count)  # nosec B311
+        count = random.randint(*count)  # nosec: B311 # filler text, not security
     return _count(count, 0)
 
 
 def _check_pool(pool: Iterable[str]) -> None:
     """Raise :exc:`ValueError` for a sized ``pool`` holding no words; an unsized one raises once drawn from."""
-    if isinstance(pool, Sized) and not len(pool):
+    # NOTE: not `not pool`, which calls a pool's __bool__ before its __len__.
+    if isinstance(pool, Sized) and not len(pool):  # pylint: disable=use-implicit-booleaness-not-len
         raise ValueError('pool must hold at least one word')
 
 
@@ -182,7 +184,8 @@ class LoremGenerator:
         random.shuffle(pool)
 
         while pool:  # pragma: no cover
-            for text in pool:
+            # NOTE: not `yield from`, which hands send() to the list iterator, which has none.
+            for text in pool:  # pylint: disable=use-yield-from
                 yield text
             random.shuffle(pool)
 
@@ -226,8 +229,8 @@ class LoremGenerator:
         Args:
             comma: Random range for number of commas. The function will use :func:`random.randint`
                 to choose a random integer as the number of commas.
-            word_range: Random range for number of words in each sentence. The function will use
-                :func:`random.randint` to choose a random integer as the number of words.
+            word_range: Random range for number of words in each comma-separated clause of a sentence. The
+                function will use :func:`random.randint` to choose a random integer as the number of words.
 
         Returns:
             Random sentence.
@@ -241,14 +244,14 @@ class LoremGenerator:
 
         """
         text = self.gen_word(func='capitalize')
-        for _ in range(random.randint(*word_range) - 1):  # nosec B311
+        for _ in range(random.randint(*word_range) - 1):  # nosec: B311 # filler text, not security
             text += ' ' + self.gen_word()
 
-        for _ in range(random.randint(*comma)):  # nosec B311
-            include_comma = random.choice([True, False])  # nosec B311
+        for _ in range(random.randint(*comma)):  # nosec: B311 # filler text, not security
+            include_comma = random.choice([True, False])  # nosec: B311 # filler text, not security
             if include_comma:
                 text += ','
-                for _ in range(random.randint(*word_range)):  # nosec B311
+                for _ in range(random.randint(*word_range)):  # nosec: B311 # filler text, not security
                     text += ' ' + self.gen_word()
                 continue
             break
@@ -262,8 +265,8 @@ class LoremGenerator:
         Args:
             comma: Random range for number of commas. The function will use :func:`random.randint`
                 to choose a random integer as the number of commas.
-            word_range: Random range for number of words in each sentence. The function will use
-                :func:`random.randint` to choose a random integer as the number of words.
+            word_range: Random range for number of words in each comma-separated clause of a sentence. The
+                function will use :func:`random.randint` to choose a random integer as the number of words.
             sentence_range: Random range for number of sentences in each paragraph. The function
                 will use :func:`random.randint` to choose a random integer as the number of sentences.
 
@@ -279,14 +282,15 @@ class LoremGenerator:
 
         """
         text = self.gen_sentence(comma=comma, word_range=word_range)
-        for _ in range(random.randint(*sentence_range) - 1):  # nosec B311
+        for _ in range(random.randint(*sentence_range) - 1):  # nosec: B311 # filler text, not security
             text += ' ' + self.gen_sentence(comma=comma, word_range=word_range)
         return text
 
 
+# pylint: disable-next=dangerous-default-value
 def word(count: int = 1, func: Optional[Union[str, Callable[..., str]]] = None,
          args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {}, *,
-         pool: Iterable[str] = _TEXT) -> Iterator[str]:  # pylint: disable=dangerous-default-value
+         pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over ``count`` random words, repeating them in order indefinitely.
 
     .. code-block:: python
@@ -361,8 +365,8 @@ def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
         count: Number of random sentences generated before they repeat.
         comma: Random range for number of commas. The function will use :func:`random.randint`
             to choose a random integer as the number of commas.
-        word_range: Random range for number of words in each sentence. The function will use
-            :func:`random.randint` to choose a random integer as the number of words.
+        word_range: Random range for number of words in each comma-separated clause of a sentence. The
+            function will use :func:`random.randint` to choose a random integer as the number of words.
         pool: List of words to be used as random word pool.
 
     Returns:
@@ -422,8 +426,8 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
         count: Number of random paragraphs generated before they repeat.
         comma: Random range for number of commas. The function will use :func:`random.randint`
             to choose a random integer as the number of commas.
-        word_range: Random range for number of words in each sentence. The function will use
-            :func:`random.randint` to choose a random integer as the number of words.
+        word_range: Random range for number of words in each comma-separated clause of a sentence. The
+            function will use :func:`random.randint` to choose a random integer as the number of words.
         sentence_range: Random range for number of sentences in each paragraph. The function
             will use :func:`random.randint` to choose a random integer as the number of sentences.
         pool: List of words to be used as random word pool.
@@ -463,8 +467,8 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
     _check_pool(pool)
 
     def generate() -> Iterator[str]:
-        words = random.randint(*word_range)  # nosec B311
-        sentences = random.randint(*sentence_range)  # nosec B311
+        words = random.randint(*word_range)  # nosec: B311 # filler text, not security
+        sentences = random.randint(*sentence_range)  # nosec: B311 # filler text, not security
         if count * words * sentences <= 0:
             raise ValueError('word_range drew {} and sentence_range drew {}, so the paragraphs have no words '
                              'to draw from'.format(words, sentences))
@@ -475,11 +479,12 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
     return generate()
 
 
+# pylint: disable-next=dangerous-default-value
 def get_word(count: Union[int, Tuple[int, int]] = 1,
              sep: str = ' ',
              func: Optional[Union[str, Callable[..., str]]] = None,
              args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {},
-             pool: Iterable[str] = _TEXT) -> str:  # pylint: disable=dangerous-default-value
+             pool: Iterable[str] = _TEXT) -> str:
     """Return random words.
 
     .. code-block:: python
@@ -555,8 +560,8 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
         sep: Separator between each sentence.
         comma: Random range for number of commas. The function will use :func:`random.randint`
             to choose a random integer as the number of commas.
-        word_range: Random range for number of words in each sentence. The function will use
-            :func:`random.randint` to choose a random integer as the number of words.
+        word_range: Random range for number of words in each comma-separated clause of a sentence. The
+            function will use :func:`random.randint` to choose a random integer as the number of words.
         pool: List of words to be used as random word pool.
 
     Returns:
@@ -614,8 +619,8 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
             (``\r\n`` on Windows, ``\n`` on POSIX).
         comma: Random range for number of commas. The function will use :func:`random.randint` to choose
             a random integer as the number of commas.
-        word_range: Random range for number of words in each sentence. The function will use
-            :func:`random.randint` to choose a random integer as the number of words.
+        word_range: Random range for number of words in each comma-separated clause of a sentence. The
+            function will use :func:`random.randint` to choose a random integer as the number of words.
         sentence_range: Random range for number of sentences in each paragraph. The function will use
             :func:`random.randint` to choose a random integer as the number of sentences.
         pool: List of words to be used as random word pool.

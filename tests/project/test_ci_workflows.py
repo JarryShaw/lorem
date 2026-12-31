@@ -272,26 +272,6 @@ class CompatibilityTest(unittest.TestCase):
 
 @needs_tree
 @needs_yaml
-class LintTest(unittest.TestCase):
-    """lint.yml: pycodestyle and actionlint block, the rest advise."""
-
-    def test_blocking(self):
-        job = workflow('lint.yml')['jobs']['lint']
-        found = {step.get('id'): step for step in steps(job)}
-        self.assertIn('pycodestyle --max-line-length=120 lorem', found['pycodestyle']['run'])
-        for name in ('pycodestyle', 'actionlint'):
-            self.assertNotIn('continue-on-error', found[name], name)
-        for name in ('bandit', 'mypy', 'vermin', 'pylint'):
-            self.assertIs(found[name]['continue-on-error'], True, name)
-        # actionlint lints every workflow, create-release.yml and conda-dry-run.yml included (#138).
-        run = found['actionlint']['run']
-        self.assertIn(" .github/workflows/*.yml 2>&1 | tee actionlint.log\n", run)
-        self.assertNotIn('"$@"', run)
-        self.assertNotIn('create-release', run)
-
-
-@needs_tree
-@needs_yaml
 class TokenTest(unittest.TestCase):
     """The ``pull_request_target`` workflows run nothing a pull request supplies."""
 

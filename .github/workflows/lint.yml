@@ -1,6 +1,7 @@
 name: "Lint"
 
-# The Python linters over lorem/, then actionlint over the workflows (#137).
+# The Python linters over lorem/ (vermin over tests/ too), then actionlint over
+# the workflows (#137).
 #
 # bandit, mypy, vermin and pylint are advisory (`continue-on-error: true`): a
 # finding annotates the run without failing it. pycodestyle and actionlint block.
@@ -42,9 +43,9 @@ jobs:
       contents: read
     outputs:
       status: ${{ steps.run-report.outputs.status }}
-      # The attempt whose report this job uploaded, for `discussion` to post
-      #. Empty where it uploaded none: `artifact-id` is empty unless the
-      # upload succeeded, and an empty output is not set.
+      # The attempt whose report this job uploaded, for `discussion` to post.
+      # Empty where it uploaded none: `artifact-id` is empty unless the upload
+      # succeeded, and an empty output is not set.
       report-attempt: ${{ case(steps.upload-report.outputs.artifact-id != '', github.run_attempt, '') }}
 
     steps:
@@ -54,7 +55,7 @@ jobs:
 
       # One interpreter, not a matrix: these tools read the source, so more
       # interpreters would repeat the same findings. pylint and vermin are told
-      # the floor, 3.5, instead.
+      # the floor instead, by the Makefile's `--py-version` and vermin.ini.
       - name: Read the Python versions
         id: python-versions
         run: python3 util/python_versions.py --github-output
@@ -67,22 +68,27 @@ jobs:
       - name: Install lint tools
         run: python -m pip install -U bandit mypy pycodestyle pylint vermin
 
-      # `set +e` and `status=` keep the summary lines running under the default
-      # `bash -e`; each block also goes to lint-summary.md for the run report.
+      # Each step runs its Makefile target with `RUN=` emptying the `pipenv run`
+      # prefix, so CI and a local `make pylint` cannot drift apart. `set +e` and
+      # `status=` keep the summary lines running under the default `bash -e`;
+      # each block also goes to lint-summary.md for the run report. A summary
+      # leaves out make's own `make: ***` line, which ends a failed target's log.
 
+      # sed exits 0 matching nothing, so an empty block is caught by its output.
       - name: bandit
         id: bandit
         continue-on-error: true
         run: |
           set +e
-          bandit -r lorem 2>&1 | tee bandit.log
+          make bandit RUN= 2>&1 | tee bandit.log
           status=${PIPESTATUS[0]}
           set -e
 
+          metrics=$(sed -n '/^Run metrics:/,$p' bandit.log | sed '/^make: \*\*\* /d')
           {
             echo '### bandit'
             echo '```'
-            sed -n '/^Run metrics:/,$p' bandit.log || echo 'no run metrics in output'
+            printf '%s\n' "${metrics:-no run metrics in output}"
             echo '```'
           } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -93,25 +99,27 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          mypy lorem 2>&1 | tee mypy.log
+          make mypy RUN= 2>&1 | tee mypy.log
           status=${PIPESTATUS[0]}
           set -e
 
           {
             echo '### mypy'
             echo '```'
-            tail -n 1 mypy.log
+            grep -E '^(Success: |Found [0-9]+ errors? in )' mypy.log || echo 'no verdict in output'
             echo '```'
           } | tee -a "$RUNNER_TEMP/lint-summary.md" >> "$GITHUB_STEP_SUMMARY"
 
           exit "$status"
 
+      # `vermin-ci`, not `vermin`: that target redirects the report into temp/,
+      # out of this log.
       - name: vermin
         id: vermin
         continue-on-error: true
         run: |
           set +e
-          vermin -t=3.5- --no-tips --violations lorem 2>&1 | tee vermin.log
+          make vermin-ci RUN= 2>&1 | tee vermin.log
           status=${PIPESTATUS[0]}
           set -e
 
@@ -133,7 +141,7 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          pylint --max-line-length=120 --py-version=3.5 lorem 2>&1 | tee pylint.log
+          make pylint RUN= 2>&1 | tee pylint.log
           status=${PIPESTATUS[0]}
           set -e
 
@@ -152,7 +160,7 @@ jobs:
         id: pycodestyle
         run: |
           set +e
-          pycodestyle --max-line-length=120 lorem 2>&1 | tee pycodestyle.log
+          make pycodestyle RUN= 2>&1 | tee pycodestyle.log
           status=${PIPESTATUS[0]}
           set -e
 
@@ -167,10 +175,10 @@ jobs:
           exit "$status"
 
       # actionlint checks every workflow, running the image's shellcheck over
-      # each `run:` block. It blocks, and both rulesets require `Lint`, so a
-      # finding holds a merge. It runs after the other linters so a finding skips
-      # none of them, and on `!cancelled()` so a failed Python setup does not
-      # skip it.
+      # each `run:` block. It blocks, and the `develop` ruleset requires `Lint`,
+      # so a finding holds a merge into `develop`. It runs after the other
+      # linters so a finding skips none of them, and on `!cancelled()` so a
+      # failed Python setup does not skip it.
       #
       # The image's shellcheck is not pinned, so a new runner image can flag
       # unchanged code; fix the script it flags.
