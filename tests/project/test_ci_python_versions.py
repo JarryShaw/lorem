@@ -10,6 +10,7 @@ every test here skips there.
 
 """
 
+import collections
 import copy
 import importlib.util
 import json
@@ -61,7 +62,7 @@ def read_tiers():
             section = SECTION.match(line)
             if section:
                 impl = section.group(1)
-                versions[impl] = {}
+                versions[impl] = collections.OrderedDict()  # Python 3.5's dict keeps no order
             entry = ENTRY.match(line)
             if entry and impl:
                 versions[impl][entry.group('version')] = dict(FIELD.findall(entry.group('fields')))
