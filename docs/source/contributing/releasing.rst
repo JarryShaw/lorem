@@ -143,7 +143,11 @@ table as it is.
 **A pre-release's bump dates no changelog entry and moves no** :file:`SECURITY.md`
 **row**, since a pre-release has no page of its own (:doc:`/changelog`). Once it is
 published, the line's page names it in its *Includes* sentence, dated by its GitHub
-Release's publication.
+Release's publication, and :ref:`a direct change <maintenance-direct-changes>` to
+``main`` adds ``v<version>`` to ``UNBUILT`` in :file:`util/pages_versions.py` and to
+the pinned copy in :file:`tests/project/test_pages_versions.py`, or GitHub Pages'
+version switch links it to a page Read the Docs never builds
+(`Documentation Hosting`_).
 
 The Release App
 ---------------

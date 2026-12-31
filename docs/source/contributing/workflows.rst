@@ -392,14 +392,14 @@ fails that step instead. Python Versions reads none of its labels.
 Python Compatibility
 --------------------
 
-**Python Compatibility** checks that the wheel installs and imports on every version
-of both tiers, on every push to ``main`` and ``develop``, every pull request into
-either and every Saturday. ``wheel`` builds the one wheel, on ``latest``, and each
+**Python Compatibility** checks that the wheel installs and imports on every CPython
+version of both tiers, on every push to ``main`` and ``develop``, every pull request
+into either and every Saturday. ``wheel`` builds the one wheel, on ``latest``, and each
 ``compatibility`` leg installs it with ``--no-index --no-deps``. ``Verify package``
 compiles :file:`lorem/` with ``PYTHONWARNINGS=error::SyntaxWarning`` and imports
 :mod:`lorem` from outside the checkout, failing on the checkout's copy, and
 ``Compile the util scripts`` compiles :file:`util/` with each leg's own parser: every
-script on a supported leg, and on a KTLO leg the three that run there,
+script on a supported leg, and on a KTLO leg those that run there,
 :file:`util/_actions.py`, :file:`util/cap_file_size.py` and :file:`util/leg_summary.py`.
 
 A supported leg is ``Compat Python 3.N``, a required context. A KTLO leg is

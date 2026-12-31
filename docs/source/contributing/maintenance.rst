@@ -518,13 +518,14 @@ Following DictDumper and PyPCAPKit
 from the session, never through a repository workflow. Each sweep compares
 DictDumper's ``main``, then PyPCAPKit's, with the commit last ported from; a change to
 either's contributing pages, ``CONTRIBUTING.md``, :file:`.github/`, :file:`util/`,
-:file:`tests/project/`, :file:`Makefile` or tool configuration, such as
-:file:`pyproject.toml`, :file:`mypy.ini`, :file:`vermin.ini` and
+:file:`tests/project/`, :file:`tests/_tiers.py`, :file:`tests/_workflows.py`,
+:file:`tests/_bash.py`, :file:`tests/_util_floors.py`, :file:`Makefile` or tool
+configuration, such as :file:`pyproject.toml`, :file:`mypy.ini`, :file:`vermin.ini` and
 :file:`.readthedocs.yaml`, is read, and what applies to lorem is ported. Matter of
-their own -- DictDumper's dumpers, PyPCAPKit's protocols, vendor crawlers, engines and
-test tiers -- is not. A port that is :ref:`a direct change
-<maintenance-direct-changes>` goes straight to the branch it targets; any other port
-to a page or workflow already ported gets an issue and a pull request.
+their own -- DictDumper's dumpers, PyPCAPKit's protocols, vendor crawlers and engines --
+is not. A port that is :ref:`a direct change <maintenance-direct-changes>` goes
+straight to the branch it targets; any other port to a page or workflow already
+ported gets an issue and a pull request.
 
 Failure Modes and Their Guards
 ------------------------------

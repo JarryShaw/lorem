@@ -31,9 +31,12 @@ python -m unittest discover -s tests -t . -v
 
 Check that `lorem` imports from your checkout (`python -c 'import lorem; print(lorem.__file__)'`),
 since an installed copy otherwise wins. Every CI leg runs that command, the end-of-life Pythons back
-to 3.5 included, so the tests are plain `unittest` in Python 3.5 syntax and import nothing from
-outside the standard library. The modules under `tests/project/` are pins: they read the
-repository's own text, and skip, naming the file, where the source distribution leaves it out.
+to 3.5 included, and off `latest` it runs the `ALL` test tier alone (`LOREM_TEST_TIER=ALL`, *Test
+Tiers* in `docs/source/contributing/testing.rst`). So an `ALL` module and the helpers it imports
+keep to Python 3.5 syntax, while a `LATEST` module may use any syntax `latest` parses. The tests are
+plain `unittest` and need only the standard library: a check needing a third-party package skips
+without it. The modules under `tests/project/` are pins: they read the repository's own text, and
+skip, naming the file, where the source distribution leaves it out.
 
 **Output under a given `random.seed()` is part of the 1.x contract**, so a change must not alter what
 a seeded call returns (*The `breaking` Label* in `docs/source/contributing/conventions/process.rst`).
@@ -79,10 +82,11 @@ through `sphinx-autobuild` from the Pipfile.
 
 [PEP 8](https://peps.python.org/pep-0008/) is the baseline, and the repository's own linters win
 where they differ from it, notably on line length: 120 for `pylint` and `pycodestyle`, 100 for
-`isort`. lorem supports Python 3.5 and later, so its code and its tests keep to Python 3.5 syntax:
-no f-strings, no variable annotations, and string annotations where a hint names a newer type. Run
-the linters through the `Makefile`, which carries their flags, with `RUN=` emptying its
-`pipenv run` prefix outside pipenv:
+`isort`. lorem supports Python 3.5 and later, so `lorem/`, the `ALL`-tier tests with the helpers
+they import, and the `util/` scripts `tests/_util_floors.py` lists keep to Python 3.5 syntax: no
+f-strings, no variable annotations, and string annotations where a hint names a newer type. Run the
+linters through the `Makefile`, which carries their flags, with `RUN=` emptying its `pipenv run`
+prefix outside pipenv:
 
 ```shell
 make isort        # import ordering over lorem/ and util/, in place
