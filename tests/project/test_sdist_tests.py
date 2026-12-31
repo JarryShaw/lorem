@@ -418,7 +418,7 @@ class TestTheSkips(unittest.TestCase):
         in :meth:`test_every_module_reading_inside_one_is_listed`.
 
         They run in a copy of :data:`TREE`, which holds no :file:`.github/`, as the sdist holds none, rather than with
-        the directory moved in this process: :mod:`tests._workflow_files` and the modules keeping to Python 3.5 name
+        the directory moved in this process: :mod:`tests._workflow_files` and the modules keeping to Python 3.11 name
         it by a string, and decide a class's skip as they are imported (#172).
 
         """

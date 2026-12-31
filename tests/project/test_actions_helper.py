@@ -37,7 +37,6 @@ import shutil
 import subprocess  # nosec: B404
 import sys
 import tempfile
-import types
 import unittest
 from typing import TYPE_CHECKING
 from unittest import mock
@@ -57,8 +56,7 @@ HELPER = ROOT / 'util' / '_actions.py'
 #: The top-level modules the helper imports, each in the standard library of every
 #: Python from :data:`~tests._util_floors.UTIL_FLOOR`: the running interpreter's
 #: :data:`sys.stdlib_module_names` would pass a newer one, such as ``annotationlib``.
-#: No ``__future__``, since ``from __future__ import annotations`` needs 3.7.
-STDLIB = frozenset({'contextlib', 'io', 'os', 'sys', 'uuid'})
+STDLIB = frozenset({'collections', 'contextlib', 'os', 'sys', 'typing', 'uuid'})
 #: Each script that imports the helper, sorted, with a trivial run of it that gets
 #: past its imports: ``(arguments, environment)``.
 RUNS = {
@@ -134,29 +132,6 @@ def imported(source: str) -> set[str]:
     return names
 
 
-def newer_syntax(source: str) -> list[tuple[int, str]]:
-    """Each f-string and each annotation that is no string literal in ``source``, by line: what 3.5 cannot parse
-    or would evaluate, and ``feature_version`` cannot see on an interpreter whose floor for it is 3.7."""
-    found = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.JoinedStr):
-            found.append((node.lineno, 'f-string'))
-        annotations: list[ast.expr | None] = []
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            arguments = node.args
-            annotations.append(node.returns)
-            annotations.extend(arg.annotation for arg in (*arguments.posonlyargs, *arguments.args,
-                                                          *arguments.kwonlyargs, arguments.vararg, arguments.kwarg)
-                               if arg is not None)
-        elif isinstance(node, ast.AnnAssign):
-            annotations.append(node.annotation)
-        for annotation in annotations:
-            if annotation is not None and not (isinstance(annotation, ast.Constant)
-                                               and isinstance(annotation.value, str)):
-                found.append((annotation.lineno, 'annotation ' + ast.unparse(annotation)))
-    return sorted(found)
-
-
 def imports_the_helper(source: str) -> bool:
     """Whether ``source`` imports the helper, as ``_actions`` or as ``util._actions``."""
     for node in ast.walk(ast.parse(source)):
@@ -188,17 +163,10 @@ class TestStandardLibraryOnly(unittest.TestCase):
         self.assertIn('util/_actions.py', UTIL_FLOOR_SCRIPTS)
         ast.parse(self.source, filename=str(HELPER), feature_version=UTIL_FLOOR)
 
-    def test_it_holds_no_f_string_and_only_string_annotations(self) -> None:
-        """What ``feature_version`` misses below 3.7: an f-string 3.5 cannot parse, and an annotation it would
-        evaluate, such as ``str | None``."""
-        self.assertEqual(UTIL_FLOOR, (3, 5))
-        self.assertEqual(newer_syntax(self.source), [])
-
-    def test_the_syntax_check_sees_each_form(self) -> None:
-        self.assertEqual(newer_syntax("x = f'{1}'\n"), [(1, 'f-string')])
-        self.assertEqual(newer_syntax('def f(a: int, *b: str, c: "str", **d) -> bool:\n    e: list = []\n'),
-                         [(1, 'annotation bool'), (1, 'annotation int'), (1, 'annotation str'), (2, 'annotation list')])
-        self.assertEqual(newer_syntax("def f(a: 'int', *, b: 'str' = '') -> 'None':\n    pass\n"), [])
+    def test_the_floor_is_one_the_parse_holds_it_to(self) -> None:
+        """``feature_version`` misses an f-string and an evaluated annotation below 3.7 alone, so from the floor up
+        the parse above is the whole check of the helper's syntax (#204)."""
+        self.assertGreaterEqual(UTIL_FLOOR, (3, 7))
 
     def test_it_imports_only_what_the_floor_has(self) -> None:
         extra = sorted(imported(self.source) - STDLIB)
@@ -336,7 +304,7 @@ class TestFiles(unittest.TestCase):
 class TestFilesWithWindowsLineEnds(TestFiles):
     """:class:`TestFiles` again where text files end their lines in ``\\r\\n``, as on Windows.
 
-    :mod:`_pyio` stands in for :func:`io.open`, since it reads :data:`os.linesep` and
+    :mod:`_pyio` stands in for :func:`open`, since it reads :data:`os.linesep` and
     the C implementation fixes the line end when CPython is built.
 
     """
@@ -347,7 +315,7 @@ class TestFilesWithWindowsLineEnds(TestFiles):
             import _pyio  # pylint: disable=import-outside-toplevel
         except ImportError:  # pragma: no cover
             self.skipTest('no _pyio')
-        self.enterContext(mock.patch.object(_actions, 'io', types.SimpleNamespace(open=_pyio.open)))
+        self.enterContext(mock.patch.object(_actions, 'open', _pyio.open, create=True))
         self.enterContext(mock.patch.object(os, 'linesep', '\r\n'))
 
 

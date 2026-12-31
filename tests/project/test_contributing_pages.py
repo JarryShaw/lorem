@@ -33,7 +33,6 @@ __tier__ = 'LATEST'
 import ast
 import pathlib
 import re
-import sys
 import unittest
 
 try:
@@ -149,7 +148,6 @@ class TestRootToctree(unittest.TestCase):
         self.assertEqual(unlisted(nested, self.conventions, self.pages), ([], ['contributing/conventions/process']))
 
 
-@unittest.skipIf(sys.version_info < (3, 6), 'util/project_status.py has f-strings, which Python 3.5 cannot parse')
 class TestStatusTables(unittest.TestCase):
 
     def test_process_repeats_the_scripts_tables(self):

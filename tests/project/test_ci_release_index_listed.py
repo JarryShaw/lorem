@@ -13,8 +13,6 @@
   upload capped too and its check warning. It reads :file:`.github/`, which the source distribution does not ship,
   so it skips there.
 
-The script needs Python 3.8, so each test skips below it.
-
 """
 
 #: Test tier (#172): drives util/index_listed.py, which runs on one interpreter.
@@ -356,13 +354,11 @@ class TestFetch(Patched):
         with self.subTest(error='JSONDecodeError'), \
                 mock.patch.object(self.index_listed.urllib.request, 'urlopen', return_value=garbled):
             self.assertEqual(self.index_listed.fetch(URL), (0, None))
-        # A file reply has no `status` attribute before Python 3.9, which an https reply, the one the job reads, has.
-        if sys.version_info >= (3, 9):
-            with tempfile.TemporaryDirectory(prefix='lorem-138-') as tmp:
-                page_path = os.path.join(tmp, 'page')
-                with open(page_path, 'w', encoding='utf-8') as file:
-                    file.write('<html>')
-                self.assertEqual(self.index_listed.fetch('file://' + page_path)[1], None)
+        with tempfile.TemporaryDirectory(prefix='lorem-138-') as tmp:
+            page_path = os.path.join(tmp, 'page')
+            with open(page_path, 'w', encoding='utf-8') as file:
+                file.write('<html>')
+            self.assertEqual(self.index_listed.fetch('file://' + page_path)[1], None)
 
     def test_a_refused_read_closes_its_reply(self):
         """An HTTPError carries the refused reply, which ``fetch`` closes once it has the status."""

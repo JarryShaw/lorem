@@ -55,9 +55,7 @@ ELSEWHERE = {'coverage': ('test', 'coverage')}
 STDLIB = {
     '_pyio': 'an implementation shipping no pure-Python io',
     'ensurepip': 'a build leaving it out, as Debian\'s does',
-    'importlib': 'Python before 3.8, for importlib.metadata',
     'resource': 'Windows',
-    'tomllib': 'Python before 3.11',
 }
 #: The jobs running :file:`tests/project`, by id.
 JOBS = ('project-tests', 'gate')
@@ -149,12 +147,10 @@ class TestTheGates(unittest.TestCase):
         """#195: a gate on none names a module no job is checked to install, so its tests may skip on every leg."""
         self.assertEqual(suite_gates() - set(GATED) - set(ELSEWHERE) - set(STDLIB), set())
 
-    @unittest.skipUnless(hasattr(sys, 'stdlib_module_names'), 'sys.stdlib_module_names needs Python 3.10')
     def test_stdlib_holds_the_standard_librarys_alone(self):
         self.assertLessEqual(set(STDLIB), sys.stdlib_module_names)
         self.assertEqual(sys.stdlib_module_names & (set(GATED) | set(ELSEWHERE)), set())
 
-    @unittest.skipUnless(hasattr(metadata, 'packages_distributions'), 'packages_distributions needs Python 3.10')
     def test_each_distribution_brings_its_module(self):
         """Where an entry's distribution is installed, it ships the module or requires one that does."""
         shipping = metadata.packages_distributions()

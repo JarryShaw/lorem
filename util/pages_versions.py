@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Write ``versions.json`` and ``404.html`` into the GitHub Pages build (#169, DictDumper#159).
 
 GitHub Pages serves ``main``'s build alone, and Read the Docs serves every version.

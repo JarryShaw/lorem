@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Bump ``lorem.__version__``, and the citation metadata that moves with it.
 
 The version is read from :data:`INIT` through :mod:`ast`, never by importing
@@ -69,12 +68,12 @@ def bump(version):
     base = ver.base_version
     if ver.dev is not None:
         pre = '' if ver.pre is None else '{}{}'.format(*ver.pre)
-        post = '' if ver.post is None else '.post{}'.format(ver.post)
-        return '{}{}{}.dev{}'.format(base, pre, post, ver.dev + 1)
+        post = '' if ver.post is None else f'.post{ver.post}'
+        return f'{base}{pre}{post}.dev{ver.dev + 1}'
     if ver.pre is not None:
-        return '{}{}{}'.format(base, ver.pre[0], ver.pre[1] + 1)
+        return f'{base}{ver.pre[0]}{ver.pre[1] + 1}'
     if ver.post is not None:
-        return '{}.post{}'.format(base, ver.post + 1)
+        return f'{base}.post{ver.post + 1}'
     return base + '.post1'
 
 
@@ -97,7 +96,7 @@ def _restyle(key, body, value):
     quote = ''
     if len(current) > 1 and current[0] in ('"', "'") and current[0] in current[1:]:
         quote = current[0]
-    return '{} {}{}{}'.format(key, quote, value, quote)
+    return f'{key} {quote}{value}{quote}'
 
 
 def plan_citation(text, version, released=None, filename='<unknown>'):
@@ -124,7 +123,7 @@ def plan_citation(text, version, released=None, filename='<unknown>'):
             line = _restyle(RELEASED_KEY, body, released) + line[len(body):]
         lines.append(line)
     if not found:
-        raise CitationFieldError('refusing to bump: {} has no top-level version field'.format(filename))
+        raise CitationFieldError(f'refusing to bump: {filename} has no top-level version field')
     return ''.join(lines)
 
 
@@ -144,22 +143,22 @@ def main(argv=None):
         return 0
 
     new_ver = bump(version)
-    planned = {args.init: rewrite(init, (('__version__', "__version__ = '{}'".format(new_ver)),))}
+    planned = {args.init: rewrite(init, (('__version__', f"__version__ = '{new_ver}'"),))}
     try:
         written = read_version(planned[args.init])
     except SyntaxError:     # a value spanning lines, which the rewrite cut
         written = None
     if written != new_ver:
-        raise RuntimeError('refusing to bump {} to {}: it would not read back'.format(args.init, new_ver))
+        raise RuntimeError(f'refusing to bump {args.init} to {new_ver}: it would not read back')
     if os.path.isfile(args.citation):
         with open(args.citation, 'r', encoding='utf-8', newline='') as file:
             text = file.read()
         if not any(line.startswith(RELEASED_KEY) for line in text.splitlines()):
-            print('{} carries no {!r} field, so no release date was written'.format(args.citation, RELEASED_KEY),
+            print(f'{args.citation} carries no {RELEASED_KEY!r} field, so no release date was written',
                   file=sys.stderr)
         planned[args.citation] = plan_citation(text, new_ver, filename=args.citation)
     else:
-        print('{} is absent, so no citation metadata was moved'.format(args.citation), file=sys.stderr)
+        print(f'{args.citation} is absent, so no citation metadata was moved', file=sys.stderr)
 
     for path, text in planned.items():
         with open(path, 'w', encoding='utf-8', newline='') as file:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Generate the root ``CHANGELOG.md`` from the newest per-version changelog entry.
 
 ``docs/source/changelog/<version>.rst`` is the single source of every entry, and
@@ -220,7 +219,7 @@ class ResidualMarkupError(RuntimeError):
     """
 
 
-def read_toctree(index: 'pathlib.Path') -> 'list[str]':
+def read_toctree(index: pathlib.Path) -> list[str]:
     """Return the document names in ``index``'s first ``toctree``, in order.
 
     A ``Title <docname>`` entry is reduced to its document name.
@@ -236,9 +235,9 @@ def read_toctree(index: 'pathlib.Path') -> 'list[str]':
             indent = len(line) - len(line.lstrip())
             break
     else:
-        raise ValueError('no toctree directive in {}'.format(index))
+        raise ValueError(f'no toctree directive in {index}')
 
-    entries = []  # type: list[str]
+    entries: list[str] = []
     for line in lines[start + 1:]:
         if not line.strip():
             continue  # blank lines are allowed inside a directive body
@@ -251,11 +250,11 @@ def read_toctree(index: 'pathlib.Path') -> 'list[str]':
         entries.append(explicit.group(1) if explicit else body)
 
     if not entries:
-        raise ValueError('the toctree in {} lists no entries'.format(index))
+        raise ValueError(f'the toctree in {index} lists no entries')
     return entries
 
 
-def newest(index: 'pathlib.Path' = INDEX) -> 'tuple[str, pathlib.Path]':
+def newest(index: pathlib.Path = INDEX) -> tuple[str, pathlib.Path]:
     """The newest entry's version string and file, from ``index``'s toctree.
 
     Raises:
@@ -269,11 +268,11 @@ def newest(index: 'pathlib.Path' = INDEX) -> 'tuple[str, pathlib.Path]':
     entry = index.parent / (first + '.rst')
     if not entry.is_file():
         raise FileNotFoundError(
-            '{} lists {!r} as the newest entry, but {} does not exist'.format(index, first, entry))
+            f'{index} lists {first!r} as the newest entry, but {entry} does not exist')
     return entry.name[:-len('.rst')], entry
 
 
-def read_extlinks(conf: 'pathlib.Path' = CONF) -> 'dict[str, tuple[str, str | None]]':
+def read_extlinks(conf: pathlib.Path = CONF) -> dict[str, tuple[str, str | None]]:
     """Read the ``extlinks`` table of the Sphinx configuration, for the drift check.
 
     The assignment alone is evaluated, with :func:`ast.literal_eval`: importing
@@ -289,7 +288,7 @@ def read_extlinks(conf: 'pathlib.Path' = CONF) -> 'dict[str, tuple[str, str | No
     return dict(ast.literal_eval(match.group(1)))
 
 
-def extlink(name: str, text: str, table: 'dict[str, tuple[str, str | None]] | None' = None) -> str:
+def extlink(name: str, text: str, table: dict[str, tuple[str, str | None]] | None = None) -> str:
     """Render one ``extlinks`` role as a Markdown link, as ``sphinx.ext.extlinks`` does.
 
     An explicit ``title <target>`` supplies both; otherwise the whole content is the
@@ -307,7 +306,7 @@ def extlink(name: str, text: str, table: 'dict[str, tuple[str, str | None]] | No
     # parenthesis the destination.
     title = title.replace('[', '\\[').replace(']', '\\]')
     url = url.replace(' ', '%20').replace('(', '%28').replace(')', '%29')
-    return '[{}]({})'.format(title, url)
+    return f'[{title}]({url})'
 
 
 def py_role(name: str, text: str) -> str:
@@ -331,7 +330,7 @@ def py_role(name: str, text: str) -> str:
             title = title.lstrip('.')
             if title.startswith('~'):
                 title = title[1:].rpartition('.')[2]
-    return '`{}`'.format(title)
+    return f'`{title}`'
 
 
 def convert(rst: str) -> str:
@@ -339,7 +338,7 @@ def convert(rst: str) -> str:
     return convert_traced(rst)[0]
 
 
-def convert_traced(rst: str) -> 'tuple[str, list[tuple[int, int]]]':
+def convert_traced(rst: str) -> tuple[str, list[tuple[int, int]]]:
     """Apply the conversion rules, recording where each piece of output came from.
 
     Returns:
@@ -349,9 +348,9 @@ def convert_traced(rst: str) -> 'tuple[str, list[tuple[int, int]]]':
 
     """
     lines = rst.rstrip('\n').split('\n')
-    out = []  # type: list[str]
-    origin = []  # type: list[int]
-    headings = set()  # type: set[int]
+    out: list[str] = []
+    origin: list[int] = []
+    headings: set[int] = set()
     # Whether a line opens a block, whether the open block is a paragraph, as rule 6 splits
     # them, and the indent of its first line.
     lead, prose, margin = True, False, 0
@@ -371,7 +370,7 @@ def convert_traced(rst: str) -> 'tuple[str, list[tuple[int, int]]]':
                 # A title's Python role renders as it does in prose.
                 title = _PY_ROLE.sub(lambda match: py_role(match.group(1), match.group(2)), line)
                 headings.add(len(out))
-                out.append('{} {}'.format(level, title))
+                out.append(f'{level} {title}')
                 origin.append(index + 1)
                 index += 2
                 lead = True
@@ -406,8 +405,8 @@ def convert_traced(rst: str) -> 'tuple[str, list[tuple[int, int]]]':
     return markdown.rstrip('\n') + '\n', sources
 
 
-def unwrap(lines: 'list[str]', origin: 'list[int]', *,
-           headings: 'set[int]') -> 'tuple[str, list[tuple[int, int]]]':
+def unwrap(lines: list[str], origin: list[int], *,
+           headings: set[int]) -> tuple[str, list[tuple[int, int]]]:
     """Rules 6 and 7: join each paragraph and each bullet onto one line, then escape its lead.
 
     A block ends at a blank line, a bullet, a footnote definition, or a line
@@ -430,12 +429,12 @@ def unwrap(lines: 'list[str]', origin: 'list[int]', *,
         The joined text and its source map, as :func:`convert_traced` describes.
 
     """
-    rows = []  # type: list[list[tuple[str, int]]]
-    current = []  # type: list[tuple[str, int]]
-    titles = set()  # type: set[int]
+    rows: list[list[tuple[str, int]]] = []
+    current: list[tuple[str, int]] = []
+    titles: set[int] = set()
     # The indent each row keeps, by index; whether a footnote is open; and the column its
     # body sits at in the entry, zero until a line shows it.
-    pads = {}  # type: dict[int, int]
+    pads: dict[int, int] = {}
     note, body = False, 0
 
     def flush() -> None:
@@ -488,8 +487,8 @@ def unwrap(lines: 'list[str]', origin: 'list[int]', *,
             flush()
     flush()
 
-    out = []  # type: list[str]
-    sources = []  # type: list[tuple[int, int]]
+    out: list[str] = []
+    sources: list[tuple[int, int]] = []
     offset = 0
 
     for index, row in enumerate(rows):
@@ -510,7 +509,7 @@ def unwrap(lines: 'list[str]', origin: 'list[int]', *,
     return ''.join(out), sources
 
 
-def residual(markdown: str, sources: 'list[tuple[int, int]] | None' = None) -> 'list[str]':
+def residual(markdown: str, sources: list[tuple[int, int]] | None = None) -> list[str]:
     """Report reStructuredText left in ``markdown`` that no rule converted.
 
     Args:
@@ -537,11 +536,11 @@ def residual(markdown: str, sources: 'list[tuple[int, int]] | None' = None) -> '
         return line
 
     frame = 'line' if sources is not None else 'converted line'
-    problems = []  # type: list[tuple[int, str]]
+    problems: list[tuple[int, str]] = []
 
     def report(offset: int, label: str, found: str) -> None:
         line = locate(offset)
-        problems.append((line, '{} {}: {}: {!r}'.format(frame, line, label, found)))
+        problems.append((line, f'{frame} {line}: {label}: {found!r}'))
 
     for match in _LITERAL.finditer(markdown):
         report(match.start(), 'an unconverted `` literal', match.group(0)[:70])
@@ -554,7 +553,7 @@ def residual(markdown: str, sources: 'list[tuple[int, int]] | None' = None) -> '
     # Rule 6 indents a row only to the text of a bullet above it or to a footnote's four
     # columns, so any other indent is a block quote or a definition list, which no rule
     # converts.
-    columns = []  # type: list[int]
+    columns: list[int] = []
     start = 0
     for line in masked.split('\n'):
         depth = len(line) - len(line.lstrip(' \t'))
@@ -575,7 +574,7 @@ def residual(markdown: str, sources: 'list[tuple[int, int]] | None' = None) -> '
     return [complaint for _, complaint in sorted(problems, key=lambda item: item[0])]
 
 
-def render(index: 'pathlib.Path' = INDEX) -> str:
+def render(index: pathlib.Path = INDEX) -> str:
     """Render the complete ``CHANGELOG.md`` from the newest entry ``index`` lists.
 
     Raises:
@@ -598,7 +597,7 @@ def render(index: 'pathlib.Path' = INDEX) -> str:
     return body + '\n' + TRAILER
 
 
-def main(argv: 'list[str] | None' = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Write ``CHANGELOG.md``, or with ``--check`` compare it; ``1`` if it has drifted."""
     parser = argparse.ArgumentParser(
         prog='changelog_md.py',
@@ -617,20 +616,20 @@ def main(argv: 'list[str] | None' = None) -> int:
 
     if not args.check:
         args.output.write_text(want, encoding='utf-8')
-        print('wrote {} from {} ({} lines)'.format(args.output, entry, len(want.splitlines())))
+        print(f'wrote {args.output} from {entry} ({len(want.splitlines())} lines)')
         return 0
 
     have = args.output.read_text(encoding='utf-8') if args.output.is_file() else ''
     if have == want:
-        print('{} is in step with {}'.format(args.output, entry))
+        print(f'{args.output} is in step with {entry}')
         return 0
 
-    print('{} has drifted from {}'.format(args.output, entry), file=sys.stderr)
+    print(f'{args.output} has drifted from {entry}', file=sys.stderr)
     sys.stderr.writelines(difflib.unified_diff(
         have.splitlines(True),
         want.splitlines(True),
-        fromfile='{} (committed)'.format(args.output.name),
-        tofile='{} (regenerated from {})'.format(args.output.name, version),
+        fromfile=f'{args.output.name} (committed)',
+        tofile=f'{args.output.name} (regenerated from {version})',
     ))
     return 1
 

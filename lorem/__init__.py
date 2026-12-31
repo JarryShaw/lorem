@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lorem ipsum generator
 
 In publishing and graphic design, lorem ipsum is a placeholder text commonly
@@ -80,8 +79,8 @@ import operator
 import os
 import random
 import warnings
-from collections.abc import Sequence, Sized
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple, Union
+from collections.abc import Callable, Iterable, Iterator, Sequence, Sized
+from typing import Any
 
 __all__ = [
     'LoremGenerator',
@@ -112,7 +111,7 @@ def _random_cycle(iterable: Iterable[Any]) -> Iterator[Any]:
         Randomly cycled iterable.
 
     """
-    pool = []  # type: List[Any]
+    pool: list[Any] = []
     for item in iterable:
         yield item
         pool.append(item)
@@ -125,14 +124,14 @@ def _random_cycle(iterable: Iterable[Any]) -> Iterator[Any]:
         random.shuffle(pool)
 
 
-def _count(count: Any, least: Optional[int] = None) -> int:
+def _count(count: Any, least: int | None = None) -> int:
     """Return ``count`` as an :obj:`int`: :exc:`TypeError` unless an integer, :exc:`ValueError` if below ``least``."""
     try:
         value = operator.index(count)
     except TypeError:
-        raise TypeError('count must be an integer, not {!r}'.format(count)) from None
+        raise TypeError(f'count must be an integer, not {count!r}') from None
     if least is not None and value < least:
-        raise ValueError('count must be at least {}, not {!r}'.format(least, count))
+        raise ValueError(f'count must be at least {least}, not {count!r}')
     return value
 
 
@@ -185,18 +184,18 @@ def _warn(message: str) -> None:
     warnings.warn(message, DeprecationWarning, stacklevel=level)
 
 
-def _changes(name: str, pool: Any = None, word_range: Any = None, sentence_range: Any = None) -> List[str]:
+def _changes(name: str, pool: Any = None, word_range: Any = None, sentence_range: Any = None) -> list[str]:
     """The warning for each of 2.0.0's smaller changes a call to ``name`` passes (:issue:`187`), in parameter order."""
-    messages = []  # type: List[str]
+    messages: list[str] = []
     if isinstance(pool, str):
-        messages.append('passing a str as pool to lorem.{}() is deprecated, since it draws its letters as words; '
-                        'lorem 2.0.0 refuses it'.format(name))
+        messages.append(f'passing a str as pool to lorem.{name}() is deprecated, since it draws its letters as '
+                        'words; lorem 2.0.0 refuses it')
     if _below_one(word_range):
-        messages.append('passing a word_range whose low bound is below 1 to lorem.{}() is deprecated; lorem 2.0.0 '
-                        'gives every clause at least one word'.format(name))
+        messages.append(f'passing a word_range whose low bound is below 1 to lorem.{name}() is deprecated; '
+                        'lorem 2.0.0 gives every clause at least one word')
     if _below_one(sentence_range):
-        messages.append('passing a sentence_range whose low bound is below 1 to lorem.{}() is deprecated; pass a '
-                        'low bound of 1 or more'.format(name))
+        messages.append(f'passing a sentence_range whose low bound is below 1 to lorem.{name}() is deprecated; '
+                        'pass a low bound of 1 or more')
     return messages
 
 
@@ -206,7 +205,7 @@ def _warn_changes(name: str, pool: Any = None, word_range: Any = None, sentence_
         _warn(message)
 
 
-def _warn_unless_lorem(messages: List[str]) -> None:
+def _warn_unless_lorem(messages: list[str]) -> None:
     """Warn ``messages``, unless the method calling this was called by lorem itself.
 
     lorem passes a method the ranges its own caller gave, and warned for already (:issue:`187`). A call from
@@ -224,7 +223,7 @@ def _warn_unless_lorem(messages: List[str]) -> None:
         _warn(message)
 
 
-def _warn_capital(first: Optional[str], text: str) -> None:
+def _warn_capital(first: str | None, text: str) -> None:
     """Warn where ``text``, a sentence's first word, is ``first`` capitalised, and 2.0.0 would differ.
 
     ``first`` is the word :meth:`LoremGenerator.gen_word` drew, or :obj:`None` where an override drew none, and
@@ -234,8 +233,8 @@ def _warn_capital(first: Optional[str], text: str) -> None:
     if first is not None and text == first.capitalize():
         kept = first[:1].capitalize() + first[1:]
         if text != kept:
-            _warn('capitalising {!r} to start a sentence gives {!r}, which is deprecated; lorem 2.0.0 capitalises '
-                  'only its first letter, giving {!r}'.format(first, text, kept))
+            _warn(f'capitalising {first!r} to start a sentence gives {text!r}, which is deprecated; lorem 2.0.0 '
+                  f'capitalises only its first letter, giving {kept!r}')
 
 
 class LoremGenerator:
@@ -274,7 +273,7 @@ class LoremGenerator:
         self._text = pool
         self._pool = self._gen_pool(dupe)
         #: The word :meth:`gen_word` drew last, before ``func``, which :meth:`gen_sentence` reads (:issue:`187`).
-        self._drawn = None  # type: Optional[str]
+        self._drawn: str | None = None
         _warn_changes('LoremGenerator', pool)
 
     def _gen_pool(self, dupe: int = 1) -> Iterator[str]:
@@ -287,7 +286,7 @@ class LoremGenerator:
             An infinite loop word pool.
 
         """
-        pool = []  # type: List[str]
+        pool: list[str] = []
         for _ in range(dupe):
             pool.extend(self._text)
         random.shuffle(pool)
@@ -299,8 +298,8 @@ class LoremGenerator:
             random.shuffle(pool)
 
     def gen_word(self, *,  # pylint: disable=dangerous-default-value
-                 func: Optional[Union[str, Callable[..., str]]] = None,
-                 args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {}) -> str:
+                 func: str | Callable[..., str] | None = None,
+                 args: tuple[Any, ...] = (), kwargs: dict[str, Any] = {}) -> str:
         """Generate random word.
 
         Args:
@@ -339,8 +338,8 @@ class LoremGenerator:
                 text = func(text, *args, **kwargs)
         return text
 
-    def gen_sentence(self, *, comma: Tuple[int, int],
-                     word_range: Tuple[int, int]) -> str:
+    def gen_sentence(self, *, comma: tuple[int, int],
+                     word_range: tuple[int, int]) -> str:
         """Generate random sentence.
 
         Args:
@@ -392,9 +391,9 @@ class LoremGenerator:
         _warn_unless_lorem(_changes('LoremGenerator.gen_sentence', word_range=word_range))
         return text + '.'
 
-    def gen_paragraph(self, *, comma: Tuple[int, int],
-                      word_range: Tuple[int, int],
-                      sentence_range: Tuple[int, int]) -> str:
+    def gen_paragraph(self, *, comma: tuple[int, int],
+                      word_range: tuple[int, int],
+                      sentence_range: tuple[int, int]) -> str:
         """Generate random paragraph.
 
         Args:
@@ -445,8 +444,8 @@ _POOL = vars(LoremGenerator)['pool']
 
 
 # pylint: disable-next=dangerous-default-value
-def word(count: Optional[int] = 1, *, func: Optional[Union[str, Callable[..., str]]] = None,
-         args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {},
+def word(count: int | None = 1, *, func: str | Callable[..., str] | None = None,
+         args: tuple[Any, ...] = (), kwargs: dict[str, Any] = {},
          pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over random words indefinitely, repeating ``count`` of them in order, or drawing afresh.
 
@@ -515,8 +514,8 @@ def word(count: Optional[int] = 1, *, func: Optional[Union[str, Callable[..., st
     return words
 
 
-def _word(count: Optional[int], func: Optional[Union[str, Callable[..., str]]], args: Tuple[Any, ...],
-          kwargs: Dict[str, Any], pool: Iterable[str]) -> Iterator[str]:
+def _word(count: int | None, func: str | Callable[..., str] | None, args: tuple[Any, ...],
+          kwargs: dict[str, Any], pool: Iterable[str]) -> Iterator[str]:
     """Return :func:`word`'s generator for a checked ``count``, raising for an empty ``pool`` but never warning."""
     if count is None or count > 0:
         _check_pool(pool)
@@ -534,8 +533,8 @@ def _word(count: Optional[int], func: Optional[Union[str, Callable[..., str]]], 
     return generate()
 
 
-def sentence(count: Optional[int] = 1, *, comma: Tuple[int, int] = (0, 2),
-             word_range: Tuple[int, int] = (4, 8),
+def sentence(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
+             word_range: tuple[int, int] = (4, 8),
              pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over random sentences indefinitely, repeating ``count`` of them in random order, or drawing afresh.
 
@@ -608,7 +607,7 @@ def sentence(count: Optional[int] = 1, *, comma: Tuple[int, int] = (0, 2),
     return sentences
 
 
-def _sentence(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[int, int],
+def _sentence(count: int | None, comma: tuple[int, int], word_range: tuple[int, int],
               pool: Iterable[str]) -> Iterator[str]:
     """As :func:`_word`, for :func:`sentence`; :meth:`LoremGenerator.gen_sentence` warns for a capital it lowers."""
     _check_pool(pool)
@@ -625,9 +624,9 @@ def _sentence(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[in
     return generate()
 
 
-def paragraph(count: Optional[int] = 1, *, comma: Tuple[int, int] = (0, 2),
-              word_range: Tuple[int, int] = (4, 8),
-              sentence_range: Tuple[int, int] = (5, 10),
+def paragraph(count: int | None = 1, *, comma: tuple[int, int] = (0, 2),
+              word_range: tuple[int, int] = (4, 8),
+              sentence_range: tuple[int, int] = (5, 10),
               pool: Iterable[str] = _TEXT) -> Iterator[str]:
     """Iterate over random paragraphs indefinitely, repeating ``count`` of them in random order, or drawing afresh.
 
@@ -711,8 +710,8 @@ def paragraph(count: Optional[int] = 1, *, comma: Tuple[int, int] = (0, 2),
     return paragraphs
 
 
-def _paragraph(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[int, int],
-               sentence_range: Tuple[int, int], pool: Iterable[str]) -> Iterator[str]:
+def _paragraph(count: int | None, comma: tuple[int, int], word_range: tuple[int, int],
+               sentence_range: tuple[int, int], pool: Iterable[str]) -> Iterator[str]:
     """As :func:`_word`, for :func:`paragraph`; :meth:`LoremGenerator.gen_sentence` warns for a capital it lowers."""
     _check_pool(pool)
     pool = _letters(pool)
@@ -725,8 +724,8 @@ def _paragraph(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[i
         words = random.randint(*word_range)  # nosec: B311 # filler text, not security
         sentences = random.randint(*sentence_range)  # nosec: B311 # filler text, not security
         if count * words * sentences <= 0:
-            raise ValueError('word_range drew {} and sentence_range drew {}, so the paragraphs have no words '
-                             'to draw from'.format(words, sentences))
+            raise ValueError(f'word_range drew {words} and sentence_range drew {sentences}, so the paragraphs '
+                             'have no words to draw from')
         lorem = LoremGenerator(pool=pool, dupe=count * words * sentences)
         yield from _random_cycle(lorem.gen_paragraph(comma=comma,
                                                      word_range=word_range,
@@ -735,10 +734,10 @@ def _paragraph(count: Optional[int], comma: Tuple[int, int], word_range: Tuple[i
 
 
 # pylint: disable-next=dangerous-default-value
-def get_word(count: Union[int, Tuple[int, int]] = 1, *,
+def get_word(count: int | tuple[int, int] = 1, *,
              sep: str = ' ',
-             func: Optional[Union[str, Callable[..., str]]] = None,
-             args: Tuple[Any, ...] = (), kwargs: Dict[str, Any] = {},
+             func: str | Callable[..., str] | None = None,
+             args: tuple[Any, ...] = (), kwargs: dict[str, Any] = {},
              pool: Iterable[str] = _TEXT) -> str:
     """Return random words.
 
@@ -809,10 +808,10 @@ def get_word(count: Union[int, Tuple[int, int]] = 1, *,
     return text
 
 
-def get_sentence(count: Union[int, Tuple[int, int]] = 1, *,
+def get_sentence(count: int | tuple[int, int] = 1, *,
                  sep: str = ' ',
-                 comma: Tuple[int, int] = (0, 2),
-                 word_range: Tuple[int, int] = (4, 8),
+                 comma: tuple[int, int] = (0, 2),
+                 word_range: tuple[int, int] = (4, 8),
                  pool: Iterable[str] = _TEXT) -> str:
     """Return random sentences.
 
@@ -885,11 +884,11 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1, *,
     return text
 
 
-def get_paragraph(count: Union[int, Tuple[int, int]] = 1, *,
+def get_paragraph(count: int | tuple[int, int] = 1, *,
                   sep: str = os.linesep,
-                  comma: Tuple[int, int] = (0, 2),
-                  word_range: Tuple[int, int] = (4, 8),
-                  sentence_range: Tuple[int, int] = (5, 10),
+                  comma: tuple[int, int] = (0, 2),
+                  word_range: tuple[int, int] = (4, 8),
+                  sentence_range: tuple[int, int] = (5, 10),
                   pool: Iterable[str] = _TEXT) -> str:
     r"""Return random paragraphs.
 

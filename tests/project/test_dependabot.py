@@ -13,8 +13,8 @@
 * :class:`TestPyUpOpensNoUpdates`: :file:`.pyup.yml` turns PyUp's update pull requests off, and lists no
   requirements file that turns them back on.
 
-The YAML is read with PyYAML, which the test legs do not install, and :file:`pyproject.toml` with :mod:`tomllib`,
-from Python 3.11. The source distribution ships none of :file:`.github/`, :file:`.pyup.yml` and the Pipfile, so
+The YAML is read with PyYAML, which the test legs do not install, and :file:`pyproject.toml` with :mod:`tomllib`.
+The source distribution ships none of :file:`.github/`, :file:`.pyup.yml` and the Pipfile, so
 the tests reading them skip there.
 
 """
@@ -23,6 +23,7 @@ import glob
 import os
 import re
 import tempfile
+import tomllib
 import unittest
 
 from tests.project import test_ci_workflows as workflows
@@ -32,10 +33,6 @@ try:
 except ImportError:  # the test legs install nothing
     yaml = None
 
-try:
-    import tomllib  # novermin: guarded, and the tests needing it skip without it
-except ImportError:  # pragma: no cover
-    tomllib = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GITHUB = os.path.join(ROOT, '.github')
@@ -219,7 +216,6 @@ class TestTheMatcher(unittest.TestCase):
         self.assertEqual(grouped(CODEQL + '/init', [CODEQL + '/[a-z]*']), [])
 
 
-@unittest.skipIf(tomllib is None, 'tomllib needs Python 3.11')
 class TestDependabotCanBuildTheEditable(unittest.TestCase):
     """The Pipfile's editable ``python-lorem`` reads its readme from :file:`pyproject.toml`.
 

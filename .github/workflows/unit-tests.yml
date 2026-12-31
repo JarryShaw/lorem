@@ -191,16 +191,16 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The KTLO tier (#132): the end-of-life versions lorem still runs on, which
-  # never block. Out of `test`, so `required-checks` cannot wait on them, and
+  # The KTLO tier (#132): the end-of-life versions at or above the floor, which
+  # stay until 3.0.0 (#185) and never block. Out of `test`, so `required-checks` cannot wait on them, and
   # `continue-on-error` on the job, so a failed leg fails no run. Each step
   # continues on error too, so `KTLO summary` names every one that failed, as a
   # warning, rather than the leg's first failure hiding the rest.
   #
-  # A version setup-python still builds runs on `matrix.os`, or `ubuntu-latest`
-  # where the tier file names no runner; one it builds for no hosted image runs
-  # in its `python:<version>` container, `matrix.container`, which is empty, so
-  # no container, on every other leg.
+  # A leg runs on `matrix.os`, or `ubuntu-latest` where the tier file names no
+  # runner. `matrix.container` is empty unless the tier file names one, which the
+  # weekly job never writes: a version setup-python builds for no hosted image
+  # leaves the tier (#185).
   test-ktlo:
     name: Python ${{ matrix.python-version }} (KTLO)
     if: ${{ inputs.gate-only != true && needs.changes.outputs.code != 'false' && needs.changes.outputs.test-only != 'true' }}
@@ -240,7 +240,7 @@ jobs:
         run: python util/cap_file_size.py python -m unittest discover -s tests -t . -v
 
       # util/leg_summary.py writes a warning per failed step, and its lines to
-      # the job summary, on the leg's own `python3`, as it keeps to 3.5.
+      # the job summary, on the leg's own `python3`, as it keeps to the floor.
       - name: KTLO summary
         if: ${{ !cancelled() }}
         continue-on-error: true

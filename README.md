@@ -9,7 +9,7 @@ lorem is an open-source Python library that generates *lorem ipsum* placeholder 
 sentences and paragraphs -- from the words of the original passage, or from a word pool of your own.
 It installs as `python-lorem`, imports as `lorem`, and needs nothing outside the standard library.
 
-Requires **Python 3.5** or later. CI blocks on the Pythons that are not end-of-life, and tests the
+Requires **Python 3.11** or later. CI blocks on the Pythons that are not end-of-life, and tests the
 end-of-life ones without letting a failure block anything.
 
 ## Features

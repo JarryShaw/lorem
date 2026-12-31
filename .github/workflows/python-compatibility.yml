@@ -88,9 +88,8 @@ jobs:
           OWN_PR: ${{ github.event_name == 'pull_request' }}
         run: python3 util/classify_changes.py
 
-  # The wheel every leg installs, built once on `latest`: no setuptools that
-  # builds from pyproject.toml runs on the oldest KTLO versions, and the
-  # package ships one wheel for every version.
+  # The wheel every leg installs, built once on `latest`, as the package ships
+  # one wheel for every version.
   wheel:
     name: Build the wheel
     needs: [python-versions, changes]
@@ -275,7 +274,7 @@ jobs:
 
       # Every util/ script, compiled by each leg's own parser, as Verify package
       # compiles lorem/. A KTLO leg compiles the scripts that run on it, the
-      # ones that keep to 3.5; the rest run on no KTLO leg's own Python.
+      # ones held to the util floor; the rest run on no KTLO leg's own Python.
       - name: Compile the util scripts
         id: compile-util
         if: ${{ steps.python.outcome == 'success' }}

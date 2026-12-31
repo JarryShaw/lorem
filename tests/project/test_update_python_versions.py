@@ -41,16 +41,15 @@ if TYPE_CHECKING:
 
 FIXTURES = pathlib.Path(__file__).with_name('python_versions_fixtures')
 
-#: The tier file the scratch tree starts from, which the fixtures leave as it is: the
-#: live tiers, with a comment and an inline one the rewrite keeps.
+#: The tier file the scratch tree starts from, which the fixtures leave as it is: KTLO
+#: CPythons on ``ubuntu-latest`` and on older images, with a comment and an inline one
+#: the rewrite keeps.
 TIER_TEXT = textwrap.dedent('''\
     # A comment the rewrite keeps.
 
     latest = "3.15"
 
     [versions.cpython]
-    "3.5" = { tier = "ktlo", container = "python:3.5" }
-    "3.6" = { tier = "ktlo", container = "python:3.6" }
     "3.7" = { tier = "ktlo", runner = "ubuntu-22.04" }
     "3.8" = { tier = "ktlo", runner = "ubuntu-24.04" }
     "3.9" = { tier = "ktlo", runner = "ubuntu-24.04" }
@@ -181,12 +180,12 @@ class TestTheRules(_Tree):
         end = old.index('"3.15" = { tier = "supported" }\n') + 1
         self.assertEqual(new, [line.replace('"3.15"', '"3.16"') if line.startswith('latest') else line
                                for line in old[:end]] + ['"3.16" = { tier = "supported" }\n'] + old[end:])
-        self.assertIn('CI blocks on CPython 3.11 through 3.16 and PyPy 3.12, and\ntests CPython 3.5 through 3.10 '
+        self.assertIn('CI blocks on CPython 3.11 through 3.16 and PyPy 3.12, and\ntests CPython 3.7 through 3.10 '
                       'and PyPy 3.8 through 3.11 without blocking.', texts['SECURITY.md'])
         # The KTLO sentence breaks across a line; the break and the indent stay.
         process = texts['docs/source/contributing/conventions/process.rst']
         self.assertIn('holds the Pythons that are not end-of-life, CPython 3.11 to 3.16 and PyPy 3.12.', process)
-        self.assertIn('runs the end-of-life Pythons, CPython\n   3.5 to 3.10 and PyPy 3.8 to 3.11.', process)
+        self.assertIn('runs the end-of-life Pythons,\n   CPython 3.7 to 3.10 and PyPy 3.8 to 3.11.', process)
         self.assertIn('"Programming Language :: Python :: 3.15",\n    "Programming Language :: Python :: 3.16",\n',
                       texts['pyproject.toml'])
         self.assertIn('[e.g. 3.16, 3.14, 3.11]', texts['.github/ISSUE_TEMPLATE/bug_report.md'])
@@ -211,8 +210,8 @@ class TestTheRules(_Tree):
                          ['setup-python has no stable build of supported 3.12 for darwin arm64'])
 
     def test_an_end_of_life_branch_moves_to_ktlo(self) -> None:
-        """lorem keeps every end-of-life version as KTLO (#132): on ``ubuntu-latest`` while setup-python builds it
-        there, else on the newest hosted Ubuntu image that has a build, else in its container."""
+        """An end-of-life version stays KTLO (#185): on ``ubuntu-latest`` while setup-python builds it there, else
+        on the newest hosted Ubuntu image that has a build; with none, it leaves CI."""
         self.status('3.11', 'end-of-life')
         plan, texts = self.plan()
         [change] = plan['changes']
@@ -223,10 +222,10 @@ class TestTheRules(_Tree):
         self.assertEqual(plan['required'], {'remove': ['Compat Python 3.11'], 'add': []})
         self.assertIn(['Compat Python 3.11', 'Compat Python 3.11 (KTLO)'], plan['renamed'])
         self.assertIn('"3.11" = { tier = "ktlo" }\n', texts[upv.TIER_FILE])
-        self.assertIn('CI blocks on CPython 3.12 through 3.15 and PyPy 3.12, and\ntests CPython 3.5 through 3.11 '
+        self.assertIn('CI blocks on CPython 3.12 through 3.15 and PyPy 3.12, and\ntests CPython 3.7 through 3.11 '
                       'and PyPy 3.8 through 3.11 without blocking.', texts['SECURITY.md'])
         process = texts['docs/source/contributing/conventions/process.rst']
-        self.assertIn('runs the end-of-life Pythons, CPython\n   3.5 to 3.11 and PyPy 3.8 to 3.11.', process)
+        self.assertIn('runs the end-of-life Pythons,\n   CPython 3.7 to 3.11 and PyPy 3.8 to 3.11.', process)
         self.assertIn('[e.g. 3.15, 3.14, 3.12]', texts['.github/ISSUE_TEMPLATE/bug_report.md'])
         # Every CPython version keeps its classifier.
         self.assertNotIn('pyproject.toml', texts)
@@ -238,9 +237,12 @@ class TestTheRules(_Tree):
                          'end-of-life; setup-python builds it for ubuntu-24.04 but not for every image '
                          '`ubuntu-latest` may mean'))
         self.drop_builds('3.11', 'linux')
-        [change] = self.plan()[0]['changes']
-        self.assertEqual((change['after'], change['reason']), ({'tier': 'ktlo', 'container': 'python:3.11'},
-                         'end-of-life, and setup-python builds it for no hosted Ubuntu image, so `python:3.11`'))
+        plan, texts = self.plan()
+        [change] = plan['changes']
+        self.assertEqual((change['version'], change['after'], change['reason']), ('3.11', None,
+                         'end-of-life, and setup-python builds it for no hosted Ubuntu image, so it leaves'))
+        self.assertNotIn('"3.11"', texts[upv.TIER_FILE])
+        self.assertIn('- 3.11 leaves CI (', upv.commit_message(plan))
 
     def test_a_gap_is_left_for_a_hand_edit(self) -> None:
         """A span cannot say a version in its middle is gone, so the sentence is not rewritten."""
@@ -291,11 +293,11 @@ class TestTheRules(_Tree):
             ('pypy3.13', {'tier': 'supported'}, 'in PyPy 8.2.0, the newest stable release'),
         ])
         self.assertEqual(plan['required'], {'remove': [], 'add': []})
-        self.assertIn('CI blocks on CPython 3.11 through 3.15 and PyPy 3.13, and\ntests CPython 3.5 through 3.10 '
+        self.assertIn('CI blocks on CPython 3.11 through 3.15 and PyPy 3.13, and\ntests CPython 3.7 through 3.10 '
                       'and PyPy 3.8 through 3.12 without blocking.', texts['SECURITY.md'])
         process = texts['docs/source/contributing/conventions/process.rst']
         self.assertIn('holds the Pythons that are not end-of-life, CPython 3.11 to 3.15 and PyPy 3.13.', process)
-        self.assertIn('runs the end-of-life Pythons, CPython\n   3.5 to 3.10 and PyPy 3.8 to 3.12.', process)
+        self.assertIn('runs the end-of-life Pythons,\n   CPython 3.7 to 3.10 and PyPy 3.8 to 3.12.', process)
 
     def test_pypy_releases_are_ordered_as_numbers(self) -> None:
         """PyPy 8.10.0 follows 8.9.0, as the newest stable release and as the newest build of its line."""
@@ -331,8 +333,8 @@ class TestTheRules(_Tree):
         """A KTLO version is a listed one too, which python.org must still know."""
         cases = {
             'an unknown status': (lambda: self.status('3.16', 'retired'), "CPython 3.16: unknown status 'retired'"),
-            'a listed version python.org does not know': (lambda: self.sources['release-cycle'].pop('3.5'),
-                                                          "CPython 3.5 is not in python.org's release cycle"),
+            'a listed version python.org does not know': (lambda: self.sources['release-cycle'].pop('3.7'),
+                                                          "CPython 3.7 is not in python.org's release cycle"),
             'no stable PyPy': (lambda: self.sources.update(pypy=[]), 'PyPy lists no stable Linux x64 release'),
             'no supported CPython': (lambda: [self.status(f'3.{minor}', 'end-of-life') for minor in range(11, 16)],
                                      'no CPython version would be supported'),
