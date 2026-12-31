@@ -98,7 +98,7 @@ def call(name: str, extra: int) -> Any:
 
 def message(name: str, params: typing.Sequence[str]) -> str:
     """The :exc:`DeprecationWarning` ``name`` emits for ``params`` passed by position."""
-    return 'passing {} to lorem.{}() by position is deprecated; lorem 1.5.0 makes {} keyword-only'.format(
+    return 'passing {} to lorem.{}() by position is deprecated; lorem 2.0.0 makes {} keyword-only'.format(
         ', '.join(map(repr, params)), name, 'it' if len(params) == 1 else 'them')
 
 

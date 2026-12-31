@@ -178,7 +178,7 @@ def _deprecate_positional(keep: int = 1) -> Callable[[_F], _F]:
                 except TypeError:
                     pass  # func raises it, unwarned
                 else:
-                    warnings.warn('passing {} to {} by position is deprecated; lorem 1.5.0 makes {} keyword-only'
+                    warnings.warn('passing {} to {} by position is deprecated; lorem 2.0.0 makes {} keyword-only'
                                   .format(', '.join(map(repr, names)), name, 'it' if len(names) == 1 else 'them'),
                                   DeprecationWarning, stacklevel=2)
             return func(*args, **kwargs)
@@ -197,7 +197,7 @@ class LoremGenerator:
 
     .. deprecated:: 1.4.0
 
-       Passing ``dupe`` by position emits a :exc:`DeprecationWarning`; 1.5.0 makes it keyword-only.
+       Passing ``dupe`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes it keyword-only.
 
     """
 
@@ -256,7 +256,7 @@ class LoremGenerator:
 
         .. deprecated:: 1.4.0
 
-           Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 1.5.0
+           Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 2.0.0
            makes them keyword-only.
 
         """
@@ -295,7 +295,7 @@ class LoremGenerator:
 
         .. deprecated:: 1.4.0
 
-           Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 1.5.0 makes
+           Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes
            them keyword-only.
 
         """
@@ -341,7 +341,7 @@ class LoremGenerator:
         .. deprecated:: 1.4.0
 
            Passing ``comma``, ``word_range`` or ``sentence_range`` by position emits a
-           :exc:`DeprecationWarning`; 1.5.0 makes them keyword-only.
+           :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
 
         """
         text = self.gen_sentence(comma=comma, word_range=word_range)
@@ -403,7 +403,7 @@ def word(count: int = 1, func: Optional[Union[str, Callable[..., str]]] = None,
 
     .. deprecated:: 1.4.0
 
-       Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 1.5.0 makes
+       Passing ``func``, ``args`` or ``kwargs`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes
        them keyword-only.
 
     """
@@ -468,7 +468,7 @@ def sentence(count: int = 1, comma: Tuple[int, int] = (0, 2),
 
     .. deprecated:: 1.4.0
 
-       Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 1.5.0 makes them
+       Passing ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0 makes them
        keyword-only.
 
     """
@@ -543,7 +543,7 @@ def paragraph(count: int = 1, comma: Tuple[int, int] = (0, 2),
     .. deprecated:: 1.4.0
 
        Passing ``comma``, ``word_range`` or ``sentence_range`` by position emits a
-       :exc:`DeprecationWarning`; 1.5.0 makes them keyword-only.
+       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
 
     """
     count = _count(count, 1)
@@ -622,7 +622,7 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
     .. deprecated:: 1.4.0
 
        Passing ``sep``, ``func``, ``args``, ``kwargs`` or ``pool`` by position emits a
-       :exc:`DeprecationWarning`; 1.5.0 makes them keyword-only.
+       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
 
     """
     count = _draw_count(count)
@@ -679,7 +679,7 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
 
     .. deprecated:: 1.4.0
 
-       Passing ``sep``, ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 1.5.0
+       Passing ``sep``, ``comma`` or ``word_range`` by position emits a :exc:`DeprecationWarning`; 2.0.0
        makes them keyword-only.
 
     """
@@ -752,7 +752,7 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
     .. deprecated:: 1.4.0
 
        Passing ``sep``, ``comma``, ``word_range`` or ``sentence_range`` by position emits a
-       :exc:`DeprecationWarning`; 1.5.0 makes them keyword-only.
+       :exc:`DeprecationWarning`; 2.0.0 makes them keyword-only.
 
     """
     count = _draw_count(count)

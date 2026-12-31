@@ -48,7 +48,7 @@ publication, in UTC.
   parameter to :meth:`~lorem.LoremGenerator.gen_word`,
   :meth:`~lorem.LoremGenerator.gen_sentence` or
   :meth:`~lorem.LoremGenerator.gen_paragraph`, emits a :exc:`DeprecationWarning`
-  naming the function and each such parameter; 1.5.0 makes them keyword-only. The
+  naming the function and each such parameter; 2.0.0 makes them keyword-only. The
   call works as before, with the same seeded output. Python shows the warning by
   default for a call in ``__main__`` from 3.7 (PEP 565), and under a test runner;
   3.5 and 3.6 hide it unless warnings are enabled, as with ``python -W default``

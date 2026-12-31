@@ -6,7 +6,7 @@ Public Signatures
 How a public function or class of :mod:`lorem` takes its arguments: the module's
 functions, :class:`~lorem.LoremGenerator` and its methods. The owner ruled on
 :issue:`173` that lorem adopts DictDumper's public-signature rules, warning in a
-minor release before enforcing them.
+minor release first, and on :issue:`185` that 2.0.0 enforces them.
 
 The Rules
 ~~~~~~~~~
@@ -19,7 +19,7 @@ The Rules
    accepted and ignored. ``kwargs`` is data, the keywords handed to ``func``, not a
    way to pass more options to the call.
 
-The rules give these shapes, which 1.5.0 enforces:
+The rules give these shapes, which 2.0.0 enforces:
 
 .. code-block:: python
 
@@ -43,14 +43,14 @@ The Primary Input
    on the matching function.
 
 The module's own calls already pass by keyword everything the rules make
-keyword-only, so 1.5.0 changes none of them.
+keyword-only, so 2.0.0 changes none of them.
 
 Incompatible Changes
 ~~~~~~~~~~~~~~~~~~~~
 
 **A signature change is deprecated before it is made**, where DictDumper makes one
 outright: lorem has public dependants (:ref:`process`), so a call that works keeps
-working through the minor release that warns. For :issue:`173`:
+working through the minor release that warns. For :issue:`173` and :issue:`185`:
 
 *  **1.4.0 warns.** Each signature stays as it was, positional parameters included,
    for :func:`inspect.signature` and a type checker alike. A call passing a parameter
@@ -60,8 +60,9 @@ working through the minor release that warns. For :issue:`173`:
    (:pep:`565`), and under a test runner; Python 3.5 and 3.6 hide it unless warnings
    are enabled, as with ``python -W default``. A call that does not bind raises its
    :exc:`TypeError` with no warning, so ``-W error`` leaves that exception as it was.
-*  **1.5.0 refuses** such a call with :exc:`TypeError`, as a breaking minor release
-   (:issue:`180`), unless a 2.0.0 comes first and takes the change.
+*  **2.0.0 refuses** such a call with :exc:`TypeError` (:issue:`180`), in the major
+   release that also carries the draw-model fixes and the end-of-life drop
+   (:issue:`185`).
 
 :file:`tests/test_signatures_unit.py` pins each signature, the warning and the line
 it names, that a keyword call or one that does not bind warns nothing, and that each
