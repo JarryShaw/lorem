@@ -258,7 +258,7 @@ jobs:
           KTLO: ${{ matrix.ktlo == true }}
         run: |
           if [ "$KTLO" = true ]; then
-            set -- util/_actions.py util/leg_summary.py
+            set -- util/_actions.py util/cap_file_size.py util/leg_summary.py
           else
             set -- util
           fi

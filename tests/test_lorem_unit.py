@@ -67,6 +67,20 @@ class TestLorem(unittest.TestCase):
         self.assertEqual(list_pool, ['lorem', 'ipsum', 'lorem', 'ipsum', 'lorem',
                                      'ipsum', 'lorem', 'ipsum', 'lorem', 'ipsum'])
 
+    def test_random_cycle(self) -> 'None':
+        """Test :func:`lorem._random_cycle`: the items as given, then the pool, shuffled before every cycle."""
+        shuffled = []  # type: List[List[str]]
+
+        def reverse(x: 'List[str]', random: 'Optional[Callable[[], float]]' = None) -> 'None':
+            """Mock :func:`random.shuffle`, recording the list and reversing it."""
+            shuffled.append(list(x))
+            x.reverse()
+
+        with mock.patch('random.shuffle', reverse):
+            cycled = islice(lorem._random_cycle(iter(['a', 'b', 'c'])), 10)
+        self.assertEqual(cycled, ['a', 'b', 'c', 'c', 'b', 'a', 'a', 'b', 'c', 'c'])
+        self.assertEqual(shuffled, [['a', 'b', 'c'], ['c', 'b', 'a'], ['a', 'b', 'c']])
+
     def test_gen_word(self) -> 'None':
         """Test :func:`lorem.LoremGenerator.gen_word`."""
         iter_pool = ['lorem', 'ipsum']

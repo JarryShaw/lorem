@@ -2,6 +2,8 @@
 branch = True
 source = lorem
 [report]
+# The Coverage job fails a total below it (#166).
+fail_under = 100
 exclude_lines =
     if self.debug:
     pragma: no cover
