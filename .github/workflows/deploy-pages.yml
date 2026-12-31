@@ -115,10 +115,16 @@ jobs:
           python -m pip install -e .
 
           rm -rf docs/build
-          python -m sphinx -b html docs/source docs/build/html
+          make -C docs html
 
           # disable Jekyll
           touch docs/build/html/.nojekyll
+
+      # `versions.json` maps each version's path segment to its Read the Docs
+      # URL, from `origin`'s tags, and `404.html` sends a missing page under one
+      # there (#169). Both go into the build, so `clean` keeps them.
+      - name: Write the version redirects
+        run: python util/pages_versions.py docs/build/html
 
       # `.nojekyll` is hidden, and upload-artifact leaves hidden files out unless
       # told otherwise. Named by attempt, as `publish-pages` reads it.

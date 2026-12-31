@@ -165,6 +165,11 @@ the ``gh-pages`` branch. :file:`.github/workflows/deploy-pages.yml` builds the s
 *  on a dispatch, once the full suite has passed, keeping its site as the
    ``pages-html-<attempt>`` artifact rather than publishing it.
 
+Each build also writes ``versions.json`` and ``404.html``, which send a missing page
+under ``latest/``, ``stable/`` or a release tag's slug to the same page on Read the
+Docs (:file:`util/pages_versions.py`). A release tag Read the Docs serves no
+documentation for, a pre-release or ``.devN`` one included, joins ``UNBUILT`` there.
+
 **Read the Docs** serves https://lorem.jarryshaw.me/, building each version from the
 :file:`.readthedocs.yaml` in its own tree: ``latest`` from the Read the Docs
 project's default branch, ``develop``, and ``stable`` from the ``stable`` branch

@@ -416,7 +416,8 @@ on :ref:`documentation-hosting`. ``gate``, ``Docs gate``, calls Unit Tests with
 result of ``success`` or ``skipped`` from it. ``deploy-pages`` holds ``contents:
 read``, and ``publish-pages``, which alone holds ``contents: write``, runs no project
 code and never on a pull request or a dispatch. Its ``discussion`` job posts the
-run's report (`CI Reports`_).
+run's report (`CI Reports`_). Every build writes the version redirects
+(:ref:`documentation-hosting`).
 
 Coverage Comment
 ----------------
