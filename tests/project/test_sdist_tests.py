@@ -75,17 +75,25 @@ UNITTEST = ('util/cap_file_size.py', 'python', '-m', 'unittest', 'discover')
 RUNNER_TEMP = '${{ runner.temp }}'
 #: The modules :class:`TestTheSkips` runs, among them each whose tests read :file:`.github/` in a ``subTest``.
 READERS = (
+    'tests.project.test_actions_pinned',
     'tests.project.test_artifact_attempts',
+    'tests.project.test_check_suite_report',
     'tests.project.test_ci_conda_dry_run',
     'tests.project.test_ci_python_versions',
     'tests.project.test_ci_release',
     'tests.project.test_codeql_report',
+    'tests.project.test_compat_util_floor',
+    'tests.project.test_coverage_report',
     'tests.project.test_cron_python_versions',
     'tests.project.test_discussion_report',
+    'tests.project.test_project_status_on_release',
+    'tests.project.test_requires_python_floor',
+    'tests.project.test_secret_environments',
     'tests.project.test_stable_branch',
     'tests.project.test_sync_develop',
     'tests.project.test_test_tiers',
     'tests.project.test_update_python_versions',
+    'tests.project.test_workflow_hardening',
     'tests.project.test_workflow_loader_unit',
 )
 #: The tree :meth:`TestTheSkips.test_none_skips_inside_a_subtest` copies, as the sdist ships it less the rest: the

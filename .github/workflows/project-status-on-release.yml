@@ -5,7 +5,7 @@ name: Project Status on Release
 # nightly reconcile. This dispatches the reconcile at once. It is a file of its own
 # because project-status.yml may run only on the events its Actions policy lists
 # (#131), which `release` is not, and the policy stays as it is.
-# tests/project/test_ci_workflows.py pins this file.
+# tests/project/test_project_status_on_release.py pins this file.
 on:
   # A release published with GITHUB_TOKEN starts no run, so this fires for one
   # published by hand or with an App's or a personal token, and the nightly run

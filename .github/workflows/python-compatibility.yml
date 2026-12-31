@@ -246,7 +246,7 @@ jobs:
 
       # Every util/ script, compiled by each leg's own parser, as Verify package
       # compiles lorem/. A KTLO leg compiles the scripts that run on it, the
-      # ones that keep to 3.5; the rest run on `latest` alone.
+      # ones that keep to 3.5; the rest run on no KTLO leg's own Python.
       - name: Compile the util scripts
         id: compile-util
         if: ${{ steps.python.outcome == 'success' }}

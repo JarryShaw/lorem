@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The two floors of :file:`util/` (#182): lorem's own for the scripts a KTLO leg compiles, ``latest`` for the rest.
+"""The floors of :file:`util/` (#182): lorem's own for the KTLO scripts, the oldest supported CPython's for the rest.
 
 Python Compatibility's ``Compile the util scripts`` compiles :data:`UTIL_FLOOR_SCRIPTS`
 on each KTLO leg, down to :data:`UTIL_FLOOR`, and the whole of :file:`util/` on a

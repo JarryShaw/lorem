@@ -665,8 +665,9 @@ request it does not run on would wait on them.
 Workflow Hardening
 ------------------
 
-Every workflow follows these rules; :file:`tests/project/test_ci_workflows.py` checks
-the first three over each file under :file:`.github/workflows/`:
+Every workflow follows these rules, which :file:`tests/project/test_workflow_hardening.py`,
+:file:`tests/project/test_actions_pinned.py` and :file:`tests/project/test_sparse_checkout_retry.py`
+check over each file under :file:`.github/workflows/`:
 
 *  **Each action is pinned to a commit**, written ``uses: owner/repo@<sha> # vX.Y.Z``,
    since a tag is a reference its owner can move.
@@ -709,3 +710,6 @@ nothing, so a job that runs warns instead: the job each ``pr`` needs, from its
 ``Say why no pull request opens`` step, and Stable Branch's ``explain``. Where the
 variable is set but ``release-app`` holds no key, each job naming it warns from its
 ``Check for the release App's key`` step and skips its other steps.
+
+:file:`tests/project/test_secret_environments.py` holds each job reading a stored secret to the
+environment holding it.
