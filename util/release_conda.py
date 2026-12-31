@@ -2,7 +2,8 @@
 
 :file:`.github/workflows/create-release.yml`'s ``conda-build`` builds
 :file:`conda/lorem/` once, as the one ``noarch: python`` package, which
-``conda-test`` installs on every platform and Python and ``conda`` publishes.
+``conda-test`` installs on every platform and supported CPython and ``conda``
+publishes.
 :file:`.github/workflows/conda-dry-run.yml`'s ``conda-build`` and
 ``conda-test`` do the same before a release, publishing nothing. They
 run this script from the checkout's root in these forms, with

@@ -15,8 +15,8 @@ reorder keys, normalise quoting and drop the comment header. Each field keeps it
 quoting; an inline comment after either value is lost.
 
 ``--print-version`` prints the current version and writes nothing. Standard
-library and :mod:`packaging` only, in Python 3.5 syntax, so the tests can load it
-on every leg.
+library and :mod:`packaging` only; the tests that drive it need packaging, which
+Unit Tests' ``project-tests`` and ``gate`` jobs install.
 
 """
 import argparse

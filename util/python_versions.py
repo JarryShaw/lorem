@@ -20,7 +20,7 @@ output per name below to ``$GITHUB_OUTPUT``. So it is standard library only:
     ``ubuntu-latest`` and ``container`` where it runs in an image of its own.
 ``compatibility``
     python-compatibility.yml's ``compatibility``: CPython's supported tier as the
-    axis, each KTLO version added by ``include`` as ``test-ktlo`` spells it.
+    axis, each CPython KTLO version added by ``include`` as ``test-ktlo`` spells it.
 ``compatibility-supported``
     The supported tier alone, the legs whose names are required contexts, for a
     docs-only or test-only pull request.

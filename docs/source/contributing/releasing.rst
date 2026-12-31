@@ -175,8 +175,10 @@ Versions', Issue and PR Kinds' and Sync Develop's ``pr`` and Stable Branch's
    ``RELEASE_APP_BOT_ID``, its bot's user id
    (``gh api "/users/<app-slug>[bot]" --jq .id``), which Python Versions' and Issue
    and PR Kinds' ``pr`` write into the author email of their commits, leaving it out
-   while unset, and by which Create Release releases nothing on the push of a ``v*``
-   tag the App creates.
+   while unset; by which Python Versions' ``detect`` tells its own commits on
+   ``bot/python-versions`` from a hand fix amended into them (:issue:`193`), counting
+   the trailer alone while it is unset; and by which Create Release releases nothing
+   on the push of a ``v*`` tag the App creates.
 #. The release App as a bypass actor of the *release tags* ruleset, an entry of its
    own: off a tag push, ``github`` creates the ``v*`` tag with the App's token, and
    the ruleset leaves creating one to its bypass actors. Another App on that list,
