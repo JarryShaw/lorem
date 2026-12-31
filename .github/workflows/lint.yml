@@ -1,7 +1,7 @@
 name: "Lint"
 
-# The Python linters over lorem/ (vermin over tests/ too), then actionlint over
-# the workflows (#137).
+# The Python linters over lorem/ (vermin over what every test leg imports, #172),
+# then actionlint over the workflows (#137).
 #
 # bandit, mypy, vermin and pylint are advisory (`continue-on-error: true`): a
 # finding annotates the run without failing it. pycodestyle and actionlint block.

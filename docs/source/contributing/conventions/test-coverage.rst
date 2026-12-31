@@ -10,11 +10,10 @@ The Shape of the Suite
 ~~~~~~~~~~~~~~~~~~~~~~
 
 **The suite is plain** :mod:`unittest` **and needs nothing but the standard
-library**, since every CI leg runs it, the KTLO tier's Python 3.5 included
-(:ref:`process`). So a test module is Python 3.5 syntax -- no f-strings, no variable
-annotations, no ``from __future__ import annotations`` -- and imports nothing from
-outside the standard library; a check that needs a third-party package skips
-without it, saying why.
+library**; a check that needs a third-party package skips without it, saying why. An
+``ALL`` module, with every helper it imports, runs on every CI leg, the KTLO tier's
+Python 3.5 included (:ref:`test-tiers`, :ref:`process`), so it is Python 3.5 syntax
+-- no f-strings, no variable annotations, no ``from __future__ import annotations``.
 
 *  **A defect gets a test that names it**: the case cites its issue, as ``(#134)`` in
    the test's docstring, and asserts the behaviour the issue asks for.

@@ -25,11 +25,11 @@ CI runs the Pythons lorem supports in two tiers, as PyPCAPKit's ``main`` does
 *  **The KTLO tier**, *keep the lights on*, runs the end-of-life Pythons, CPython
    3.5 to 3.10 and PyPy 3.8 to 3.11. They are still built and tested, but never
    block, so a failure there marks neither a commit nor a pull request red. So the
-   suite stays plain :mod:`unittest` that runs on 3.5 (:ref:`test-coverage`).
+   suite stays plain :mod:`unittest`, and its ``ALL`` tier runs on 3.5
+   (:ref:`test-tiers`, :ref:`test-coverage`).
 
-**Dropping the end-of-life Pythons is a major release's change**: only a large
-structural change would make the next release 2.0.0, and that release would drop
-them too (:issue:`130`).
+**Dropping the end-of-life Pythons is a major release's change**: 2.0.0, which
+follows 1.4.0, drops them (:issue:`130`, :issue:`185`).
 
 Python Versions proposes each change to :file:`.github/python-versions.toml`
 (:doc:`../workflows`).
