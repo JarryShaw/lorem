@@ -145,6 +145,98 @@ table as it is.
 published, the line's page names it in its *Includes* sentence, dated by its GitHub
 Release's publication.
 
+The Release App
+---------------
+
+**A release made with** ``GITHUB_TOKEN`` **starts no workflow**, so it would not fire
+the ``release`` event Project Status on Release listens for (:doc:`workflows`), and
+``GITHUB_TOKEN`` cannot be allowed to modify workflows, which GitHub requires of a
+token creating a release whose target changes a workflow file. So ``github``'s "Mint
+the release App's token" step mints a GitHub App token, with contents and workflows
+write, scoped to this repository and revoked when the job ends, and its "Create
+Release" step spends it. While ``vars.RELEASE_APP_CLIENT_ID`` is unset the mint
+skips and ``GITHUB_TOKEN`` is spent instead.
+
+One-time setup (:issue:`131`), which also serves the App's other jobs, Python
+Versions', Issue and PR Kinds' and Sync Develop's ``pr`` and Stable Branch's
+``mirror`` (:doc:`workflows`):
+
+#. A GitHub App with the **Contents**, **Pull requests** and **Workflows** repository
+   permissions at read and write, installed on this repository. Each job mints its
+   token with only the scopes it needs: contents and workflows write for ``github``
+   and ``mirror``, contents and pull requests write for Python Versions' ``pr`` and
+   Issue and PR Kinds' ``pr``, and contents, pull requests and workflows write for
+   Sync Develop's ``pr``.
+#. The repository variables ``RELEASE_APP_CLIENT_ID``, the App's Client ID, and
+   ``RELEASE_APP_BOT_ID``, its bot's user id
+   (``gh api "/users/<app-slug>[bot]" --jq .id``), which Python Versions' and Issue
+   and PR Kinds' ``pr`` write into the author email of their commits, leaving it out
+   while unset, and by which Create Release releases nothing on the push of a ``v*``
+   tag the App creates.
+#. The release App as a bypass actor of the *release tags* ruleset, an entry of its
+   own: off a tag push, ``github`` creates the ``v*`` tag with the App's token, and
+   the ruleset leaves creating one to its bypass actors. Another App on that list,
+   the agent App included, does not stand in for it, nor does the ``GITHUB_TOKEN``
+   fallback; a run on a tag push creates no tag. The App is the *stable* ruleset's
+   only bypass actor too, as ``mirror`` moves ``stable`` with its token
+   (:doc:`workflows`).
+#. The App's private key as the ``RELEASE_APP_PRIVATE_KEY`` secret of each
+   environment below, the same value in each, since an environment's secrets reach
+   only the jobs naming it:
+
+   *  ``github-release``, for ``github``, which reads it only once the release is
+      approved;
+   *  ``release-app``, for the other jobs, created with no required reviewer and its
+      deployment branches limited to ``main``, where they run. Where it holds no key,
+      or ``RELEASE_APP_CLIENT_ID`` is unset, each skips with a warning.
+
+A refused release, a 404 or a 403 "Resource not accessible by integration", is
+explained by "Explain a refused release" according to the token spent. For a final
+release, delete any draft ``v<version>`` the refused run left before re-running
+``github``: ``action-gh-release`` creates a final release as a draft and publishes it
+in the same step, and a re-run would reuse the draft.
+
+Environments and Credentials
+----------------------------
+
+Each publisher names an environment, and a credential stored in one reaches only the
+jobs naming it: its publisher alone, but for ``conda-tag``, which Sync Develop's
+``merge`` names too, to push ``develop`` with the same deploy key. The release's
+approval is ``github-release``'s required reviewer, and no other environment needs
+one. The environments of the jobs outside Create Release are on :doc:`workflows`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Job
+     - Environment
+     - Credential
+   * - ``github``
+     - ``github-release``
+     - ``RELEASE_APP_PRIVATE_KEY``, or ``GITHUB_TOKEN`` with ``contents: write``
+   * - ``tag``
+     - ``conda-tag``
+     - ``LOREM_ACTIONS_DEPLOY_KEY``, the maintenance deploy key, which pushes;
+       its ``GITHUB_TOKEN`` only reads
+   * - ``pypi``
+     - ``pypi``, the name PyPI's and TestPyPI's trusted publishers match
+     - an OIDC token, and ``GITHUB_TOKEN`` with ``contents: write`` for the assets
+   * - ``conda``
+     - ``anaconda``
+     - ``ANACONDA_TOKEN``, and ``GITHUB_TOKEN`` with ``contents: write`` for the
+       assets
+
+Settings no test can check, which Create Release's header comment repeats:
+
+*  **Create each environment before the first tag**, ``github-release`` with its
+   required reviewer: an ``environment:`` naming one that does not exist creates
+   it with no protection rules, and its job runs unapproved.
+*  **Leave each one's** *Deployment branches and tags* **at** *No restriction*:
+   these jobs run on the ``v*`` tag, and on ``main`` off a tag push, and a policy not
+   listing it fails the job rather than holding it for approval. ``conda-tag`` keeps
+   it too, though Sync Develop's ``merge`` names it on ``main`` alone: the
+   ``main``-only policy ``release-app`` has (`The Release App`_) would fail ``tag``.
+
 .. _documentation-hosting:
 
 Documentation Hosting
@@ -165,10 +257,11 @@ the ``gh-pages`` branch. :file:`.github/workflows/deploy-pages.yml` builds the s
 *  on a dispatch, once the full suite has passed, keeping its site as the
    ``pages-html-<attempt>`` artifact rather than publishing it.
 
-Each build also writes ``versions.json`` and ``404.html``, which send a missing page
-under ``latest/``, ``stable/`` or a release tag's slug to the same page on Read the
-Docs (:file:`util/pages_versions.py`). A release tag Read the Docs serves no
-documentation for, a pre-release or ``.devN`` one included, joins ``UNBUILT`` there.
+:file:`util/pages_versions.py` also writes ``versions.json`` and ``404.html`` into each
+build, which send a missing page under ``latest/``, ``stable/`` or a release tag's slug
+to the same page on Read the Docs. A release tag Read the Docs serves no documentation
+for, a pre-release or ``.devN`` one included,
+joins ``UNBUILT`` in :file:`util/pages_versions.py`.
 
 **Read the Docs** serves https://lorem.jarryshaw.me/, building each version from the
 :file:`.readthedocs.yaml` in its own tree: ``latest`` from the Read the Docs
