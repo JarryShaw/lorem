@@ -27,7 +27,7 @@ import unittest
 from tests.project.test_ci_workflows import ROOT, needs_tree, needs_yaml, steps, workflow
 
 #: Each module a test gates on that ``project-tests`` and ``gate`` install, by the distribution that installs it.
-GATED = {'packaging': 'packaging', 'yaml': 'PyYAML'}
+GATED = {'isort': 'isort', 'packaging': 'packaging', 'yaml': 'PyYAML'}
 #: The jobs running :file:`tests/project`, by id.
 JOBS = ('project-tests', 'gate')
 #: The exceptions whose handler makes an import in its ``try`` a gate.
