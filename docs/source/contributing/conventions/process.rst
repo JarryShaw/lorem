@@ -177,10 +177,14 @@ is ``type(scope)!:``, with one ``BREAKING-CHANGE:`` footer per break
 
 **1.4.0 is a minor release and takes no breaking change** (:issue:`130`).
 
-**What a call returns under a given** :func:`random.seed` **is part of the 1.x
-contract**, so a change to it is breaking, however small. A fix that would change
-seeded output waits for 2.0.0 or comes behind an opt-in keyword. Ruled on
-:issue:`132`.
+**What a call returns under a given** :func:`random.seed` **is part of the 2.x
+contract**, on the same Python, with an ordered pool and a deterministic ``func``, so
+a change to it is breaking, however small. A fix that would change seeded output
+waits for 3.0.0 or comes behind an opt-in keyword. CPython does not promise
+:func:`random.shuffle` or :func:`random.randint` across its versions, and a
+:class:`set` pool draws in an order that varies with ``PYTHONHASHSEED``, so neither
+is covered. A generator already drawn from follows a new seed only from its next
+pass over the pool. Ruled on :issue:`132` for 1.x and on :issue:`185` for 2.x.
 
 **Raising another exception from a call that could not succeed is not breaking**, as
 for a bad count meeting :exc:`ValueError` up front (:issue:`132`). The change is still

@@ -4,9 +4,11 @@
 #: Test tier (#172): lorem's argument handling, on every Python it supports.
 __tier__ = 'ALL'
 
+import functools
 import inspect
 import itertools
 import random
+import re
 import sys
 import unittest
 import warnings
@@ -57,26 +59,35 @@ class TestSeparator(unittest.TestCase):
 
 
 class TestComma(unittest.TestCase):
-    """``comma`` draws the most commas a sentence takes; each goes in with even odds, until one does not (#184)."""
+    """``comma`` draws the number of commas a sentence takes, and each is placed, before a clause of its own (#206)."""
 
     def test_comma(self) -> None:
-        for choices, expected in (([True, True], 'Lorem, ipsum, lorem.'), ([True, False], 'Lorem, ipsum.'),
-                                  ([False], 'Lorem.')):
-            with self.subTest(choices=choices):
+        for commas, expected in ((2, 'Lorem, ipsum, lorem.'), (1, 'Lorem, ipsum.'), (0, 'Lorem.')):
+            with self.subTest(commas=commas):
                 with mock.patch('random.randint', side_effect=upper), \
-                        mock.patch('random.choice', side_effect=choices) as choice, \
+                        mock.patch('random.choice') as choice, \
                         mock.patch('lorem.LoremGenerator._gen_pool', two_words):
-                    self.assertEqual(lorem.get_sentence(comma=(2, 2), word_range=(1, 1)), expected)
-                self.assertEqual(choice.call_args_list, [mock.call([True, False])] * len(choices))
+                    self.assertEqual(lorem.get_sentence(comma=(commas, commas), word_range=(1, 1)), expected)
+                choice.assert_not_called()
+
+    def test_every_comma_drawn_is_placed(self) -> None:
+        """Seeded, so it is checked on what lorem draws, not on a mock: each comma has a clause of one word or more."""
+        random.seed(0)
+        sentences = list(itertools.islice(lorem.sentence(comma=(2, 2)), 400))
+        self.assertEqual({text.count(',') for text in sentences}, {2})
+        random.seed(0)
+        sentences = list(itertools.islice(lorem.sentence(comma=(0, 3), word_range=(1, 1)), 200))
+        self.assertEqual([text for text in sentences if not re.fullmatch(r'[A-Z][a-z]*(?:, [a-z]+){0,3}\.', text)],
+                         [])
+        self.assertEqual({text.count(',') for text in sentences}, {0, 1, 2, 3})
 
     def test_docstrings(self) -> None:
         for func in (lorem.sentence, lorem.paragraph, lorem.get_sentence, lorem.get_paragraph,
                      lorem.LoremGenerator.gen_sentence, lorem.LoremGenerator.gen_paragraph):
             with self.subTest(func=func.__qualname__):
                 doc = ' '.join(inspect.getdoc(func).split())
-                self.assertIn('comma: Random range for the most commas a sentence takes.', doc)
-                self.assertIn('then add each comma, and the clause after it, with even odds, ending the sentence at '
-                              'the first it does not add.', doc)
+                self.assertIn('comma: Random range for the number of commas in a sentence.', doc)
+                self.assertIn('and place that many commas, each before a clause of its own.', doc)
 
 
 class TestPool(unittest.TestCase):
@@ -184,23 +195,50 @@ class TestBadInput(unittest.TestCase):
                 generator.gen_word()
             self.assertTrue(caught.exception.__suppress_context__)
 
-    def test_zero_draw(self) -> None:
-        """A paragraph's ``word_range`` or ``sentence_range`` that draws zero, or one of them below zero.
+    def test_range_below_one(self) -> None:
+        """A ``word_range`` or ``sentence_range`` whose low bound is below 1 is refused on the call (#206).
 
-        Each low bound is below one, so :func:`lorem.paragraph` warns on the call, and :func:`lorem.get_paragraph`
-        raises before it would (#187).
+        Each callable taking one raises before it draws, a ``get_*`` function whatever its count, and a paragraph's
+        ``word_range`` first, in parameter order.
 
         """
-        message = r'^word_range drew {} and sentence_range drew {}, so the paragraphs have no words to draw from$'
-        for ranges, drawn in ((((0, 0), (5, 5)), (0, 5)), (((4, 4), (0, 0)), (4, 0)), (((-1, -1), (2, 2)), (-1, 2))):
-            kwargs = {'word_range': ranges[0], 'sentence_range': ranges[1]}
-            with self.subTest(**kwargs):
-                with self.assertWarns(DeprecationWarning):
-                    paragraphs = lorem.paragraph(**kwargs)
-                with self.assertRaisesRegex(ValueError, message.format(*drawn)):
-                    next(paragraphs)
-                with self.assertRaisesRegex(ValueError, message.format(*drawn)):
-                    lorem.get_paragraph(**kwargs)
+        generator = lorem.LoremGenerator()
+        ranges = {'comma': (0, 2), 'word_range': (4, 8), 'sentence_range': (5, 10)}
+        calls = (
+            ('sentence', lorem.sentence, ('word_range',)),
+            ('paragraph', lorem.paragraph, ('word_range', 'sentence_range')),
+            ('get_sentence', lorem.get_sentence, ('word_range',)),
+            ('get_sentence', functools.partial(lorem.get_sentence, count=0), ('word_range',)),
+            ('get_paragraph', lorem.get_paragraph, ('word_range', 'sentence_range')),
+            ('get_paragraph', functools.partial(lorem.get_paragraph, count=0), ('word_range', 'sentence_range')),
+            ('gen_sentence', functools.partial(generator.gen_sentence, comma=(0, 2), word_range=(4, 8)),
+             ('word_range',)),
+            ('gen_paragraph', functools.partial(generator.gen_paragraph, **ranges), ('word_range', 'sentence_range')),
+        )
+        for name, func, params in calls:
+            for param in params:
+                for value in ((0, 2), (-1, 3), [0, 1], (0, 0), (0, -1)):
+                    with self.subTest(name=name, param=param, value=value):
+                        state = random.getstate()
+                        with self.assertRaisesRegex(ValueError, r"^{}'s low bound must be at least 1, not {}$".format(
+                                param, value[0])):
+                            func(**{param: value})
+                        self.assertEqual(random.getstate(), state)
+        with self.assertRaisesRegex(ValueError, r"^word_range's"):
+            lorem.paragraph(word_range=(0, 1), sentence_range=(0, 1))
+
+    def test_range_randint_draws_from(self) -> None:
+        """A range that is no pair of integers goes to :func:`random.randint` as given, which raises on the draw."""
+        for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), (3, 1), [0]):
+            with self.subTest(value=value):
+                sentences = lorem.sentence(word_range=value)
+                with self.assertRaises((TypeError, ValueError)):
+                    next(sentences)
+                with self.assertRaises((TypeError, ValueError)):
+                    lorem.get_sentence(word_range=value)
+        bounds = iter((0, 2))
+        lorem.sentence(word_range=bounds)
+        self.assertEqual(list(bounds), [0, 2])  # unread
 
     def test_accepted_input_unchanged(self) -> None:
         """Input 1.3.0.post3 accepted gives what it gave there."""
@@ -214,13 +252,6 @@ class TestBadInput(unittest.TestCase):
                 self.assertEqual(func(count=0, sep=b''), b'')
                 self.assertEqual(func(count=0, pool=[]), '')  # a zero count reads no pool
         self.assertEqual(lorem.get_word(count=True, pool=['x']), 'x')
-        # A low bound below one warns (#187), and draws as before.
-        with self.assertWarns(DeprecationWarning):
-            self.assertEqual(lorem.get_sentence(word_range=(0, 0), comma=(0, 0), pool=['x']), 'X.')
-        # Two ranges below zero still fill the word pool, so the paragraph draws as before.
-        with self.assertWarns(DeprecationWarning):
-            self.assertEqual(lorem.get_paragraph(word_range=(-1, -1), sentence_range=(-1, -1), comma=(0, 0),
-                                                 pool=['x']), 'X.')
 
 
 if __name__ == '__main__':

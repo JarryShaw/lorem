@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """2.0.0's smaller changes each warn first, and nothing else changes (#185, #187).
 
-A :obj:`str` ``pool``, a ``word_range`` or ``sentence_range`` whose low bound is below one, reading
-:attr:`lorem.LoremGenerator.pool`, and a sentence whose first word :meth:`str.capitalize` changes past its first
-letter each emit a :exc:`DeprecationWarning` naming what 2.0.0 does, attributed to the caller. Output is unchanged,
-a call hitting none of them warns nothing, and one that raises raises alone.
+A :obj:`str` ``pool``, reading :attr:`lorem.LoremGenerator.pool`, and a sentence whose first word
+:meth:`str.capitalize` changes past its first letter each emit a :exc:`DeprecationWarning` naming what 2.0.0 does,
+attributed to the caller. Output is unchanged, a call hitting none of them warns nothing, and one that raises raises
+alone.
 
 """
 
@@ -53,20 +53,6 @@ POOLED = {
     'get_paragraph': lambda **kwargs: lorem.get_paragraph(count=2, **kwargs),
 }  # type: Dict[str, Callable[..., Any]]
 
-#: A call of each callable taking a range, by the name its warning gives it, with the ranges it takes.
-RANGED = {
-    'LoremGenerator.gen_sentence': (gen_sentence, ('word_range',)),
-    'LoremGenerator.gen_paragraph': (gen_paragraph, ('word_range', 'sentence_range')),
-    'sentence': (POOLED['sentence'], ('word_range',)),
-    'paragraph': (POOLED['paragraph'], ('word_range', 'sentence_range')),
-    'get_sentence': (POOLED['get_sentence'], ('word_range',)),
-    'get_paragraph': (POOLED['get_paragraph'], ('word_range', 'sentence_range')),
-}  # type: Dict[str, Tuple[Callable[..., Any], Tuple[str, ...]]]
-
-#: How each range's warning ends: what 2.0.0 does for a word_range, and what to pass for a sentence_range.
-RANGE_ADVICE = {'word_range': 'lorem 2.0.0 gives every clause at least one word',
-                'sentence_range': 'pass a low bound of 1 or more'}
-
 #: What reading :attr:`lorem.LoremGenerator.pool` warns.
 PROPERTY_MESSAGE = 'reading lorem.LoremGenerator.pool is deprecated; lorem 2.0.0 makes it private'
 
@@ -76,19 +62,9 @@ def pool_message(name: str) -> str:
             'lorem 2.0.0 refuses it'.format(name))
 
 
-def range_message(name: str, param: str) -> str:
-    return 'passing a {} whose low bound is below 1 to lorem.{}() is deprecated; {}'.format(
-        param, name, RANGE_ADVICE[param])
-
-
 def capital_message(word: str, today: str, kept: str) -> str:
     return ('capitalising {!r} to start a sentence gives {!r}, which is deprecated; lorem 2.0.0 capitalises only '
             'its first letter, giving {!r}'.format(word, today, kept))
-
-
-def upper(a: int, b: int) -> int:
-    """Mock :func:`random.randint`, but return the upper boundary."""
-    return b
 
 
 def keep_order(items: List[Any]) -> None:
@@ -128,51 +104,6 @@ class TestStrPool(Recording):
                     random.seed(seed)
                     self.assertEqual(letters, call(pool=('s', 'p', 'a', 'm')))
                     self.assertEqual(after, random.getrandbits(32))
-
-
-class TestLowBound(Recording):
-    """A ``word_range`` or ``sentence_range`` whose low bound is below one warns once a call, however many draws."""
-
-    def test_warns(self) -> None:
-        with mock.patch('random.randint', side_effect=upper):
-            for name, (call, params) in RANGED.items():
-                for param in params:
-                    for value in ((0, 2), (-1, 3), [0, 1]):
-                        with self.subTest(name=name, param=param, value=value):
-                            _, messages = self.record(lambda: call(**{param: value}))
-                            self.assertEqual(messages, [range_message(name, param)])
-                    with self.subTest(name=name, param=param, value=(1, 2)):
-                        self.assertEqual(self.record(lambda: call(**{param: (1, 2)}))[1], [])
-
-    def test_order(self) -> None:
-        """One warning for each change a call passes, in parameter order."""
-        with mock.patch('random.randint', side_effect=upper):
-            _, messages = self.record(lambda: lorem.get_paragraph(count=3, word_range=(0, 1), sentence_range=(0, 2),
-                                                                  pool='ab'))
-        self.assertEqual(messages, [pool_message('get_paragraph'), range_message('get_paragraph', 'word_range'),
-                                    range_message('get_paragraph', 'sentence_range')])
-
-    def test_draws_as_before(self) -> None:
-        self.assertEqual(self.record(lambda: lorem.get_sentence(word_range=(0, 0), comma=(0, 0), pool=['x']))[0],
-                         'X.')
-        random.seed(0)
-        sentences, _ = self.record(lambda: list(islice(lorem.sentence(count=None, word_range=(0, 1)), 200)))
-        self.assertTrue(any(',,' in text or ',.' in text for text in sentences))
-
-    def test_a_range_lorem_cannot_draw_from_warns_nothing(self) -> None:
-        """It raises where it raised, unwarned, even under ``-W error``; an iterator is not consumed."""
-        for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), (0, -1), [0]):
-            with self.subTest(value=value):
-                with warnings.catch_warnings():
-                    warnings.simplefilter('error')
-                    sentences = lorem.sentence(word_range=value)
-                    with self.assertRaises((TypeError, ValueError)):
-                        next(sentences)
-                    with self.assertRaises((TypeError, ValueError)):
-                        lorem.get_sentence(word_range=value)
-        bounds = iter((0, 2))
-        self.assertEqual(self.record(lambda: lorem.sentence(word_range=bounds))[1], [])
-        self.assertEqual(list(bounds), [0, 2])
 
 
 class TestPoolProperty(Recording):
@@ -273,7 +204,7 @@ class Fixed(lorem.LoremGenerator):
 
 
 class TestDispatch(Recording):
-    """lorem draws through the public methods, so an override or a patch is used, and it warns as a user's call."""
+    """lorem draws through the public methods, so an override or a patch is used."""
 
     shape = {'comma': (0, 0), 'word_range': (1, 1)}
 
@@ -314,44 +245,6 @@ class TestDispatch(Recording):
                                return_value=iter(['p', 'q'])):
             self.assertEqual(lorem.get_word(count=2), 'p q')
 
-    def test_an_override_between_warns_as_a_user(self) -> None:
-        """A range an override passes on warns, attributed to it; lorem's own call does not repeat the warning."""
-        _, messages = self.record(lambda: Bang().gen_sentence(comma=(0, 0), word_range=(0, 1)))
-        self.assertEqual(messages, [range_message('LoremGenerator.gen_sentence', 'word_range')])
-        _, messages = self.record(lambda: Bang().gen_paragraph(comma=(0, 0), word_range=(0, 1), sentence_range=(2, 2)))
-        self.assertEqual(messages, [range_message('LoremGenerator.gen_sentence', 'word_range')] * 2
-                         + [range_message('LoremGenerator.gen_paragraph', 'word_range')])
-        _, messages = self.record(lambda: lorem.LoremGenerator().gen_paragraph(comma=(0, 0), word_range=(0, 1),
-                                                                               sentence_range=(3, 3)))
-        self.assertEqual(messages, [range_message('LoremGenerator.gen_paragraph', 'word_range')])
-
-    def test_lorem_skips_its_own_calls_and_warns_for_a_users(self) -> None:
-        """A range lorem passes a method on warns nothing more, and one a user passes warns at the user's line."""
-        generator = lorem.LoremGenerator()
-        sentence = range_message('LoremGenerator.gen_sentence', 'word_range')
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter('always')
-            line = inspect.currentframe().f_lineno + 1
-            generator.gen_sentence(comma=(0, 0), word_range=(0, 1))
-            generator.gen_paragraph(comma=(0, 0), word_range=(0, 1), sentence_range=(3, 3))
-            sentences = lorem.sentence(count=None, word_range=(0, 1))
-            list(islice(sentences, 3))
-        self.assertEqual([(str(warning.message), warning.lineno) for warning in caught],
-                         [(sentence, line), (range_message('LoremGenerator.gen_paragraph', 'word_range'), line + 1),
-                          (range_message('sentence', 'word_range'), line + 2)])
-        self.assertTrue(all(os.path.samefile(warning.filename, __file__) for warning in caught))
-
-    def test_no_frame_warns_more_not_less(self) -> None:
-        """Where no frame can be read, lorem's own call warns too, attributed to lorem."""
-        with mock.patch.object(lorem.inspect, 'currentframe', return_value=None), \
-                warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter('always')
-            lorem.LoremGenerator().gen_paragraph(comma=(0, 0), word_range=(0, 1), sentence_range=(2, 2))
-        self.assertEqual([str(warning.message) for warning in caught],
-                         [range_message('LoremGenerator.gen_sentence', 'word_range')] * 2
-                         + [range_message('LoremGenerator.gen_paragraph', 'word_range')])
-        self.assertTrue(all(os.path.samefile(warning.filename, lorem.__file__) for warning in caught))
-
 
 class TestNothingElse(unittest.TestCase):
     """A call hitting none of the changes warns nothing, and one that raises raises alone, under ``-W error``."""
@@ -384,7 +277,7 @@ class TestNothingElse(unittest.TestCase):
                     ('get_sentence', lambda: lorem.get_sentence(count=-1, pool='ab', word_range=(0, 1)),
                      r'^count must be at least 0, not -1$'),
                     ('get_paragraph', lambda: lorem.get_paragraph(word_range=(0, 0)),
-                     r' so the paragraphs have no words')):
+                     r"^word_range's low bound must be at least 1, not 0$")):
                 with self.subTest(name, error=error):
                     with self.assertRaisesRegex(ValueError, error):
                         call()
@@ -397,11 +290,6 @@ class TestDocs(unittest.TestCase):
     NOTES = {
         'pool': 'A :obj:`str` ``pool`` emits a :exc:`DeprecationWarning`, since its letters are drawn as words; '
                 '2.0.0 refuses it.',
-        'word_range': 'A ``word_range`` whose low bound is below 1 emits a :exc:`DeprecationWarning`; 2.0.0 gives '
-                      'every clause at least one word.',
-        'ranges': 'A ``word_range`` or ``sentence_range`` whose low bound is below 1 emits a '
-                  ':exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low bound of 1 or '
-                  'more.',
         'capital': 'A sentence whose first word has a capital after its first letter emits a '
                    ':exc:`DeprecationWarning`, since :meth:`str.capitalize` lowercases the rest (``iPhone`` starts '
                    'it as ``Iphone``); 2.0.0 capitalises only the first letter.',
@@ -413,14 +301,14 @@ class TestDocs(unittest.TestCase):
         lorem.LoremGenerator: {'pool'},
         lorem.LoremGenerator.pool: {'property'},
         lorem.LoremGenerator.gen_word: set(),
-        lorem.LoremGenerator.gen_sentence: {'word_range', 'capital'},
-        lorem.LoremGenerator.gen_paragraph: {'ranges', 'capital'},
+        lorem.LoremGenerator.gen_sentence: {'capital'},
+        lorem.LoremGenerator.gen_paragraph: {'capital'},
         lorem.word: {'pool'},
-        lorem.sentence: {'pool', 'word_range', 'capital'},
-        lorem.paragraph: {'pool', 'ranges', 'capital'},
+        lorem.sentence: {'pool', 'capital'},
+        lorem.paragraph: {'pool', 'capital'},
         lorem.get_word: {'pool'},
-        lorem.get_sentence: {'pool', 'word_range', 'capital'},
-        lorem.get_paragraph: {'pool', 'ranges', 'capital'},
+        lorem.get_sentence: {'pool', 'capital'},
+        lorem.get_paragraph: {'pool', 'capital'},
     }  # type: Dict[Any, set]
 
     def test_notes(self) -> None:

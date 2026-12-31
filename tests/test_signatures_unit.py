@@ -46,9 +46,9 @@ SIGNATURES = {
 
 #: Each callable's default for every parameter that has one: a call leaving one out gets it.
 DEFAULTS = {
-    'word': {'count': 1, 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
-    'sentence': {'count': 1, 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
-    'paragraph': {'count': 1, 'comma': (0, 2), 'word_range': (4, 8), 'sentence_range': (5, 10),
+    'word': {'count': None, 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
+    'sentence': {'count': None, 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
+    'paragraph': {'count': None, 'comma': (0, 2), 'word_range': (4, 8), 'sentence_range': (5, 10),
                   'pool': lorem._TEXT},
     'get_word': {'count': 1, 'sep': ' ', 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
     'get_sentence': {'count': 1, 'sep': ' ', 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
