@@ -20,10 +20,8 @@ Versions' ``discussion`` jobs take the attempt their producing job names instead
   :data:`OTHER_RUN` name the readers it does not run;
   :mod:`tests.project.test_report_attempt` runs the ``discussion`` jobs'.
 
-:data:`DEFECTS` breaks the rule: expected failures hold it to the rule, and the
-other tests pin it as it stands. The source distribution does not ship
-:file:`.github/`, so each skips there, as it does without PyYAML. Ported from
-DictDumper's.
+The source distribution does not ship :file:`.github/`, so each skips there, as it
+does without PyYAML. Ported from DictDumper's.
 
 """
 
@@ -72,14 +70,8 @@ READERS = {
     ('cron-issue-pr-kinds.yml', 'pr'): ('kinds.json', '$RUNNER_TEMP/kinds'),
     ('cron-python-versions.yml', 'pr'): ('plan.json', '$RUNNER_TEMP/proposal'),
     ('deploy-pages.yml', 'publish-pages'): ('index.html', 'docs/build/html'),
+    ('python-compatibility.yml', 'compatibility'): ('python_lorem-1.4.0-py3-none-any.whl', '$RUNNER_TEMP/wheel'),
 }
-#: The readers that break the rule, as :data:`READERS` would hold them, the wheel landing where ``Install the wheel``
-#: reads it: Python Compatibility's legs read the wheel by this attempt's name, which a re-run of the failed legs alone
-#: never uploads, so each fails at its download.
-DEFECTS = {('python-compatibility.yml', 'compatibility'): ('lorem-1.4.0-py3-none-any.whl', '$RUNNER_TEMP/wheel')}
-#: What :func:`problems` finds in :data:`DEFECTS` as they stand.
-DEFECT_PROBLEMS = ['python-compatibility.yml compatibility: Download the wheel reads wheel-${{ github.run_attempt }} '
-                   'by name']
 #: Unit Tests' reader, not run here.
 COVERAGE = ('unit-tests.yml', 'coverage')
 #: The readers taking the attempt their producing job names, not run here:
@@ -180,21 +172,14 @@ class TestNoBareName(unittest.TestCase):
     def setUp(self) -> None:
         self.documents = documents()
 
-    @unittest.expectedFailure  # lorem defect: Python Compatibility reads the wheel by name (DEFECTS)
     def test_no_upload_or_download_shares_a_name_across_attempts(self) -> None:
         self.assertEqual(problems(self.documents), [])
-
-    def test_only_the_defects_share_one(self) -> None:
-        """:data:`DEFECTS` as they stand, so no other read by name passes while the test above is expected to
-        fail."""
-        self.assertEqual(problems(self.documents), DEFECT_PROBLEMS)
 
     def test_the_scan_finds_each_reader(self) -> None:
         found = {(name, job_id, run == 'own', kind) for name, document in self.documents.items()
                  for job_id, _, run, kind, _ in reads(document)}
         self.assertEqual(found, {(name, job_id, (name, job_id) not in OTHER_RUN, 'pattern')
-                                 for name, job_id in [*READERS, *NAMED, COVERAGE, *OTHER_RUN]}
-                         | {(name, job_id, True, 'name') for name, job_id in DEFECTS})
+                                 for name, job_id in [*READERS, *NAMED, COVERAGE, *OTHER_RUN]})
 
     def test_each_upload_by_attempt_is_read(self) -> None:
         """An upload by attempt that nothing reads is a stale rename; ``job-summary-*`` is CI Reports'."""
@@ -261,8 +246,7 @@ class TestNoBareName(unittest.TestCase):
         step = found['jobs']['comment']['steps'][0]
         step['run'] = step['run'].replace("--pattern 'coverage-summary-*'", '--name coverage-summary')
         self.assertEqual(problems({**self.documents, 'coverage-comment.yml': found}), [
-            'coverage-comment.yml comment: Post or update the coverage comment reads coverage-summary by name',
-            *DEFECT_PROBLEMS])
+            'coverage-comment.yml comment: Post or update the coverage comment reads coverage-summary by name'])
 
 
 @unittest.skipIf(shutil.which('bash') is None or os.name == 'nt', 'needs bash and a POSIX shell')
@@ -335,14 +319,10 @@ class TestTheLatestAttempt(unittest.TestCase):
 
     def test_each_reader_is_tested(self) -> None:
         found = {(name, job_id) for name, document in self.documents.items() for job_id, *_ in reads(document)}
-        self.assertEqual(found - {COVERAGE} - NAMED - OTHER_RUN - set(DEFECTS), set(READERS))
+        self.assertEqual(found - {COVERAGE} - NAMED - OTHER_RUN, set(READERS))
 
     def test_each_reader_takes_the_latest_attempt_up_to_its_runs(self) -> None:
         self.check_latest(READERS)
-
-    @unittest.expectedFailure  # lorem defect: Python Compatibility reads the wheel by name, with no step to pick
-    def test_each_defect_takes_the_latest_attempt_up_to_its_runs(self) -> None:
-        self.check_latest(DEFECTS)
 
     def test_a_gh_reader_with_no_attempt_up_to_its_runs_fails(self) -> None:
         for name, job_id in sorted(key for key in READERS if 'run' in self.reader(*key)[0]):
