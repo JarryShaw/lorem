@@ -21,7 +21,7 @@ name: Project Status
 #     `env:` rather than interpolated into the script, and re-reads labels and
 #     state from the API.
 #
-# tests/project/test_ci_workflows.py asserts each of these over this file.
+# tests/project/test_project_status.py asserts each of these over this file.
 #
 # `workflow_dispatch` is not a fork boundary: it runs the selected branch's file
 # with PROJECT_TOKEN in scope. Only write access can dispatch, and write access can

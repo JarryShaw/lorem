@@ -74,7 +74,7 @@ WORKFLOWS = ROOT / '.github' / 'workflows'
 #: Whether PyYAML is installed, as a ``skipUnless`` gate; ``project-tests`` and ``gate`` install it (#166).
 HAS_YAML = importlib.util.find_spec('yaml') is not None
 #: Why a helper skips its caller where PyYAML is missing.
-NO_YAML = 'PyYAML, from the test extra, is not installed'
+NO_YAML = 'PyYAML, which the project-tests and gate jobs install, is not installed'
 #: How many distinct texts :func:`_parse` keeps: the workflow files and the
 #: copies a test doctors.
 CACHE_SIZE = 128
