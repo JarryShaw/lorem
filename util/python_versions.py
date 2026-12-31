@@ -23,7 +23,8 @@ output per name below to ``$GITHUB_OUTPUT``. So it is standard library only:
     axis, each CPython KTLO version added by ``include`` as ``test-ktlo`` spells it.
 ``compatibility-supported``
     The supported tier alone, the legs whose names are required contexts, for a
-    docs-only or test-only pull request.
+    docs-only or test-only pull request; and, by its ``python-version`` axis, the
+    ``conda-test`` of create-release.yml and conda-dry-run.yml.
 
 Each matrix is a ``python-version`` axis, then ``include``, so GitHub expands
 it in the file's order.

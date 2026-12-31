@@ -101,9 +101,13 @@ bump:
    (`The Version Bump`_). :ref:`The release freeze <release-freeze>` holds ``main``
    from this bump too.
 #. **Unit Tests passes on the bump's push**, which starts Create Release, waiting on
-   the ``github-release`` approval. The approved run creates the ``v<version>`` tag
-   and the GitHub pre-release, and uploads to PyPI and to conda's ``dev`` label: no
-   tag is pushed by hand.
+   the ``github-release`` approval, given once a Conda Dry Run dispatched on
+   ``main`` has passed, as for a final release. The approved run creates the
+   ``v<version>`` tag and the GitHub pre-release, and uploads to PyPI and to
+   conda's ``dev`` label: no tag is pushed by hand. :file:`CHANGELOG.md` opens
+   with the undated ``X.Y.0`` entry, so ``github``'s "Select release body" step
+   warns "Release body generated", as expected, and the pre-release's body is the
+   generated notes alone.
 
 From the merge until ``X.Y.0``, the ``stable`` branch mirrors ``main``, so ``stable``
 documents the new line ahead of the newest final release (`Documentation Hosting`_).
