@@ -55,6 +55,7 @@ UNBUILT = frozenset({
     'v1.1.0',  # placeholder
     'v1.1.1',  # placeholder
     'v1.3.0rc1',  # inactive
+    'v1.4.0a1',  # inactive
 })
 #: The files, at the build's root.
 VERSIONS = 'versions.json'
