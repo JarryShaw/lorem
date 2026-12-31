@@ -62,7 +62,7 @@ SCRIPT = os.path.join(ROOT, 'util', 'pages_versions.py')
 DOCS = os.path.join(ROOT, 'docs')
 CONF = os.path.join(DOCS, 'source', 'conf.py')
 TEMPLATE = os.path.join(DOCS, 'source', '_templates', 'sidebar', 'versions.html')
-#: Jinja2, which renders the sidebar templates: Sphinx's dependency, which no job running the tests installs.
+#: Jinja2, which renders the sidebar templates: Sphinx's dependency, so the docs pins bring it.
 HAS_JINJA2 = importlib.util.find_spec('jinja2') is not None
 NO_JINJA2 = 'Jinja2, which Sphinx installs, is not installed'
 #: furo, whose ``theme.conf`` lists its own sidebar.
