@@ -1,0 +1,743 @@
+# -*- coding: utf-8 -*-
+"""#137: :file:`util/discussion_report.py`, and the jobs that post a run's report with it.
+
+* :class:`TestDiscussionReport` runs the script as the ``Post the report to
+  Discussions`` step runs it, against a stand-in ``gh`` on ``PATH`` that answers
+  the GraphQL calls from a scratch state file and logs each. Nothing reaches
+  GitHub.
+* :class:`TestTheModes` covers ``--mode``: ``scheduled`` posts every run;
+  ``push`` posts a run that warned or failed, then one green run after it.
+* :class:`TestTheFailuresWarn` covers every path that posts nothing for a fault:
+  one ``::warning`` and exit 0, so reporting never fails a run. A bad command
+  line alone exits 2.
+* :class:`TestTheWorkflowCommands` pins what the script prints and appends to
+  the summary, byte for byte.
+* :class:`TestTheWorkflowsPost` pins the ``discussion`` job of each workflow in
+  :data:`POSTERS`, :file:`ci-reports.yml`, :file:`codeql-analysis.yml`,
+  :file:`cron-python-versions.yml`, :file:`deploy-pages.yml` and :file:`lint.yml`:
+  the only jobs holding ``discussions: write``, first-party actions only, and the
+  script called on the report each writes.
+* :class:`TestThePostStep` runs cron-python-versions' post step with a stand-in
+  ``python3``: the status it passes.
+
+The workflow tests skip without PyYAML, and in the source distribution, which
+ships no :file:`.github/`; the script's tests need neither.
+
+"""
+
+from __future__ import annotations
+
+#: Test tier (#172): reads the posting workflows and drives util/discussion_report.py, which runs on one interpreter.
+__tier__ = 'LATEST'
+
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess  # nosec: B404
+import sys
+import tempfile
+import textwrap
+import unittest
+from typing import TYPE_CHECKING
+
+from tests._bash import bash_argv
+from tests._workflows import ROOT, WORKFLOWS, load, pinned
+
+if TYPE_CHECKING:
+    from typing import Any
+
+SCRIPT = ROOT / 'util' / 'discussion_report.py'
+BASH = shutil.which('bash')
+
+CATEGORY = 'CI reports'
+TITLE = 'cron-python-versions: Python version update report'
+REPO = 'JarryShaw/lorem'
+WARNING = '::warning title=CI report not posted::'
+MARKER = re.compile(r'<!-- report-status: (\w+) -->')
+
+#: The stand-in ``gh``: ``gh api graphql --input -`` only, answered from
+#: ``$FAKE_GH_STATE`` and logged, one JSON line a call, to ``$FAKE_GH_LOG``. A
+#: ``partial`` fail answers the data beside its errors, as GraphQL may; a ``data``
+#: fail answers its own ``data`` in place of the call's. Variables the operation does
+#: not declare, or a required one left out, fail the call, as GitHub fails it.
+FAKE_GH = textwrap.dedent('''\
+    import json, os, re, sys
+
+    state_path, log_path = os.environ['FAKE_GH_STATE'], os.environ['FAKE_GH_LOG']
+    if sys.argv[1:] != ['api', 'graphql', '--input', '-']:
+        sys.exit('unexpected arguments: %r' % (sys.argv[1:],))
+    request = json.load(sys.stdin)
+    query, variables = request['query'], request['variables']
+    header = re.search(r'^(?:query|mutation)\\((.*)\\) \\{$', query, re.MULTILINE)
+    declared = dict(re.findall(r'\\$(\\w+): (\\w+!?)(?=,|$)', header[1] if header else ''))
+    if not {name for name, kind in declared.items() if kind.endswith('!')} <= variables.keys() <= declared.keys():
+        sys.exit('variables %r do not match %r' % (sorted(variables), declared))
+    for op in ('createDiscussion', 'addDiscussionComment', 'discussionCategories', 'discussions(', 'node(id'):
+        if op in query:
+            break
+    else:
+        sys.exit('unexpected query')
+    with open(state_path, encoding='utf-8') as file:
+        state = json.load(file)
+    with open(log_path, 'a', encoding='utf-8') as file:
+        file.write(json.dumps({'op': op, 'variables': variables}) + '\\n')
+
+    fail = state.get('fail') or {}
+    partial = fail.get('op') in (op, '*') and fail.get('kind') == 'partial'
+    if fail.get('op') in (op, '*') and not partial:
+        if fail.get('kind') == 'garbage':
+            print('<html>not json</html>')
+            sys.exit(0)
+        if fail.get('kind') == 'errors':
+            print(json.dumps({'data': None, 'errors': [{'type': 'FORBIDDEN', 'message': fail['message']}]}))
+            sys.exit(0)
+        if fail.get('kind') == 'data':
+            print(json.dumps({'data': fail['data']}))
+            sys.exit(0)
+        print(json.dumps({'errors': [{'type': 'FORBIDDEN', 'message': fail['message']}]}))
+        print('gh: ' + fail['message'], file=sys.stderr)
+        sys.exit(1)
+
+    def save():
+        with open(state_path, 'w', encoding='utf-8') as file:
+            json.dump(state, file)
+
+    if op == 'discussionCategories':
+        data = {'repository': {'id': state['repo_id'], 'hasDiscussionsEnabled': state['enabled'],
+                               'discussionCategories': {'nodes': state['categories']}}}
+    elif op == 'discussions(':
+        found = [d for d in state['discussions'] if d['category'] == variables['category']]
+        page = state.get('page', 100)
+        start = int(variables['after'] or 0)
+        nodes = [{key: d[key] for key in ('id', 'number', 'title', 'url')} for d in found[start:start + page]]
+        more = start + page < len(found)
+        data = {'repository': {'discussions': {
+            'pageInfo': {'hasNextPage': more, 'endCursor': str(start + page) if more else None},
+            'nodes': nodes}}}
+    elif op == 'node(id':
+        found = [d for d in state['discussions'] if d['id'] == variables['id']]
+        comments = found[0]['comments'][-variables['last']:] if found else []
+        data = {'node': {'comments': {'nodes': [{'body': body, 'url': 'u'} for body in comments]}}}
+    elif op == 'createDiscussion':
+        number = len(state['discussions']) + 100
+        node = {'id': 'D_%d' % number, 'number': number, 'title': variables['title'],
+                'url': 'https://github.com/%s/discussions/%d' % (state['repo'], number),
+                'category': variables['category'], 'repository': variables['repository'],
+                'body': variables['body'], 'comments': []}
+        state['discussions'].append(node)
+        save()
+        data = {'createDiscussion': {'discussion': {key: node[key] for key in ('id', 'number', 'url')}}}
+    else:
+        found = [d for d in state['discussions'] if d['id'] == variables['discussion']]
+        if not found:
+            print(json.dumps({'errors': [{'type': 'NOT_FOUND', 'message': 'no such discussion'}]}))
+            sys.exit(1)
+        found[0]['comments'].append(variables['body'])
+        save()
+        url = '%s#discussioncomment-%d' % (found[0]['url'], len(found[0]['comments']))
+        data = {'addDiscussionComment': {'comment': {'url': url}}}
+    answer = {'data': data}
+    if partial:
+        answer['errors'] = [{'type': 'FORBIDDEN', 'message': fail['message']}]
+    print(json.dumps(answer))
+''')
+
+#: A report as cron-python-versions' ``python-versions-report.md`` might read.
+REPORT = '### Python Versions\n\n- Versions: unchanged\n- Audit: success\n'
+
+
+class _FakeGitHub(unittest.TestCase):
+    """A scratch directory holding a stand-in ``gh`` first on ``PATH``, its state and its log."""
+
+    def setUp(self) -> None:
+        if os.name == 'nt':  # pragma: no cover
+            self.skipTest('the stand-in gh is a POSIX script')
+        self.tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix='lorem-137-')))
+        self.bin = self.tmp / 'bin'
+        self.bin.mkdir()
+        # A launcher, so the stand-in runs on this interpreter whatever is on PATH.
+        (self.bin / 'gh.py').write_text(FAKE_GH, encoding='utf-8')
+        launcher = self.bin / 'gh'
+        launcher.write_text(f'#!/bin/sh\nexec \'{sys.executable}\' "$(dirname "$0")/gh.py" "$@"\n',
+                            encoding='utf-8')
+        launcher.chmod(0o755)
+        self.state_path = self.tmp / 'state.json'
+        self.log_path = self.tmp / 'gh.log'
+        self.summary = self.tmp / 'summary.md'
+        self.report = self.tmp / 'report.md'
+        self.report.write_text(REPORT, encoding='utf-8')
+        self.write_state({
+            'repo': REPO, 'repo_id': 'R_repo', 'enabled': True,
+            'categories': [{'id': 'DIC_general', 'name': 'General'}, {'id': 'DIC_reports', 'name': CATEGORY}],
+            'discussions': [],
+        })
+
+    def write_state(self, state: dict[str, Any]) -> None:
+        self.state_path.write_text(json.dumps(state), encoding='utf-8')
+
+    @property
+    def state(self) -> dict[str, Any]:
+        return json.loads(self.state_path.read_text(encoding='utf-8'))
+
+    def update(self, **changes: Any) -> None:
+        state = self.state
+        state.update(changes)
+        self.write_state(state)
+
+    def calls(self) -> list[str]:
+        if not self.log_path.exists():
+            return []
+        return [json.loads(line)['op'] for line in self.log_path.read_text(encoding='utf-8').splitlines()]
+
+    def env(self, **extra: str) -> dict[str, str]:
+        env = {key: value for key, value in os.environ.items() if not key.startswith(('GITHUB_', 'GH_'))}
+        env.update(PATH=f'{self.bin}{os.pathsep}{env.get("PATH", "")}', FAKE_GH_STATE=str(self.state_path),
+                   FAKE_GH_LOG=str(self.log_path), GITHUB_REPOSITORY=REPO, GH_TOKEN='token',
+                   GITHUB_SERVER_URL='https://github.com', GITHUB_RUN_ID='4242', GITHUB_WORKFLOW='Python Versions',
+                   GITHUB_SHA='0' * 40, GITHUB_STEP_SUMMARY=str(self.summary), PYTHONIOENCODING='utf-8')
+        env.update(extra)
+        return env
+
+    def script(self, *args: str, mode: str = 'scheduled', status: str = 'success', title: str = TITLE,
+               report: pathlib.Path | None = None,
+               env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        """``python3 util/discussion_report.py``, as the step runs it; :meth:`calls` then holds its calls alone."""
+        if self.log_path.exists():
+            self.log_path.unlink()
+        argv = [sys.executable, '-B', str(SCRIPT), '--category', CATEGORY, '--title', title,
+                '--report', str(report or self.report), '--mode', mode, '--status', status, *args]
+        return subprocess.run(argv, cwd=self.tmp, env=self.env() if env is None else env,  # nosec: B603
+                              capture_output=True, text=True, check=False, timeout=120)
+
+    def thread(self, title: str = TITLE) -> dict[str, Any]:
+        found = [entry for entry in self.state['discussions'] if entry['title'] == title]
+        self.assertEqual(len(found), 1, self.state['discussions'])
+        return found[0]
+
+    def statuses(self) -> list[list[str]]:
+        """The status markers of each comment in the report's thread."""
+        return [MARKER.findall(body) for body in self.thread()['comments']]
+
+    def assert_posted_nothing(self, result: subprocess.CompletedProcess[str]) -> None:
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn('createDiscussion', self.calls())
+        self.assertNotIn('addDiscussionComment', self.calls())
+
+    def assert_one_warning(self, result: subprocess.CompletedProcess[str], *needles: str) -> None:
+        self.assert_posted_nothing(result)
+        warnings = [line for line in result.stdout.splitlines() if line.startswith('::warning')]
+        self.assertEqual(len(warnings), 1, result.stdout)
+        self.assertTrue(warnings[0].startswith(WARNING), warnings[0])
+        for needle in needles:
+            self.assertIn(needle, warnings[0])
+
+
+class TestDiscussionReport(_FakeGitHub):
+    """Open the thread once, then one comment per report posted."""
+
+    def test_the_first_post_opens_the_thread_and_comments(self) -> None:
+        result = self.script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn('::warning', result.stdout)
+        self.assertEqual(self.calls(), ['discussionCategories', 'discussions(', 'createDiscussion',
+                                        'addDiscussionComment'])
+        thread = self.thread()
+        # The ids are the ones GraphQL answered with, not written down anywhere.
+        self.assertEqual((thread['repository'], thread['category']), ('R_repo', 'DIC_reports'))
+        self.assertIn('util/discussion_report.py', thread['body'])
+        [comment] = thread['comments']
+        self.assertEqual(comment, f'{REPORT.strip()}\n\n---\nPosted from [Python Versions run]'
+                                  f'(https://github.com/{REPO}/actions/runs/4242) at commit '
+                                  f'`{"0" * 40}`, which ended `success`.\n<!-- report-status: success -->')
+        self.assertIn(thread['url'], self.summary.read_text(encoding='utf-8'))
+
+    def test_another_runs_report_names_that_run(self) -> None:
+        """A ``workflow_run`` relay posts a report of another run."""
+        url = f'https://github.com/{REPO}/actions/runs/777'
+        self.script('--run-url', url, '--sha', 'a' * 40, status='failure')
+        [comment] = self.thread()['comments']
+        self.assertIn(f'[Python Versions run]({url}) at commit `{"a" * 40}`, which ended `failure`.', comment)
+        self.assertNotIn('4242', comment)
+        self.assertNotIn('0' * 40, comment)
+
+    def test_outside_actions_the_comment_still_names_the_status(self) -> None:
+        env = {key: value for key, value in self.env().items()
+               if key not in ('GITHUB_SERVER_URL', 'GITHUB_RUN_ID', 'GITHUB_SHA')}
+        self.script(status='warning', env=env)
+        [comment] = self.thread()['comments']
+        self.assertEqual(comment, f'{REPORT.strip()}\n\n---\nThe run ended `warning`.\n'
+                                  '<!-- report-status: warning -->')
+
+    def test_the_thread_is_found_by_its_exact_title_in_the_category(self) -> None:
+        """A thread of the same title elsewhere, or a near title here, is not the report's thread."""
+        def thread(number: int, title: str, category: str) -> dict[str, Any]:
+            return {'id': f'D_{number}', 'number': number, 'title': title, 'category': category,
+                    'url': f'https://github.com/{REPO}/discussions/{number}', 'comments': []}
+        self.update(discussions=[
+            thread(1, TITLE, 'DIC_general'),
+            thread(2, TITLE + ' (old)', 'DIC_reports'),
+            thread(3, TITLE.upper(), 'DIC_reports'),
+            thread(4, TITLE, 'DIC_reports'),
+            thread(5, TITLE, 'DIC_reports'),
+        ])
+        result = self.script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn('createDiscussion', self.calls())
+        self.assertEqual([len(entry['comments']) for entry in self.state['discussions']], [0, 0, 0, 1, 0])
+        # The stand-in answers in creation order, so the query has to ask for it: the oldest thread wins.
+        self.assertIn('orderBy: {field: CREATED_AT, direction: ASC}', SCRIPT.read_text(encoding='utf-8'))
+
+    def test_the_threads_are_read_page_by_page(self) -> None:
+        self.update(page=2, discussions=[
+            {'id': f'D_{number}', 'number': number, 'title': f'other {number}' if number != 5 else TITLE,
+             'category': 'DIC_reports', 'url': f'https://github.com/{REPO}/discussions/{number}', 'comments': []}
+            for number in range(1, 7)])
+        result = self.script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.calls(), ['discussionCategories'] + ['discussions('] * 3 + ['addDiscussionComment'])
+        self.assertEqual(len(self.thread()['comments']), 1)
+
+    def test_a_long_report_is_cut_to_fit_and_keeps_its_marker(self) -> None:
+        self.report.write_text('x' * 70000, encoding='utf-8')
+        self.script(status='failure')
+        [comment] = self.thread()['comments']
+        self.assertEqual(len(comment), 65536)
+        self.assertIn('cut short', comment)
+        self.assertTrue(comment.endswith('\n<!-- report-status: failure -->'), comment[-200:])
+
+    def test_a_report_that_just_fits_is_posted_whole(self) -> None:
+        self.report.write_text('x', encoding='utf-8')
+        self.script(status='failure')
+        footer = len(self.thread()['comments'][-1]) - 1
+        self.report.write_text('x' * (65536 - footer), encoding='utf-8')
+        self.script(status='failure')
+        comment = self.thread()['comments'][-1]
+        self.assertEqual(len(comment), 65536)
+        self.assertNotIn('cut short', comment)
+
+    def test_a_report_not_in_utf_8_is_still_posted(self) -> None:
+        self.report.write_bytes(b'caf\xe9\n')
+        self.assertEqual(self.script().returncode, 0)
+        [comment] = self.thread()['comments']
+        self.assertTrue(comment.startswith('caf' + chr(0xFFFD) + '\n'), comment[:20])
+
+
+class TestTheModes(_FakeGitHub):
+    """``scheduled`` posts every run; ``push`` posts what warned or failed, and one green run after."""
+
+    def test_a_scheduled_run_posts_every_time(self) -> None:
+        """The same report and status twice is still two comments: no dedupe."""
+        for status in ('success', 'success', 'failure', 'success'):
+            self.assertEqual(self.script(status=status).returncode, 0)
+            self.assertNotIn('node(id', self.calls())
+        self.assertEqual(self.statuses(), [['success'], ['success'], ['failure'], ['success']])
+
+    def test_a_first_green_push_run_posts_nothing(self) -> None:
+        """No thread yet counts as green, so none is opened."""
+        result = self.script(mode='push')
+        self.assert_posted_nothing(result)
+        self.assertNotIn('::warning', result.stdout)
+        self.assertEqual(self.calls(), ['discussionCategories', 'discussions('])
+        self.assertEqual(self.state['discussions'], [])
+
+    def test_a_flagged_push_run_posts_every_time(self) -> None:
+        for status in ('warning', 'failure', 'cancelled', 'skipped', 'failure'):
+            with self.subTest(status=status):
+                result = self.script(mode='push', status=status)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('addDiscussionComment', self.calls())
+                self.assertNotIn('node(id', self.calls())
+        self.assertEqual(self.statuses(), [['warning'], ['failure'], ['cancelled'], ['skipped'], ['failure']])
+
+    def test_a_status_outside_the_known_ones_posts_as_failure(self) -> None:
+        """A job's undocumented result, as the ``abandoned`` of a job no runner acquired, or one GitHub adds."""
+        for status in ('abandoned', 'a-result-github-adds-later'):
+            with self.subTest(status=status):
+                result = self.script(mode='push', status=status)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn('::warning', result.stdout)
+                self.assertIn('addDiscussionComment', self.calls())
+                self.assertIn('which ended `failure`.', self.thread()['comments'][-1])
+        # Its marker reads back, so the next green push run posts once.
+        self.assertEqual(self.script(mode='push').returncode, 0)
+        self.assertEqual(self.statuses(), [['failure'], ['failure'], ['success']])
+
+    def test_one_back_to_green_post_then_silence(self) -> None:
+        sequence = (('success', False), ('failure', True), ('success', True), ('success', False),
+                    ('warning', True), ('warning', True), ('success', True), ('success', False))
+        for index, (status, posts) in enumerate(sequence):
+            with self.subTest(index=index, status=status):
+                result = self.script(mode='push', status=status)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn('::warning', result.stdout)
+                self.assertEqual('addDiscussionComment' in self.calls(), posts, self.calls())
+        self.assertEqual(self.statuses(), [['failure'], ['success'], ['warning'], ['warning'], ['success']])
+
+    def test_a_green_push_run_reads_the_newest_marker_past_replies(self) -> None:
+        """Replies carry no marker, and a scheduled post's marker counts like any other."""
+        self.script(status='failure')
+        state = self.state
+        state['discussions'][0]['comments'].append('Looking into it.')
+        self.write_state(state)
+        self.script(mode='push')
+        self.assertIn('addDiscussionComment', self.calls())
+        state = self.state
+        state['discussions'][0]['comments'].append('Fixed, thanks.')
+        self.write_state(state)
+        self.assert_posted_nothing(self.script(mode='push'))
+        self.assertEqual(self.statuses(), [['failure'], [], ['success'], []])
+
+    def test_a_marker_in_the_report_text_is_not_mistaken_for_the_last_one(self) -> None:
+        """The footer's marker comes last, so a report quoting one does not decide the next run."""
+        self.report.write_text(REPORT + '\n<!-- report-status: failure -->\n', encoding='utf-8')
+        self.script(status='success')
+        self.assert_posted_nothing(self.script(mode='push'))
+
+    def test_only_the_newest_markers_are_read(self) -> None:
+        """A failure further back than the comments read does not make a green run post."""
+        self.script(status='failure')
+        state = self.state
+        state['discussions'][0]['comments'].extend(['a reply'] * 20)
+        self.write_state(state)
+        self.assert_posted_nothing(self.script(mode='push'))
+
+
+class TestTheFailuresWarn(_FakeGitHub):
+    """Whatever goes wrong, one ``::warning`` and exit 0; a bad command line, exit 2."""
+
+    def test_a_missing_category_warns_and_exits_0(self) -> None:
+        self.update(categories=[{'id': 'DIC_general', 'name': 'General'}])
+        result = self.script()
+        self.assert_one_warning(result, f"no Discussions category named '{CATEGORY}'", REPO, '(#131)')
+        self.assertEqual(self.calls(), ['discussionCategories'])
+
+    def test_discussions_turned_off_warn(self) -> None:
+        self.update(enabled=False)
+        self.assert_one_warning(self.script(), 'Discussions turned off')
+
+    def test_an_api_failure_warns_and_exits_0(self) -> None:
+        message = 'Resource not accessible by integration'
+        for op in ('discussionCategories', 'discussions(', 'createDiscussion', 'addDiscussionComment', 'node(id'):
+            with self.subTest(op=op):
+                state = self.state
+                state['fail'] = {'op': op, 'message': message}
+                # `node(id` is read only for a green push run with a thread.
+                state['discussions'] = [] if op != 'node(id' else [
+                    {'id': 'D_1', 'number': 1, 'title': TITLE, 'category': 'DIC_reports',
+                     'url': f'https://github.com/{REPO}/discussions/1', 'comments': []}]
+                self.write_state(state)
+                result = self.script(mode='push' if op == 'node(id' else 'scheduled')
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                warnings = [line for line in result.stdout.splitlines() if line.startswith('::warning')]
+                self.assertEqual(len(warnings), 1, result.stdout)
+                self.assertTrue(warnings[0].startswith(WARNING), warnings[0])
+                self.assertIn(message, warnings[0])
+                self.assertEqual(self.calls()[-1], op)
+                self.assertTrue(all(not entry['comments'] for entry in self.state['discussions']))
+
+    def test_errors_in_a_zero_exit_answer_warn(self) -> None:
+        self.update(fail={'op': 'addDiscussionComment', 'kind': 'errors', 'message': 'was submitted too quickly'})
+        result = self.script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(WARNING, result.stdout)
+        self.assertIn('was submitted too quickly', result.stdout)
+
+    def test_an_answer_that_is_not_json_warns(self) -> None:
+        self.update(fail={'op': '*', 'kind': 'garbage', 'message': ''})
+        self.assert_one_warning(self.script(), 'no JSON')
+
+    def test_a_repository_that_cannot_be_read_warns(self) -> None:
+        self.update(fail={'op': 'discussionCategories', 'kind': 'data', 'data': {'repository': None}})
+        self.assert_one_warning(self.script(), f'{WARNING}{REPO} could not be read, so the report was not posted.')
+        self.assertEqual(self.calls(), ['discussionCategories'])
+
+    def test_a_fault_in_the_script_warns(self) -> None:
+        """An answer of the wrong shape breaks the script itself, which must not fail the run either."""
+        self.update(fail={'op': 'discussionCategories', 'kind': 'data', 'data': {}})
+        self.assert_one_warning(self.script(), f"{WARNING}KeyError: 'repository'. The report was not posted.")
+        self.assertEqual(self.calls(), ['discussionCategories'])
+
+    def test_no_gh_warns(self) -> None:
+        empty = self.tmp / 'empty'
+        empty.mkdir()
+        self.assert_one_warning(self.script(env=self.env(PATH=str(empty))), 'could not run gh')
+
+    def test_a_missing_or_empty_report_warns_before_any_call(self) -> None:
+        blank = self.tmp / 'blank.md'
+        blank.write_text(' \n\n', encoding='utf-8')
+        for report, needle in ((self.tmp / 'missing.md', 'could not be read'), (blank, 'is empty')):
+            with self.subTest(report=report.name):
+                self.assert_one_warning(self.script(report=report), needle, report.name)
+                self.assertEqual(self.calls(), [])
+
+    def test_a_missing_token_or_repository_warns_before_any_call(self) -> None:
+        for key, value, needle in (('GH_TOKEN', '', 'GH_TOKEN'), ('GITHUB_REPOSITORY', '', 'GITHUB_REPOSITORY'),
+                                   ('GITHUB_REPOSITORY', 'no-slash', 'GITHUB_REPOSITORY')):
+            with self.subTest(key=key, value=value):
+                env = self.env()
+                env[key] = value
+                self.assert_one_warning(self.script(env=env), needle)
+                self.assertEqual(self.calls(), [])
+
+    def test_a_bad_command_line_exits_2(self) -> None:
+        """A missing mode, status, category, title or report, or an unknown mode."""
+        base = [sys.executable, '-B', str(SCRIPT), '--category', CATEGORY, '--title', TITLE,
+                '--report', str(self.report)]
+        for args in ((), ('--mode', 'scheduled'), ('--status', 'success'),
+                     ('--mode', 'nightly', '--status', 'success')):
+            with self.subTest(args=args):
+                if self.log_path.exists():
+                    self.log_path.unlink()
+                result = subprocess.run([*base, *args], cwd=self.tmp, env=self.env(),  # nosec: B603
+                                        capture_output=True, text=True, check=False, timeout=60)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn('usage: discussion_report.py', result.stderr)
+                self.assertEqual(self.calls(), [])
+        full = [*base, '--mode', 'scheduled', '--status', 'success']
+        for flag in ('--category', '--title', '--report'):
+            with self.subTest(missing=flag):
+                if self.log_path.exists():
+                    self.log_path.unlink()
+                at = full.index(flag)
+                result = subprocess.run(full[:at] + full[at + 2:], cwd=self.tmp, env=self.env(),  # nosec: B603
+                                        capture_output=True, text=True, check=False, timeout=60)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual(self.calls(), [])
+
+    def test_errors_beside_the_data_warn(self) -> None:
+        """An answer holding what GraphQL could read beside its errors is refused, not read as the whole: here
+        it would be an empty thread list, and the report would open a second thread."""
+        self.update(fail={'op': 'discussions(', 'kind': 'partial', 'message': 'was rate limited'})
+        self.assert_one_warning(self.script(), f'{WARNING}gh api graphql returned errors: [{{"type": "FORBIDDEN", '
+                                               f'"message": "was rate limited"}}]. The report was not posted.')
+        self.assertEqual(self.calls(), ['discussionCategories', 'discussions('])
+
+    def test_threads_still_paging_at_the_last_page_warn(self) -> None:
+        """The report's thread may be past the pages read, so none is opened beside it."""
+        self.update(page=1, discussions=[
+            {'id': f'D_{number}', 'number': number, 'title': f'other {number}', 'category': 'DIC_reports',
+             'url': f'https://github.com/{REPO}/discussions/{number}', 'comments': []} for number in range(1, 52)])
+        self.assert_one_warning(self.script(), f'{WARNING}read 50 pages of threads without reaching the end. '
+                                               'The report was not posted.')
+        self.assertEqual(self.calls(), ['discussionCategories'] + ['discussions('] * 50)
+
+
+class TestTheWorkflowCommands(_FakeGitHub):
+    """The whole of what the script prints and appends to the summary, byte for byte."""
+
+    def test_a_post_prints_two_lines_and_appends_one(self) -> None:
+        title = 'cron-python-versions: 50% [odd], title'
+        self.summary.write_bytes(b'before\n')
+        result = self.script(title=title)
+        url = f'https://github.com/{REPO}/discussions/100'
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (0, f"Opened the thread {title!r}: {url}\nPosted the report: {url}#discussioncomment-1\n", ''))
+        self.assertEqual(self.summary.read_bytes(),
+                         f'before\nThe report was posted to [{title}]({url}#discussioncomment-1).\n'.encode())
+        # A second post finds the thread, and appends a second line.
+        result = self.script(title=title)
+        self.assertEqual(result.stdout, f'Posted the report: {url}#discussioncomment-2\n')
+        self.assertEqual(self.summary.read_bytes().count(b'\n'), 3)
+
+    def test_no_summary_file_or_one_that_will_not_open(self) -> None:
+        """Unset or empty, nothing is written; a directory, the post still succeeds, silently."""
+        url = f'https://github.com/{REPO}/discussions/100'
+        for name, value in (('unset', None), ('empty', ''), ('a directory', str(self.tmp))):
+            with self.subTest(summary=name):
+                self.update(discussions=[])
+                env = self.env()
+                if value is None:
+                    del env['GITHUB_STEP_SUMMARY']
+                else:
+                    env['GITHUB_STEP_SUMMARY'] = value
+                result = self.script(env=env)
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (0, f"Opened the thread {TITLE!r}: {url}\nPosted the report: {url}"
+                                     '#discussioncomment-1\n', ''))
+                self.assertFalse(self.summary.exists())
+
+    def test_each_warning_is_one_escaped_line(self) -> None:
+        """``%`` and LF in the message escape; the title, which holds neither ``:`` nor ``,``, is as written."""
+        self.update(fail={'op': 'discussionCategories', 'message': 'a 50%\nb: c, d'})
+        self.summary.write_bytes(b'before\n')
+        result = self.script()
+        self.assertEqual((result.returncode, result.stdout),
+                         (0, '::warning title=CI report not posted::gh api graphql exited 1: gh: a 50%25%0Ab: '
+                             'c, d. The report was not posted.\n'))
+        self.assertEqual(self.summary.read_bytes(), b'before\n')
+        missing = self.tmp / '50%.md'
+        result = self.script(report=missing)
+        self.assertEqual(result.stdout, f"::warning title=CI report not posted::the report '{self.tmp}/50%25.md' "
+                                        'could not be read (No such file or directory), so nothing was posted.\n')
+
+
+RUN = 'python3 util/discussion_report.py'
+#: Each posting job's own scopes; it alone in its workflow writes discussions.
+POSTERS = {
+    'codeql-analysis.yml': {'contents': 'read', 'discussions': 'write', 'security-events': 'read'},
+    'cron-python-versions.yml': {'contents': 'read', 'discussions': 'write'},
+    'ci-reports.yml': {'actions': 'read', 'checks': 'read', 'contents': 'read', 'discussions': 'write'},
+    'deploy-pages.yml': {'contents': 'read', 'discussions': 'write'},
+    'lint.yml': {'contents': 'read', 'discussions': 'write'},
+}
+FIRST_PARTY = ('actions/checkout', 'actions/download-artifact')
+
+
+def post_step(name: str) -> dict[str, Any]:
+    [post] = [entry for entry in load(name)['jobs']['discussion']['steps'] if RUN in entry.get('run', '')]
+    return post
+
+
+def command(step: dict[str, Any]) -> str:
+    """The step's call of the script, on one line."""
+    run = step['run']
+    return ' '.join(run[run.index(RUN):].replace('\\\n', ' ').split())
+
+
+def grants(permissions: object) -> bool:
+    """Whether a ``permissions:`` block lets the token write discussions."""
+    if isinstance(permissions, dict):
+        return permissions.get('discussions') == 'write'
+    return permissions == 'write-all'
+
+
+class TestTheWorkflowsPost(unittest.TestCase):
+    """The ``discussion`` job of each posting workflow."""
+
+    def setUp(self) -> None:
+        if not WORKFLOWS.is_dir():
+            self.skipTest('.github/ is not shipped in the source distribution')
+
+    def test_only_the_posting_jobs_may_write_discussions(self) -> None:
+        for path in sorted(WORKFLOWS.glob('*.yml')):
+            spec = load(path.name)
+            with self.subTest(workflow=path.name):
+                self.assertFalse(grants(spec.get('permissions')))
+                for job_id, job in spec['jobs'].items():
+                    with self.subTest(job=job_id):
+                        posting = path.name in POSTERS and job_id == 'discussion'
+                        self.assertEqual(grants(job.get('permissions')), posting)
+                        if posting:
+                            self.assertEqual(job['permissions'], POSTERS[path.name])
+                        if path.name in POSTERS:
+                            self.assertIn('permissions', job)
+        for name in POSTERS:
+            with self.subTest(workflow=name):
+                self.assertEqual(load(name)['permissions'], {})
+
+    def test_the_posting_jobs_run_first_party_actions_only(self) -> None:
+        for name in POSTERS:
+            for entry in load(name)['jobs']['discussion']['steps']:
+                if 'uses' not in entry:
+                    continue
+                with self.subTest(workflow=name, step=entry.get('name') or entry['uses']):
+                    self.assertTrue(any(pinned(entry['uses'], action) for action in FIRST_PARTY), entry['uses'])
+
+    def test_no_other_job_runs_the_script(self) -> None:
+        for path in sorted(WORKFLOWS.glob('*.yml')):
+            for job_id, job in load(path.name)['jobs'].items():
+                if path.name in POSTERS and job_id == 'discussion':
+                    continue
+                with self.subTest(workflow=path.name, job=job_id):
+                    self.assertNotIn('discussion_report', json.dumps(job))
+
+    def test_each_posts_to_the_one_category_and_never_fails_the_run(self) -> None:
+        for name in POSTERS:
+            spec = load(name)
+            job = spec['jobs']['discussion']
+            post = post_step(name)
+            with self.subTest(workflow=name):
+                self.assertEqual(spec['env'], {'REPORT_CATEGORY': CATEGORY})
+                self.assertIs(job['continue-on-error'], True)
+                self.assertEqual(post['name'], 'Post the report to Discussions')
+                self.assertIs(post['continue-on-error'], True)
+                self.assertEqual(post['env']['GH_TOKEN'], '${{ github.token }}')
+
+    def test_the_cron_posts_the_report_detect_uploads(self) -> None:
+        spec = load('cron-python-versions.yml')
+        [upload] = [entry for entry in spec['jobs']['detect']['steps']
+                    if pinned(entry.get('uses'), 'actions/upload-artifact')
+                    and entry['with']['name'] == 'python-versions-report-${{ github.run_attempt }}']
+        self.assertEqual(upload['with']['path'], '${{ runner.temp }}/python-versions-report.md')
+        steps = spec['jobs']['discussion']['steps']
+        [download] = [entry for entry in steps if pinned(entry.get('uses'), 'actions/download-artifact')]
+        self.assertEqual(download['with'], {'pattern': 'python-versions-report-*', 'path': 'report'})
+        # The latest attempt's report, where the post reads it.
+        pick = steps[steps.index(download) + 1]
+        self.assertEqual(pick['name'], "Pick the latest attempt's report")
+        self.assertIn('cp "$dir/python-versions-report.md" report/', pick['run'])
+        for entry in (download, pick):
+            with self.subTest(step=entry['name']):
+                self.assertIs(entry['continue-on-error'], True)
+        post = post_step('cron-python-versions.yml')
+        self.assertEqual(post['env'], {'GH_TOKEN': '${{ github.token }}', 'DETECT_RESULT': '${{ needs.detect.result }}',
+                                       'DETECT_STATUS': '${{ needs.detect.outputs.status }}'})
+        self.assertTrue(TITLE.startswith('cron-python-versions: '))
+        self.assertEqual(command(post), f'{RUN} --category "$REPORT_CATEGORY" --title \'{TITLE}\' '
+                                        '--report report/python-versions-report.md --mode scheduled --status "$status"')
+
+    def test_the_relay_posts_what_its_report_step_wrote(self) -> None:
+        steps = load('ci-reports.yml')['jobs']['discussion']['steps']
+        [report] = [entry for entry in steps if entry.get('id') == 'report']
+        self.assertEqual(report['run'], 'python3 util/check_suite_report.py --report report/run-report.md')
+        post = post_step('ci-reports.yml')
+        self.assertEqual(post['if'], "${{ steps.report.outputs.post == 'true' }}")
+        # The relayed run's own name labels the link, not this workflow's.
+        self.assertTrue(post['run'].startswith(f'GITHUB_WORKFLOW="$WORKFLOW" {RUN} '), post['run'])
+        self.assertEqual(post['env']['WORKFLOW'], '${{ github.event.workflow_run.name }}')
+        self.assertEqual(command(post), f'{RUN} --category "$REPORT_CATEGORY" --title "$TITLE" '
+                                        '--report report/run-report.md --mode "$MODE" --status "$STATUS" '
+                                        '--run-url "$RUN_URL" --sha "$HEAD_SHA"')
+        for key, output in (('TITLE', 'title'), ('MODE', 'mode'), ('STATUS', 'status')):
+            with self.subTest(env=key):
+                self.assertEqual(post['env'][key], f'${{{{ steps.report.outputs.{output} }}}}')
+
+
+#: A stand-in ``python3`` for the post step: it records its arguments.
+FAKE_PYTHON = textwrap.dedent('''\
+    import json, os, sys
+    with open(os.environ['FAKE_PYTHON_LOG'], 'w', encoding='utf-8') as file:
+        json.dump(sys.argv[1:], file)
+''')
+
+
+@unittest.skipIf(not BASH, 'needs bash on PATH')
+class TestThePostStep(unittest.TestCase):
+    """cron-python-versions' ``Post the report to Discussions``, run with a stand-in ``python3``."""
+
+    def setUp(self) -> None:
+        if not WORKFLOWS.is_dir():
+            self.skipTest('.github/ is not shipped in the source distribution')
+        self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix='lorem-137-post-')))
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        (self.bin / 'fake_python.py').write_text(FAKE_PYTHON, encoding='utf-8')
+        launcher = self.bin / 'python3'
+        launcher.write_text(f'#!/bin/sh\nexec \'{sys.executable}\' "$(dirname "$0")/fake_python.py" "$@"\n',
+                            encoding='utf-8')
+        launcher.chmod(0o755)
+        self.log = self.root / 'python.json'
+        self.script = self.root / 'step.sh'
+        self.script.write_text(post_step('cron-python-versions.yml')['run'], encoding='utf-8')
+
+    def test_the_status_is_detects_result_or_its_own_warning(self) -> None:
+        for result, status, expected in (('success', 'success', 'success'), ('success', 'warning', 'warning'),
+                                         ('success', '', 'success'), ('failure', 'warning', 'failure'),
+                                         ('failure', '', 'failure'), ('cancelled', '', 'cancelled')):
+            with self.subTest(result=result, status=status):
+                env = {'PATH': f'{self.bin}{os.pathsep}{os.environ.get("PATH", "")}',
+                       'FAKE_PYTHON_LOG': str(self.log), 'REPORT_CATEGORY': CATEGORY, 'DETECT_RESULT': result,
+                       'DETECT_STATUS': status}
+                done = subprocess.run(bash_argv('-e', str(self.script), executable=str(BASH)),  # nosec: B603
+                                      cwd=self.root, env=env, capture_output=True, text=True, check=False, timeout=60)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                args = json.loads(self.log.read_text(encoding='utf-8'))
+                self.assertEqual(args, ['util/discussion_report.py', '--category', CATEGORY, '--title', TITLE,
+                                        '--report', 'report/python-versions-report.md', '--mode', 'scheduled',
+                                        '--status', expected])
+
+
+if __name__ == '__main__':
+    unittest.main()
