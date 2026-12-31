@@ -500,7 +500,7 @@ def word(count: Optional[int] = 1, func: Optional[Union[str, Callable[..., str]]
 
     Args:
         count: Number of random words generated before they repeat, or :obj:`None` to draw a fresh word
-            on every :func:`next`.
+            on every :func:`next`. A count of zero or below yields nothing.
         func: Filter function. It can be an attribute name of :obj:`str`, or a customised
             function that takes the original :obj:`str` and returns the modified :obj:`str`.
         args: Additional positional arguments for ``func``.
@@ -804,7 +804,8 @@ def get_word(count: Union[int, Tuple[int, int]] = 1,
     Raises:
         TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
             integer raises as :func:`random.randint` does, which varies by Python version.
-        ValueError: If ``count`` is, or draws, a number below zero, or ``pool`` holds no words.
+        ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
+            no words.
 
     .. versionchanged:: 1.1.0
 
@@ -872,7 +873,8 @@ def get_sentence(count: Union[int, Tuple[int, int]] = 1,
     Raises:
         TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
             integer raises as :func:`random.randint` does, which varies by Python version.
-        ValueError: If ``count`` is, or draws, a number below zero, or ``pool`` holds no words.
+        ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
+            no words.
 
     .. versionchanged:: 1.2.0
 
@@ -953,8 +955,8 @@ def get_paragraph(count: Union[int, Tuple[int, int]] = 1,
     Raises:
         TypeError: If ``count`` is neither an integer nor a 2-element tuple. A bound that is not an
             integer raises as :func:`random.randint` does, which varies by Python version.
-        ValueError: If ``count`` is, or draws, a number below zero, or ``pool`` holds no words, or
-            ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero, or one
+        ValueError: If ``count`` is, or draws, a number below zero; or one above zero, and ``pool`` holds no
+            words, or ``word_range`` or ``sentence_range`` draws a number that leaves no words (zero, or one
             negative).
 
     .. versionchanged:: 1.2.0

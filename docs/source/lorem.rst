@@ -17,8 +17,8 @@ join yield without end.
 Call Flow
 ---------
 
-Each arrow runs from a function to the one it calls, and each box links to its API
-entry:
+Each arrow runs from a function to the one it calls, or to the word pool it draws
+from, and each box links to its API entry:
 
 .. mermaid::
 
@@ -34,7 +34,7 @@ entry:
        P["paragraph()"] --> LP
        LP --> LS
        LS --> LW
-       LW --> POOL["LoremGenerator.pool"]
+       LW --> POOL["word pool"]
 
        click GW href "#lorem.get_word"
        click GS href "#lorem.get_sentence"
