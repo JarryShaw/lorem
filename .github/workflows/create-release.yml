@@ -10,14 +10,14 @@ name: Create Release
 #   Where `main` has moved on, the newer commit's own Unit Tests run starts
 #   this workflow again.
 # * On a `workflow_run`, a `v<version>` tagged at any commit is a release done,
-#   so the gate and every job after it skip, and a push leaving `__version__`
-#   alone asks for no approval.
+#   so the gate, `conda-dry-run` and every publisher skip, and no approval is
+#   asked.
 # * `version_check` refuses a dispatch on any other ref, and one whose tag names
 #   another commit. A dispatch whose tag names its own commit runs as that
 #   tag's push would.
 # * The release App's token, which `github` spends, starts a run with the tag
 #   it creates. The run that created it releases that commit, so on that push
-#   the gate and every job after it skip.
+#   the gate, `conda-dry-run` and every publisher skip.
 # * `github`'s approval in `github-release`, the one environment with a
 #   reviewer, gates the release: `tag`, `pypi` and the conda jobs need it, and
 #   none calls a status-check function in its `if:`, so each runs only once the

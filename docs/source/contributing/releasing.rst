@@ -81,9 +81,13 @@ A final release runs these steps in order (:issue:`130`):
 
    **The release freeze** holds ``main`` from the bump until the release has started:
    nothing else lands on it, so the release ships the commit the docs sweep checked.
-   If the bump leaves ``main`` red, its fix goes straight to it where it is
-   :ref:`a direct change <maintenance-direct-changes>` and through a pull request
-   otherwise, and the freeze restarts from that fix.
+   If the bump leaves ``main`` red, reject the approval its run asks for, if it asks
+   for one, since the next run on ``main`` waits behind it. The fix goes straight to
+   ``main`` where it is :ref:`a direct change <maintenance-direct-changes>` and
+   through a pull request otherwise, and the freeze restarts from that fix. Where the
+   commit is not at fault for a failed test gate or dry run, re-run that run's failed
+   jobs, which test the same commit, and reject the approval a later commit's run
+   asks for meanwhile, since an ended run does not hold it back.
 #. **At a minor or major release, the line's milestone closes once the release is
    published.**
 #. **At a patch release,** ``PATCH_PLANNED`` **turns off once the release is

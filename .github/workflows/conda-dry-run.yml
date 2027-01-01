@@ -5,19 +5,20 @@ name: Conda Dry Run
 # `github` needs, so the release's approval is requested only once it passes
 # (#203). Its jobs are Create Release's `python-versions`, `version_check`,
 # `conda-build` and `conda-test`, less the steps checking the release tags,
-# which name no commit before the release, and less the jobs no dry run has:
-# the release test gate, `github`'s approval and `tag`. Its artifact is named
-# `conda-dry-run-package-<attempt>`, as a called workflow uploads into its
-# caller's run, where Create Release's conda jobs upload and read
+# which name no commit before the release, and the output they write, less
+# `python-versions`' filter of a `workflow_run`, and less the jobs no dry run
+# has: the release test gate, `github`'s approval and `tag`. Its artifact is
+# named `conda-dry-run-package-<attempt>`, as a called workflow uploads into
+# its caller's run, where Create Release's conda jobs upload and read
 # `conda-package-<attempt>`.
 # tests/project/test_ci_conda_dry_run.py holds each job to Create Release's, so
-# an edit to one goes in both, and an `if:` on a job or step in neither but the
-# checkout's second attempt, which runs only when the first fails. Nothing, in
-# a step or outside one, tags, pushes, uploads to an index or a release, posts
-# or refers to a secret or the job's token (by name, by index or whole), no job
-# names an environment or passes on secrets, and each only reads. The
-# checkouts and setup-python read the token through their default inputs,
-# under `contents: read`.
+# an edit to one goes in both, and an `if:` on a job or step in neither but
+# that filter and the checkout's second attempt, which runs only when the first
+# fails. Nothing, in a step or outside one, tags, pushes, uploads to an index
+# or a release, posts or refers to a secret or the job's token (by name, by
+# index or whole), no job names an environment or passes on secrets, and each
+# only reads. The checkouts and setup-python read the token through their
+# default inputs, under `contents: read`.
 on:
   # A pull request into any branch, a stacked one's included, that changes a
   # file the jobs read: the recipe, the license file it names, pyproject.toml,

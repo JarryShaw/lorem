@@ -5,7 +5,7 @@ GitHub Actions Workflows
 
    The workflows under :file:`.github/workflows/` trigger each other, and no single
    ``on:`` block shows what another workflow's completion starts. This page is the
-   repository-wide picture; the release pipeline, job by job, is on
+   repository-wide picture; the release process, step by step, is on
    :doc:`releasing`. Each workflow's header comment, and the docstring of the
    :file:`util/` script it runs, is the authority on its details. lorem's CI is
    ported from DictDumper's (:issue:`137`).
@@ -629,13 +629,13 @@ Create Release
 **Create Release** publishes a release from a ``v*`` tag push, from Unit Tests passing
 on a push to ``main``, or from a dispatch on ``main`` (:issue:`138`). Off a tag push
 its ``github`` job creates the ``v*`` tag at the run's commit once approved, and a
-``workflow_run`` releases only an untagged version, so a push leaving
-``__version__`` alone skips the gate and asks for no approval; the pipeline, job by
-job, is on :doc:`releasing`. Its release test gate calls Unit Tests with
-``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job calls Conda Dry Run
-(`Conda Dry Run`_), and its ``github`` job needs both, so the ``github-release``
-approval is requested only once both have passed (:issue:`203`). No job publishes
-before that approval. Every job but ``conda-test``, which
+``workflow_run`` releases only an untagged version, so a push to ``main`` whose
+``v<version>`` is tagged already skips the gate and the dry run and asks for no
+approval; the release steps are on :doc:`releasing`. Its release test gate calls
+Unit Tests with ``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job calls
+Conda Dry Run (`Conda Dry Run`_), and its ``github`` job needs both, so the
+``github-release`` approval is requested only once both have passed (:issue:`203`).
+No job publishes before that approval. Every job but ``conda-test``, which
 installs the package ``conda-build`` built, checks out ``github.sha``, and each
 publisher first checks that the tags it publishes under name that commit. ``tag``,
 declaring ``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance
