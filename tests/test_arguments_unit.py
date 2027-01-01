@@ -266,7 +266,7 @@ class TestBadInput(unittest.TestCase):
         self.assertEqual(lorem.get_word(count=True, pool=['x']), 'x')
 
     def test_an_index_count(self) -> None:
-        """A count with ``__index__`` alone counts as the :obj:`int` it gives; ``True`` is an :obj:`int` already."""
+        """A count with ``__index__`` alone counts as the :obj:`int` it gives."""
         class Index:
             def __init__(self, value: int) -> None:
                 self.value = value
@@ -281,7 +281,7 @@ class TestBadInput(unittest.TestCase):
         self.assertEqual(next(lorem.paragraph(count=Index(1), pool=['x'], **kwargs)), 'X.')
         self.assertEqual(lorem.get_word(count=Index(2), pool=['x']), 'x x')
         self.assertEqual(lorem.get_sentence(count=Index(2), comma=(0, 0), word_range=(1, 1), pool=['x']), 'X. X.')
-        self.assertEqual(lorem.get_paragraph(count=Index(2), pool=['x'], **kwargs), 'X.\nX.')
+        self.assertEqual(lorem.get_paragraph(count=Index(2), sep='\n', pool=['x'], **kwargs), 'X.\nX.')
         for func in GETTERS:
             with self.subTest(func=func.__name__):
                 self.assertEqual(func(count=Index(0), pool=[]), '')  # a zero count reads no pool
