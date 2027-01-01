@@ -136,6 +136,15 @@ class TestTheFunctionsDrawThroughTheClass(unittest.TestCase):
                     self.assertEqual(call(), marked)
                 self.assertNotEqual(call(), marked)
 
+    def test_a_generator_made_before_the_patch_draws_through_it(self) -> None:
+        """The name is looked up on the first draw, not on the call."""
+        made = {'word': lorem.word(), 'sentence': lorem.sentence(comma=(0, 0), word_range=(2, 2)),
+                'paragraph': lorem.paragraph(comma=(0, 0), word_range=(1, 1), sentence_range=(2, 2))}
+        with mock.patch.object(lorem.iterators, 'LoremGenerator', Marked):
+            for name, generator in made.items():
+                with self.subTest(name=name):
+                    self.assertEqual(next(generator), self.CALLS[name][1])
+
 
 class TestNoSelfImport(unittest.TestCase):
     """No module of :mod:`lorem` imports the package itself, only its modules, so no import cycle runs through

@@ -177,15 +177,11 @@ class TestBadInput(unittest.TestCase):
 
     def test_empty_pool(self) -> None:
         """A sized pool is refused on the call, an unsized one once drawn from, its :exc:`StopIteration` suppressed."""
-        for func in GENERATORS:
-            for pool in ([], ()):
+        for func in GENERATORS + GETTERS:
+            for pool in ([], (), set(), {}):  # sized, not only sequences
                 with self.subTest(func=func.__name__, pool=pool):
                     with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
                         func(pool=pool)
-        for func in GETTERS:
-            with self.subTest(func=func.__name__):
-                with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
-                    func(pool=[])
         with self.assertRaisesRegex(ValueError, r'^the word pool is empty$') as caught:  # unsized, once drawn from
             next(lorem.sentence(pool=iter(())))
         self.assertTrue(caught.exception.__suppress_context__)
@@ -268,6 +264,27 @@ class TestBadInput(unittest.TestCase):
                 self.assertEqual(func(count=0, sep=b''), b'')
                 self.assertEqual(func(count=0, pool=[]), '')  # a zero count reads no pool
         self.assertEqual(lorem.get_word(count=True, pool=['x']), 'x')
+
+    def test_an_index_count(self) -> None:
+        """A count with ``__index__`` alone counts as the :obj:`int` it gives; ``True`` is an :obj:`int` already."""
+        class Index:
+            def __init__(self, value: int) -> None:
+                self.value = value
+
+            def __index__(self) -> int:
+                return self.value
+
+        kwargs = {'comma': (0, 0), 'word_range': (1, 1), 'sentence_range': (1, 1)}
+        self.assertEqual(list(itertools.islice(lorem.word(count=Index(2), pool=['x']), 3)), ['x'] * 3)
+        self.assertEqual(list(lorem.word(count=Index(0), pool=['x'])), [])
+        self.assertEqual(next(lorem.sentence(count=Index(1), comma=(0, 0), word_range=(1, 1), pool=['x'])), 'X.')
+        self.assertEqual(next(lorem.paragraph(count=Index(1), pool=['x'], **kwargs)), 'X.')
+        self.assertEqual(lorem.get_word(count=Index(2), pool=['x']), 'x x')
+        self.assertEqual(lorem.get_sentence(count=Index(2), comma=(0, 0), word_range=(1, 1), pool=['x']), 'X. X.')
+        self.assertEqual(lorem.get_paragraph(count=Index(2), pool=['x'], **kwargs), 'X.\nX.')
+        for func in GETTERS:
+            with self.subTest(func=func.__name__):
+                self.assertEqual(func(count=Index(0), pool=[]), '')  # a zero count reads no pool
 
 
 if __name__ == '__main__':

@@ -184,6 +184,10 @@ DISPATCH = {'LOREM_EVENT_NAME': 'workflow_dispatch', 'LOREM_REF': 'refs/heads/ma
 #: version is tagged.
 RUN = {'LOREM_EVENT_NAME': 'workflow_run', 'LOREM_REF': 'refs/heads/main'}
 FIRST = dict(RUN, LOREM_SKIP_TAGGED='true')
+#: release_tags.py's ``::error`` for a ``{tag}`` that names ``{tagged}``, not the run's commit ``{run}``.
+ELSEWHERE = ("::error title={tag} is not this run's commit::{tag} resolves to '{tagged}', not {run}, the commit this "
+             "run was created for. Every file of a release comes from its tag's commit, so this run publishes nothing "
+             'under it; release from the run that tag started.')
 
 
 @unittest.skipIf(shutil.which('git') is None, 'git not found on PATH')
@@ -245,8 +249,8 @@ class TestReleaseTags(Scratch):
             with self.subTest(tags=tags):
                 result = self.tags('check', LOREM_TAGS=tags)
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("::error title={0} is not this run's commit::{0} resolves to '{1}', not {2}".format(
-                    refused, resolved, self.run_sha), result.stdout)
+                self.assertEqual(result.stdout.splitlines()[-1],
+                                 ELSEWHERE.format(tag=refused, tagged=resolved, run=self.run_sha))
 
     def test_check_follows_a_tag_moved_on_origin(self):
         """A local tag that ``origin`` has since moved is fetched over, as a moved release tag is."""
@@ -417,11 +421,14 @@ class TestReleaseTags(Scratch):
         before = self.remote_refs()
         result = self.tags('conda', LOREM_VERSION='1.0.0')
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn('::notice title=conda-1.0.0+0 already tagged::', result.stdout)
+        self.assertEqual(result.stdout.splitlines()[-1], '::notice title=conda-1.0.0+0 already tagged::conda-1.0.0+0 '
+                                                         'already names {}; nothing to tag.'.format(self.run_sha))
         self.assertEqual(self.remote_refs(), before)
 
     def test_conda_never_moves_a_tag_or_tags_another_release(self):
-        for tagged in ({'v1.0.0': 'first'}, {'v1.0.0': 'run', 'conda-1.0.0+0': 'first'}):
+        moved = ("::error title=conda-1.0.0+0 is not this run's commit::conda-1.0.0+0 already names {tagged}, not "
+                 '{run}. A pushed tag is never moved.')
+        for tagged, error in (({'v1.0.0': 'first'}, ELSEWHERE), ({'v1.0.0': 'run', 'conda-1.0.0+0': 'first'}, moved)):
             with self.subTest(tagged=tagged):
                 self.setUp()
                 for tag, which in tagged.items():
@@ -429,7 +436,8 @@ class TestReleaseTags(Scratch):
                 before = self.remote_refs()
                 result = self.tags('conda', LOREM_VERSION='1.0.0')
                 self.assertEqual(result.returncode, 1, result.stdout)
-                self.assertIn('::error title=', result.stdout)
+                self.assertEqual(result.stdout.splitlines()[-1],
+                                 error.format(tag='v1.0.0', tagged=self.first, run=self.run_sha))
                 self.assertEqual(self.remote_refs(), before)
 
     def test_conda_pushes_its_tag_alone_and_unforced(self):
@@ -1073,8 +1081,9 @@ class TestReleaseStatus(Scratch):
 
     def test_the_complete_notice_names_every_job(self):
         result = self.status()
-        self.assertIn('github=success tag=success pypi=success conda-build=success conda-test=success conda=success',
-                      result.stdout)
+        self.assertEqual(result.stdout, '::notice title=Release complete::lorem 1.4.0 is released: github=success '
+                                        'tag=success pypi=success conda-build=success conda-test=success '
+                                        'conda=success.\n')
 
     def test_the_apps_push_and_a_refused_dispatch_say_why(self):
         result = self.status(APP_PUSH, SKIPPED)
@@ -1087,6 +1096,15 @@ class TestReleaseStatus(Scratch):
                                         'refs/heads/main alone, so version_check refused it and nothing was '
                                         'released. Dispatch it on main.\n')
 
+    def test_a_release_blocked_before_the_publishers_says_why(self):
+        result = self.status({'LOREM_VERSION_CHECK': 'failure'}, UNGATED, SKIPPED)
+        self.assertEqual(result.stdout, "::warning title=Release blocked before it could start::version_check "
+                                        "concluded 'failure', so neither the release test gate nor any release job "
+                                        'ran. Its log says why, a tag not named after __version__ included.\n')
+        result = self.status({'LOREM_UNIT_TESTS': 'failure'}, SKIPPED)
+        self.assertEqual(result.stdout, "::warning title=Release blocked by the test gate::the release test gate "
+                                        "concluded 'failure', so no release job ran for 1.4.0.\n")
+
     def test_a_conda_dry_run_that_did_not_complete_says_so(self):
         result = self.status({'LOREM_CONDA_DRY_RUN': 'failure'}, SKIPPED)
         self.assertEqual(result.stdout, "::warning title=Release blocked by the conda dry run::the conda dry run "
@@ -1095,14 +1113,22 @@ class TestReleaseStatus(Scratch):
     def test_a_skip_without_a_cause_names_the_gate_and_the_dry_run(self):
         result = self.status({'LOREM_CONDA_DRY_RUN': 'skipped'}, SKIPPED)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("with the gate 'success' and the conda dry run 'skipped': a release job skipped though nothing "
-                      'before it failed.', result.stdout)
+        self.assertEqual(result.stdout, '::error title=Release skipped without a cause::github=skipped tag=skipped '
+                                        'pypi=skipped conda-build=skipped conda-test=skipped conda=skipped for 1.4.0, '
+                                        "with the gate 'success' and the conda dry run 'skipped': a release job "
+                                        "skipped though nothing before it failed. Check the jobs' needs and if: "
+                                        'conditions.\n')
 
     def test_a_tagged_workflow_run_says_why(self):
         result = self.status(TAGGED, SKIPPED)
         self.assertEqual(result.stdout, '::notice title=Nothing to release::v1.4.0 is tagged already, so its release '
                                         'is done and the gate, the conda dry run and every publisher skipped on '
                                         'purpose. A version bump on main releases the next.\n')
+
+    def test_a_development_release_says_why(self):
+        result = self.status({'LOREM_DEV_RELEASE': 'true'}, UNGATED, SKIPPED)
+        self.assertEqual(result.stdout, '::notice title=Nothing to release::1.4.0 is a development release (.devN), '
+                                        'so the gate, the conda dry run and every publisher skipped on purpose.\n')
 
     def test_an_unset_variable_is_unbound(self):
         for name in COMPLETE:
