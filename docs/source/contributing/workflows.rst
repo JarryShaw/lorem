@@ -627,23 +627,23 @@ Create Release
 --------------
 
 **Create Release** publishes a release from a ``v*`` tag push, from Unit Tests passing
-on a push to ``main``, or from a dispatch on ``main`` (:issue:`138`). Off a tag push
-its ``github`` job creates the ``v*`` tag at the run's commit once approved, and a
-``workflow_run`` releases only an untagged version, so a push to ``main`` whose
-``v<version>`` is tagged already skips the gate and the dry run and asks for no
-approval; the release steps are on :doc:`releasing`. Its release test gate calls
-Unit Tests with ``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job calls
-Conda Dry Run (`Conda Dry Run`_), and its ``github`` job needs both, so the
-``github-release`` approval is requested only once both have passed (:issue:`203`).
-No job publishes before that approval. Every job but ``conda-test``, which
-installs the package ``conda-build`` built, checks out ``github.sha``, and each
-publisher first checks that the tags it publishes under name that commit. ``tag``,
-declaring ``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance
-deploy key, and no job pushes a branch. ``pypi`` declares ``pypi``, which PyPI's
-trusted publisher matches, and ``conda`` declares ``anaconda``. Spending the release
-App's token, ``github``'s release fires ``release``, which Project Status on Release
-listens for. One run per tag, or on ``main`` for a dispatch or a ``workflow_run`` that
-goes ahead, runs at a time, and none is cancelled in progress.
+on a push to ``main``, or from a dispatch on ``main`` (:issue:`138`). On a dispatch or
+a ``workflow_run`` its ``github`` job creates a missing ``v*`` tag at the run's commit
+once approved, and a ``workflow_run`` releases only an untagged version, so a push to
+``main`` whose ``v<version>`` is tagged already skips the gate and the dry run and
+asks for no approval; the release steps are on :doc:`releasing`. Its release test gate
+calls Unit Tests with ``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job
+calls Conda Dry Run (`Conda Dry Run`_), and its ``github`` job needs both, so the
+``github-release`` approval is requested only once both have passed (:issue:`203`). No
+job publishes before that approval. Every job but ``conda-test``, which installs the
+package ``conda-build`` built, checks out ``github.sha``, and each publisher first
+checks that the tags it publishes under name that commit. ``tag``, declaring
+``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance deploy key,
+and no job pushes a branch. ``pypi`` declares ``pypi``, which PyPI's trusted publisher
+matches, and ``conda`` declares ``anaconda``. Spending the release App's token,
+``github``'s release fires ``release``, which Project Status on Release listens for.
+One run per tag, or on ``main`` for a dispatch or a ``workflow_run`` that goes ahead,
+runs at a time, and none is cancelled in progress.
 
 Conda Dry Run
 -------------

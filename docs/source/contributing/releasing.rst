@@ -15,8 +15,9 @@ Release Process
    the release, started by the bump's push once it passes Unit Tests on ``main``, by a
    pushed ``v<version>`` tag, or by a dispatch on ``main``. Every publisher waits for
    a reviewer of the ``github-release`` environment to approve the run, which Create
-   Release asks for only once its test gate and its Conda Dry Run have passed. Off a
-   tag push the approved run creates the ``v<version>`` tag at the commit it releases.
+   Release asks for only once its test gate and its Conda Dry Run have passed. On a
+   dispatch or a ``workflow_run`` the approved run creates a missing ``v<version>``
+   tag at the commit it releases.
 
 .. _release-lines:
 
@@ -233,12 +234,12 @@ Versions', Issue and PR Kinds' and Sync Develop's ``pr`` and Stable Branch's
    the trailer alone while it is unset; and by which Create Release releases nothing
    on the push of a ``v*`` tag the App creates.
 #. The release App as a bypass actor of the *release tags* ruleset, an entry of its
-   own: off a tag push, ``github`` creates the ``v*`` tag with the App's token, and
-   the ruleset leaves creating one to its bypass actors. Another App on that list,
-   the agent App included, does not stand in for it, nor does the ``GITHUB_TOKEN``
-   fallback; a run on a tag push creates no tag. The App is the *stable* ruleset's
-   only bypass actor too, as ``mirror`` moves ``stable`` with its token
-   (:doc:`workflows`).
+   own: on a dispatch or a ``workflow_run``, ``github`` creates the ``v*`` tag with
+   the App's token, and the ruleset leaves creating one to its bypass actors. Another
+   App on that list, the agent App included, does not stand in for it, nor does the
+   ``GITHUB_TOKEN`` fallback; a run on a tag push creates no tag. The App is the
+   *stable* ruleset's only bypass actor too, as ``mirror`` moves ``stable`` with its
+   token (:doc:`workflows`).
 #. The App's private key as the ``RELEASE_APP_PRIVATE_KEY`` secret of each
    environment below, the same value in each, since an environment's secrets reach
    only the jobs naming it:
@@ -290,11 +291,12 @@ Settings no test can check, which Create Release's header comment repeats:
 *  **Create each environment before the first tag**, ``github-release`` with its
    required reviewer: an ``environment:`` naming one that does not exist creates
    it with no protection rules, and its job runs unapproved.
-*  **Leave each one's** *Deployment branches and tags* **at** *No restriction*:
-   these jobs run on the ``v*`` tag, and on ``main`` off a tag push, and a policy not
-   listing it fails the job rather than holding it for approval. ``conda-tag`` keeps
-   it too, though Sync Develop's ``merge`` names it on ``main`` alone: the
-   ``main``-only policy ``release-app`` has (`The Release App`_) would fail ``tag``.
+*  **Leave each one's** *Deployment branches and tags* **at** *No restriction*: these
+   jobs run on the ``v*`` tag, and on ``main`` for a dispatch or a ``workflow_run``,
+   and a policy not listing it fails the job rather than holding it for approval.
+   ``conda-tag`` keeps it too, though Sync Develop's ``merge`` names it on ``main``
+   alone: the ``main``-only policy ``release-app`` has (`The Release App`_) would fail
+   ``tag``.
 
 .. _documentation-hosting:
 

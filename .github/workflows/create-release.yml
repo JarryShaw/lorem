@@ -1,9 +1,9 @@
 name: Create Release
 
-# The gated release pipeline (#138), on the release App. Three starts:
-# a pushed `v*` tag; Unit Tests passing on a push to `main`; and a dispatch on
-# `main`. The last two start untagged, so `github` creates the `v*` tag at the
-# run's commit once approved.
+# The gated release pipeline (#138), on the release App. It starts from a
+# pushed `v*` tag, from Unit Tests passing on a push to `main`, or from a
+# dispatch on `main`. A `workflow_run` and a dispatch start untagged, so
+# `github` creates the `v*` tag at the run's commit once approved.
 #
 # * A `workflow_run` goes ahead only for a green push run of `main` that tested
 #   `github.sha`, main's tip when the event was raised; any other skips at once.
@@ -42,11 +42,12 @@ name: Create Release
 #   protection rules, and its job runs unapproved, so create each before the
 #   first tag, `github-release` with its required reviewer.
 # * Leave each one's "Deployment branches and tags" at "No restriction": these
-#   jobs run on the `v*` tag, and on `main` off a tag push, and a policy not
-#   listing it fails the job rather than holding it for approval. `conda-tag`
-#   runs on `main` too, for Sync Develop's `merge`.
+#   jobs run on the `v*` tag, and on `main` for a dispatch or a `workflow_run`,
+#   and a policy not listing it fails the job rather than holding it for
+#   approval. `conda-tag` runs on `main` too, for Sync Develop's `merge`.
 # * The "release tags" ruleset leaves creating a `v*` tag to its bypass actors,
-#   so off a tag push `github` creates the tag only where the release App is one.
+#   so for a dispatch or a `workflow_run`, `github` creates the tag only where
+#   the release App is one.
 on:
   push:
     tags:
@@ -83,8 +84,8 @@ jobs:
   # `compatibility-supported` lists, from .github/python-versions.toml.
   #
   # Its `if:` skips the run at once for a `workflow_run` but a green push run of
-  # `main` that tested `github.sha`, which every job checks out: each job needs
-  # this one, and `release_status` repeats the `if:`.
+  # `main` that tested `github.sha`, the commit every checkout takes: each job
+  # needs this one, and `release_status` repeats the `if:`.
   python-versions:
     name: Read the Python versions
     if: >-
@@ -248,8 +249,8 @@ jobs:
           persist-credentials: false
 
       # Before the release exists: `action-gh-release` reuses a tag wherever it
-      # names, so a tag moved since `version_check` is refused here, and off a
-      # tag push one pushed elsewhere since.
+      # names, so a tag moved since `version_check` is refused here, and, for a
+      # dispatch or a `workflow_run`, one pushed elsewhere since.
       - name: Check the release tags name this run's commit
         env:
           LOREM_TAGS: v${{ needs.version_check.outputs.LOREM_VERSION }}
@@ -304,14 +305,15 @@ jobs:
           name: python-lorem v${{ needs.version_check.outputs.LOREM_VERSION }}
           prerelease: ${{ needs.version_check.outputs.LOREM_PRERELEASE }}
           tag_name: v${{ needs.version_check.outputs.LOREM_VERSION }}
-          # Off a tag push this creates a missing tag, at the run's commit, not
-          # at whatever `main` is by approval. On a tag push it is `''`, unset:
-          # the tag exists, and GitHub's workflow-file rule checks a given target.
+          # For a dispatch or a `workflow_run` this creates a missing tag, at
+          # the run's commit, not at whatever `main` is by approval. On a tag
+          # push it is `''`, unset: the tag exists, and GitHub's workflow-file
+          # rule checks a given target.
           target_commitish: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run') && github.sha || '' }}
           token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
 
-      # The tag this run's release created, off a tag push, before any job
-      # publishes under it.
+      # The tag this run's release created, for a dispatch or a `workflow_run`,
+      # before any job publishes under it.
       - name: Check the created tag names this run's commit
         if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}
         env:
@@ -320,9 +322,9 @@ jobs:
         run: python3 util/release_tags.py check
 
       # A final release is created as a draft and published in the same step,
-      # and a re-run reuses a leftover draft, so the fix names it. Off a tag
-      # push the release also creates the tag, which the "release tags" ruleset
-      # can refuse.
+      # and a re-run reuses a leftover draft, so the fix names it. For a
+      # dispatch or a `workflow_run` the release also creates the tag, which the
+      # "release tags" ruleset can refuse.
       - name: Explain a refused release
         if: ${{ failure() && steps.create_release.outcome == 'failure' }}
         env:
