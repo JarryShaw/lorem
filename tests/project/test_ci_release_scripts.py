@@ -329,11 +329,26 @@ class TestReleaseTags(Scratch):
         self.assertNotIn('refs/tags/v1.0.1', self.remote_refs())
 
     def test_a_workflow_run_reads_each_tag_it_is_given(self):
-        """A tag that exists, at any commit, outputs ``LOREM_TAG_EXISTS=true`` after one that does not."""
+        """A tag that exists, at any commit, outputs ``LOREM_TAG_EXISTS=true`` before or after one that does not."""
         self.tag_origin('v1.0.0', self.first)
-        result = self.tags('check', LOREM_TAGS='v1.0.1 v1.0.0', **FIRST)
+        for tags in ('v1.0.1 v1.0.0', 'v1.0.0 v1.0.1'):
+            with self.subTest(tags=tags):
+                remove(self.output)
+                result = self.tags('check', LOREM_TAGS=tags, **FIRST)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(outputs(self.output), {'LOREM_TAG_EXISTS': 'true'})
+
+    def test_a_workflow_run_names_the_first_released_tag(self):
+        """With both tags it is given released, each at its own commit, the notice names the first and its commit."""
+        self.tag_origin('v1.0.0', self.first)
+        self.tag_origin('v1.0.1', self.run_sha)
+        result = self.tags('check', LOREM_TAGS='v1.0.0 v1.0.1', **FIRST)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(outputs(self.output), {'LOREM_TAG_EXISTS': 'true'})
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), 1, result.stdout)
+        self.assertTrue(lines[0].startswith('::notice title=v1.0.0 is released already::v1.0.0 already names '
+                                            '{}, '.format(self.first)), result.stdout)
 
     def test_a_workflow_run_that_cannot_read_origin_fails_and_outputs_nothing(self):
         """A tag it cannot see may exist, so a failed read is never taken for an untagged version, which would ask
