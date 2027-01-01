@@ -51,7 +51,7 @@ class TestSurface(unittest.TestCase):
                     if inspect.isfunction(member) or isinstance(member, property)]
         names = {member.__qualname__ for member in members}
         self.assertLessEqual(set(PUBLIC[1:]), names)
-        self.assertLessEqual({'LoremGenerator.' + name for name in ('__init__', 'pool', 'gen_word')}, names)
+        self.assertLessEqual({'LoremGenerator.' + name for name in ('__init__', '_gen_pool', 'gen_word')}, names)
         for member in members:
             with self.subTest(member=member.__qualname__):
                 hints = typing.get_type_hints(member)
