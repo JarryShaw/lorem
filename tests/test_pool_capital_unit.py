@@ -25,6 +25,21 @@ islice = itertools.islice
 #: What a :obj:`str` pool raises.
 STR_POOL = r'^pool must be an iterable of words, not a str$'
 
+#: A count of each kind refused, with the error and message it raises: not an integer, below one, below zero.
+NOT_AN_INTEGER = ('3', TypeError, r"^count must be an integer, not '3'$")
+BELOW_ONE = (0, ValueError, r'^count must be at least 1, not 0$')
+BELOW_ZERO = (-1, ValueError, r'^count must be at least 0, not -1$')
+
+#: Each callable taking ``count``, with each kind of count it refuses.
+BAD_COUNTS = {
+    'word': (lorem.word, (NOT_AN_INTEGER,)),
+    'sentence': (lorem.sentence, (NOT_AN_INTEGER, BELOW_ONE)),
+    'paragraph': (lorem.paragraph, (NOT_AN_INTEGER, BELOW_ONE)),
+    'get_word': (lorem.get_word, (NOT_AN_INTEGER, BELOW_ZERO)),
+    'get_sentence': (lorem.get_sentence, (NOT_AN_INTEGER, BELOW_ZERO)),
+    'get_paragraph': (lorem.get_paragraph, (NOT_AN_INTEGER, BELOW_ZERO)),
+}  # type: Dict[str, Tuple[Callable[..., Any], Tuple[Tuple[Any, type, str], ...]]]
+
 #: A call of each callable taking ``pool``, drawing from it where the count allows.
 POOLED = {
     'LoremGenerator': lambda **kwargs: lorem.LoremGenerator(**kwargs).gen_word(),
@@ -81,10 +96,26 @@ class TestStrPool(unittest.TestCase):
                     call()
 
     def test_a_bad_count_raises_first(self) -> None:
-        with self.assertRaisesRegex(ValueError, r'^count must be at least 1, not 0$'):
-            lorem.sentence(count=0, pool='ab')
-        with self.assertRaisesRegex(TypeError, r'^count must be an integer'):
-            lorem.word(count='3', pool='ab')
+        """Each callable checks its arguments in parameter order, so a bad ``count`` raises before a :obj:`str` pool."""
+        for name, (func, counts) in BAD_COUNTS.items():
+            for count, error, message in counts:
+                with self.subTest(name=name, count=count):
+                    with self.assertRaisesRegex(error, message):
+                        func(count=count, pool='ab')
+
+    def test_a_bad_range_raises_first(self) -> None:
+        """A ``word_range`` or ``sentence_range`` whose low bound is below 1 raises before a :obj:`str` pool too."""
+        calls = (
+            ('sentence', lorem.sentence, ('word_range',)),
+            ('paragraph', lorem.paragraph, ('word_range', 'sentence_range')),
+            ('get_sentence', lorem.get_sentence, ('word_range',)),
+            ('get_paragraph', lorem.get_paragraph, ('word_range', 'sentence_range')),
+        )
+        for name, func, params in calls:
+            for param in params:
+                with self.subTest(name=name, param=param):
+                    with self.assertRaisesRegex(ValueError, r"^{}'s low bound must be at least 1".format(param)):
+                        func(pool='ab', **{param: (0, 1)})
 
     def test_its_letters_as_words(self) -> None:
         """The words a :obj:`str` gave, passed as a tuple of its letters, still draw."""
@@ -94,7 +125,8 @@ class TestStrPool(unittest.TestCase):
 
 
 class TestPrivatePool(unittest.TestCase):
-    """:class:`lorem.LoremGenerator` has no ``pool``, and draws from its own pool whatever a subclass names so."""
+    """:class:`lorem.LoremGenerator` has no ``pool``, and draws from its own pool, not from a ``pool`` a subclass
+    defines."""
 
     def test_no_pool(self) -> None:
         self.assertNotIn('pool', vars(lorem.LoremGenerator))

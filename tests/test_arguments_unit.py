@@ -224,8 +224,24 @@ class TestBadInput(unittest.TestCase):
                                 param, value[0])):
                             func(**{param: value})
                         self.assertEqual(random.getstate(), state)
-        with self.assertRaisesRegex(ValueError, r"^word_range's"):
-            lorem.paragraph(word_range=(0, 1), sentence_range=(0, 1))
+        for name, func in (('paragraph', lorem.paragraph), ('get_paragraph', lorem.get_paragraph),
+                           ('gen_paragraph', functools.partial(generator.gen_paragraph, comma=(0, 2)))):
+            with self.subTest(name=name, first='word_range'):
+                with self.assertRaisesRegex(ValueError, r"^word_range's"):
+                    func(word_range=(0, 1), sentence_range=(0, 1))
+
+    def test_a_bad_count_raises_before_a_range(self) -> None:
+        """``count`` comes first in parameter order, so a bad one raises before a range whose low bound is below 1."""
+        for name, func, counts in (
+                ('sentence', lorem.sentence, ((0, ValueError), ('3', TypeError))),
+                ('paragraph', lorem.paragraph, ((0, ValueError), ('3', TypeError))),
+                ('get_sentence', lorem.get_sentence, ((-1, ValueError), ('3', TypeError))),
+                ('get_paragraph', lorem.get_paragraph, ((-1, ValueError), ('3', TypeError)))):
+            for count, error in counts:
+                for param in ('word_range', 'sentence_range') if name.endswith('paragraph') else ('word_range',):
+                    with self.subTest(name=name, count=count, param=param):
+                        with self.assertRaisesRegex(error, r'^count must be '):
+                            func(count=count, **{param: (0, 1)})
 
     def test_range_randint_draws_from(self) -> None:
         """A range that is no pair of integers goes to :func:`random.randint` as given, which raises on the draw."""

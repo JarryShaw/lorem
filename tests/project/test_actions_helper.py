@@ -159,14 +159,11 @@ class TestStandardLibraryOnly(unittest.TestCase):
         self.source = HELPER.read_text(encoding='utf-8')
 
     def test_it_parses_at_the_floor(self) -> None:
-        """Best-effort on a newer interpreter, as ``feature_version`` is."""
+        """Best-effort on a newer interpreter, as ``feature_version`` is: from 3.12 it lets PEP 701's f-strings
+        through, which Python Compatibility's ``Compile the util scripts`` and ``test_ci_scripts`` fail on the
+        floor's own leg (#204)."""
         self.assertIn('util/_actions.py', UTIL_FLOOR_SCRIPTS)
         ast.parse(self.source, filename=str(HELPER), feature_version=UTIL_FLOOR)
-
-    def test_the_floor_is_one_the_parse_holds_it_to(self) -> None:
-        """``feature_version`` misses an f-string and an evaluated annotation below 3.7 alone, so from the floor up
-        the parse above is the whole check of the helper's syntax (#204)."""
-        self.assertGreaterEqual(UTIL_FLOOR, (3, 7))
 
     def test_it_imports_only_what_the_floor_has(self) -> None:
         extra = sorted(imported(self.source) - STDLIB)

@@ -148,8 +148,8 @@ def layout_problem(body):
 def assignment(name):
     """The literal ``conf.py`` assigns to ``name``, or ``None``, from its text alone.
 
-    ``conf.py`` is Python 3.10 syntax, so it is never parsed whole; the line
-    assigning ``name`` and the lines its bracket continues onto are.
+    Only the first line assigning ``name`` at the margin, and the lines its bracket
+    continues onto, are parsed.
 
     """
     text = CONF.read_text(encoding='utf-8')

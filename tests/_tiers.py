@@ -90,10 +90,8 @@ def _read(path):
 
 
 def _string(node):
-    """The value of the string literal ``node``, or None: an ``ast.Str`` before Python 3.8, an ``ast.Constant``
-    since."""
-    kind = type(node).__name__
-    value = getattr(node, 'value', None) if kind == 'Constant' else getattr(node, 's', None) if kind == 'Str' else None
+    """The value of the string literal ``node``, or None."""
+    value = node.value if isinstance(node, ast.Constant) else None
     return value if isinstance(value, str) else None
 
 
@@ -101,8 +99,7 @@ def _assigns_marker(node):
     """Whether the statement ``node`` assigns :data:`MARKER` by name."""
     if isinstance(node, ast.Assign):
         return any(isinstance(target, ast.Name) and target.id == MARKER for target in node.targets)
-    return (isinstance(node, getattr(ast, 'AnnAssign', ())) and isinstance(node.target, ast.Name)
-            and node.target.id == MARKER)
+    return isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == MARKER
 
 
 def _tier_by_text(where, source):

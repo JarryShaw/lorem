@@ -13,8 +13,8 @@
   complete included.
 * :class:`TestTheStandIns` checks what :meth:`Scratch.stub` writes on Windows, simulated (#171).
 
-The scripts need Python 3.8, so each test skips below it. Each repository sets git's automatic maintenance off in
-its own config. The workflow's side of each step is :mod:`tests.project.test_ci_release`'s.
+Each repository sets git's automatic maintenance off in its own config. The workflow's side of each step is
+:mod:`tests.project.test_ci_release`'s.
 
 """
 

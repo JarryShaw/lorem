@@ -11,6 +11,7 @@ signature is walked as well, so a new one taking an option by position fails her
 #: Test tier (#172): the signatures are the public contract on every interpreter, which raises the TypeError.
 __tier__ = 'ALL'
 
+import importlib.util
 import inspect
 import itertools
 import os
@@ -19,6 +20,7 @@ import re
 import unittest
 import warnings
 from typing import Any, Callable, Dict, Tuple
+from unittest import mock
 
 import lorem
 
@@ -166,6 +168,20 @@ class TestSignatures(unittest.TestCase):
 
     def test_class_signature(self) -> None:
         self.assertEqual(list(inspect.signature(lorem.LoremGenerator).parameters), ['pool', 'dupe'])
+
+    def test_the_paragraph_separator_follows_the_os(self) -> None:
+        """``get_paragraph``'s ``sep`` is :data:`os.linesep` as the module loads, which a ``'\\n'`` matches on POSIX
+        alone: a second copy of the module, loaded under a fresh name with ``'\\r\\n'`` patched in, joins with that.
+        A copy, not a reload, since the other tests hold this process's :mod:`lorem` objects."""
+        spec = importlib.util.spec_from_file_location('lorem_linesep_copy', lorem.__file__)
+        self.assertIsNotNone(spec)
+        second = importlib.util.module_from_spec(spec)
+        with mock.patch('os.linesep', '\r\n'):
+            spec.loader.exec_module(second)
+        self.assertEqual(inspect.signature(second.get_paragraph).parameters['sep'].default, '\r\n')
+        text = second.get_paragraph(count=2)
+        self.assertEqual(len(text.split('\r\n')), 2, text)
+        self.assertNotIn('\n', text.replace('\r\n', ''))
 
 
 class TestEveryPublicCallable(unittest.TestCase):

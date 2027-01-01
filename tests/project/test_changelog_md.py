@@ -4,11 +4,12 @@
 Each conversion rule has a test asserting both that the Markdown form arrived and
 that the reStructuredText form is gone, since a rule firing in the wrong place and
 one not firing at all both leave markup in the generated file. Others pin which
-entry is newest (the toctree's first line, not a version sort), the role tables, the
-residual guard and the entry line each complaint cites, ``--check``, which is
-worthless if it cannot fail, the changelog pages themselves, what the source
-distribution ships of them, and the trailer's URL against the package metadata's
-changelog URL and the README's release-notes link.
+entry is newest (the toctree's first line, not a version sort, so the committed
+toctree is held to descending version order), the role tables, the residual guard
+and the entry line each complaint cites, ``--check``, which is worthless if it cannot
+fail, the changelog pages themselves, what the source distribution ships of them,
+and the trailer's URL against the package metadata's changelog URL and the README's
+release-notes link.
 
 Most tests build their own changelog tree in a temporary directory, so they pass on
 a source distribution, which ships the changelog pages and no other file of
@@ -858,6 +859,13 @@ class RepositoryStateTests(unittest.TestCase):
         for entry in self.toctree:
             with self.subTest(entry=entry):
                 self.assertRegex(entry, r'\Achangelog/\d+\.\d+\.\d+\Z', 'a pre- or post-release gets no page')
+
+    def test_the_toctree_lists_the_newest_release_first(self):
+        """In descending version order, as ``CHANGELOG.md``, and so the release body, is the first entry's."""
+        versions = [tuple(map(int, match.groups())) for entry in self.toctree
+                    for match in [re.fullmatch(r'changelog/(\d+)\.(\d+)\.(\d+)', entry)] if match is not None]
+        self.assertTrue(versions)
+        self.assertEqual(versions, sorted(set(versions), reverse=True), 'list each release once, the newest first')
 
     def test_the_summary_tracks_each_pages_own_title(self):
         summary = SUMMARY.findall(self.index.read_text(encoding='utf-8'))
