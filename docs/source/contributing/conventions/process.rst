@@ -12,11 +12,17 @@ the original wording.
 Supported Pythons
 ~~~~~~~~~~~~~~~~~
 
-**lorem requires Python 3.11 or later**, ``requires-python = ">=3.11"`` in
-:file:`pyproject.toml`, so its code keeps no shim for an older Python. **Dropping the
-end-of-life Pythons is a major release's change**: 1.x kept a 3.5 floor, with its
-shims, for lorem's public dependants (:issue:`130`), and 2.0.0 raised it
-(:issue:`185`).
+**lorem requires Python 3.7 or later**, ``requires-python = ">=3.7"`` in
+:file:`pyproject.toml`: the lowest its grammar allows, as ``from __future__ import
+annotations`` needs 3.7 (:issue:`226`). **No syntax is backported to reach the
+floor**: a runtime API newer than it goes through :file:`lorem/_compat.py`, behind a
+:data:`sys.version_info` branch, as the ``typing.get_type_hints`` port does, so the
+hints resolve on every Python lorem installs on. Every annotated module imports
+``annotations`` from :mod:`__future__`. A source build needs 3.10, as setuptools 84
+does, so 3.7 to 3.9 install the wheel, and the classifiers name the blocking tier
+alone. **Dropping the end-of-life Pythons is a major release's change**: 1.x kept a
+3.5 floor, with its shims, for lorem's public dependants (:issue:`130`), and 2.0.0
+raises it (:issue:`185`).
 
 CI runs the Pythons lorem supports in two tiers, as PyPCAPKit's ``main`` does
 (:issue:`130`, :issue:`132`):
@@ -25,10 +31,10 @@ CI runs the Pythons lorem supports in two tiers, as PyPCAPKit's ``main`` does
    holds the Pythons that are not end-of-life, CPython 3.11 to 3.15 and PyPy 3.12. A
    failure there fails the run.
 *  **The KTLO tier**, *keep the lights on*, runs the end-of-life Pythons,
-   PyPy 3.11. They are still built and tested, but never block, so a failure there
-   marks neither a commit nor a pull request red. So the suite stays plain
-   :mod:`unittest`, and its ``ALL`` tier runs on 3.11 (:ref:`test-tiers`,
-   :ref:`test-coverage`).
+   CPython 3.7 to 3.10 and PyPy 3.8 to 3.11. They are still built and tested, but
+   never block, so a failure there marks neither a commit nor a pull request red. So
+   the suite stays plain :mod:`unittest`, and its ``ALL`` tier runs on 3.7
+   (:ref:`test-tiers`, :ref:`test-coverage`).
 
 **An end-of-life Python at or above the floor stays a KTLO leg until 3.0.0**, and
 the floor stays where it is. A leg leaves earlier only once setup-python can no

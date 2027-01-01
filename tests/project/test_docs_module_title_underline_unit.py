@@ -18,6 +18,8 @@ PyPCAPKit's.
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): reads the repository's modules as text, a question about the tree.
 __tier__ = 'LATEST'
 

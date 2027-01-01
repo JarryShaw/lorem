@@ -2,8 +2,8 @@
 """The util/ scripts the workflows of #137 run, on what each one decides.
 
 util/_actions.py and util/leg_summary.py run on a KTLO leg's own interpreter, so
-their tests run on every leg, as each other script's do while every leg runs
-the Python they keep to. A tree that ships no util/ skips them all.
+their tests run on every leg; each other script's skip below the oldest supported
+CPython, whose grammar it keeps to (#182). A tree that ships no util/ skips them all.
 
 """
 
@@ -15,9 +15,12 @@ import importlib.util
 import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 from unittest import mock
+
+from tests._util_floors import SUPPORTED_FLOOR
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 UTIL = os.path.join(ROOT, 'util')
@@ -32,11 +35,12 @@ def load(name):
     return module
 
 
-def needs(name):
-    """Skip :file:`util/<name>.py`'s tests where the tree ships no util/."""
+def needs(name, version=(3,)):
+    """Skip :file:`util/<name>.py`'s tests where the tree ships no util/, or this Python is older than ``version``."""
     if not os.path.isdir(UTIL):
         return unittest.skip(f'this tree ships no util/, so no util/{name}.py')
-    return lambda cls: cls
+    return unittest.skipUnless(sys.version_info >= version, 'util/{}.py keeps to Python {}'.format(
+        name, '.'.join(map(str, version))))
 
 
 @needs('_actions')
@@ -96,7 +100,7 @@ class LegSummaryTest(unittest.TestCase):
         self.assertEqual((status, out, written), (0, 'Python 3.5 (KTLO, non-blocking): no step failed.\n', ''))
 
 
-@needs('classify_changes')
+@needs('classify_changes', SUPPORTED_FLOOR)
 class ClassifyChangesTest(unittest.TestCase):
     """util/classify_changes.py: lorem/ is code, and tests/ is tests."""
 
@@ -111,7 +115,7 @@ class ClassifyChangesTest(unittest.TestCase):
                                  'pyproject.toml': 'code'})
 
 
-@needs('check_suite_report')
+@needs('check_suite_report', SUPPORTED_FLOOR)
 class CheckSuiteReportTest(unittest.TestCase):
     """util/check_suite_report.py: on a push, a KTLO leg's warning counts and a gating leg's does not."""
 
@@ -129,7 +133,7 @@ class CheckSuiteReportTest(unittest.TestCase):
         self.assertFalse(report.nonblocking('Python 3.8', {'title': 'something else'}))
 
 
-@needs('coverage_report')
+@needs('coverage_report', SUPPORTED_FLOOR)
 class CoverageReportTest(unittest.TestCase):
     """util/coverage_report.py measures the suite the coverage leg runs."""
 
@@ -141,7 +145,7 @@ class CoverageReportTest(unittest.TestCase):
             self.assertFalse(report.measures_coverage(tmp))
 
 
-@needs('sync_develop')
+@needs('sync_develop', SUPPORTED_FLOOR)
 @unittest.skipUnless(os.path.isfile(TEMPLATE), 'the sdist ships no .github/')
 class SyncDevelopTest(unittest.TestCase):
     """util/sync_develop.py fills in this repository's pull request template."""
@@ -155,7 +159,7 @@ class SyncDevelopTest(unittest.TestCase):
         self.assertIn('Merges `main` at `aaaaaaaaa` into `develop`, which lacks 3 of its commits (#137).', body)
 
 
-@needs('project_status')
+@needs('project_status', SUPPORTED_FLOOR)
 class ProjectStatusTest(unittest.TestCase):
     """util/project_status.py targets the lorem board."""
 
@@ -166,7 +170,7 @@ class ProjectStatusTest(unittest.TestCase):
         self.assertEqual(status.MILESTONE_TITLE.fullmatch('lorem v1.4').groups(), ('1', '4'))
 
 
-@needs('milestone')
+@needs('milestone', SUPPORTED_FLOOR)
 class MilestoneTest(unittest.TestCase):
     """util/milestone.py names the milestone of a version's line, from lorem/__init__.py."""
 

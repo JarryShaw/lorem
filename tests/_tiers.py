@@ -14,7 +14,7 @@ is ``ALL``, the ``load_tests`` hook of each test package loads the ``ALL`` modul
 empty, discovery runs as it would without the hook.
 
 Run as a script, it prints :func:`every_leg`, the files the Makefile's vermin targets check. Every leg runs this
-module, so it keeps to Python 3.11.
+module, so it keeps to Python 3.7.
 
 """
 
@@ -91,7 +91,10 @@ def _read(path):
 
 def _string(node):
     """The value of the string literal ``node``, or None."""
-    value = node.value if isinstance(node, ast.Constant) else None
+    if sys.version_info < (3, 8):  # 3.7 parses a string literal as ast.Str
+        value = node.s if isinstance(node, ast.Str) else None
+    else:
+        value = node.value if isinstance(node, ast.Constant) else None
     return value if isinstance(value, str) else None
 
 

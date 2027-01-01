@@ -17,10 +17,11 @@ maintainers = [
 ]
 license = "BSD-3-Clause"
 license-files = [ "LICENSE" ]
-# The floor 2.0.0 raises to (#185), whose end-of-life versions stay as KTLO legs.
-# No upper bound: a cap here is copied into the metadata of every project that
-# depends on this one.
-requires-python = ">=3.11"
+# The lowest the grammar allows, `from __future__ import annotations` needing 3.7
+# (#226); each end-of-life version from it is a KTLO leg. A source build needs
+# 3.10, as setuptools 84 does, so 3.7 to 3.9 install the wheel. No upper bound: a
+# cap here is copied into the metadata of every project that depends on this one.
+requires-python = ">=3.7"
 description = "Lorem ipsum generator."
 readme = { file = "README.md", content-type = "text/markdown" }
 keywords = [ "lorem", "loremipsum" ]

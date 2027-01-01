@@ -2,7 +2,8 @@
 """What a release ships, and the files that build and describe it (#136).
 
 * :class:`TestPyproject` -- one ``lorem`` package with ``py.typed`` and no tests, the README as the long
-  description, a classifier for each Python from 3.11, and one build floor that reads the metadata.
+  description, a floor of 3.7 with a classifier for each supported Python from 3.11, and one build floor that
+  reads the metadata.
 * :class:`TestCitation` -- :file:`CITATION.cff` names ``__version__``.
 
 """
@@ -56,7 +57,7 @@ class TestPyproject(unittest.TestCase):
             self.assertNotIn('bdist_wheel', read('setup.cfg'))
 
     def test_metadata(self):
-        self.assertEqual(self.project['requires-python'], '>=3.11')
+        self.assertEqual(self.project['requires-python'], '>=3.7')
         self.assertEqual(self.project['readme'], {'file': 'README.md', 'content-type': 'text/markdown'})
         self.assertNotIn('readme', self.project['dynamic'])
         expected = ['Programming Language :: Python :: 3.{}'.format(minor) for minor in range(11, 16)]

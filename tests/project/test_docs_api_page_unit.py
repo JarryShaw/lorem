@@ -14,6 +14,8 @@ each skips there, and a checkout without them fails.
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): reads the docs and builds a scratch Sphinx project, a question about the tree.
 __tier__ = 'LATEST'
 

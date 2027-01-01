@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The workflow files under :file:`.github/workflows/`, read for a test that runs on every leg (#172).
 
-Kept to Python 3.11, as an ``ALL`` module may import it; :mod:`tests.project.test_ci_workflows` re-exports it. PyYAML
+Kept to Python 3.7, as an ``ALL`` module may import it; :mod:`tests.project.test_ci_workflows` re-exports it. PyYAML
 is installed by ``project-tests`` and ``gate`` alone, and the sdist ships no :file:`.github/`, so a test reading a
 workflow skips without either.
 

@@ -12,11 +12,13 @@ Settled on :issue:`220`, after DictDumper's layout.
    :func:`~lorem.iterators.sentence` and :func:`~lorem.iterators.paragraph`, and
    :mod:`lorem.strings` the ``get_*`` functions. Each keeps its module as its
    ``__module__``, as DictDumper's classes do. A module holding only private helpers
-   stays private: :file:`lorem/_checks.py` holds the argument checks and
-   :file:`lorem/_pool.py` the default word pool. Modules stay flat, one per concern,
-   since ``packages = ["lorem"]`` ships no subpackage.
-*  :file:`lorem/__init__.py` **holds its docstring, the re-exports,** ``__all__``
-   **and** ``__version__`` **alone**. Its ``__all__`` is the public modules'
+   stays private: :file:`lorem/_checks.py` holds the argument checks,
+   :file:`lorem/_compat.py` the ports of what a Python newer than the floor adds
+   (:ref:`process`), and :file:`lorem/_pool.py` the default word pool. Modules stay
+   flat, one per concern, since ``packages = ["lorem"]`` ships no subpackage.
+*  :file:`lorem/__init__.py` **holds its docstring, the re-exports,** ``__all__``,
+   ``__version__`` **and the call resolving each module's hints before 3.10
+   alone** (:issue:`226`). Its ``__all__`` is the public modules'
    ``__all__``, so ``lorem.word`` is :func:`lorem.iterators.word`, and a pickle
    naming a public name on :mod:`lorem`, as 1.x wrote, still loads. ``__version__``
    stays a literal, which the packaging, the release workflows and :file:`util/` read

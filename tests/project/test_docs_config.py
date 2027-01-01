@@ -30,6 +30,8 @@ source distribution leaves out too, or without PyYAML.
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): reads docs/, pyproject.toml and Unit Tests' docs job, a question about the tree.
 __tier__ = 'LATEST'
 

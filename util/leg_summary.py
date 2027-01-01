@@ -23,6 +23,8 @@ JSON the runner writes, or the tier is unknown.
 
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os

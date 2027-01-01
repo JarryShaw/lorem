@@ -11,6 +11,8 @@ which :mod:`lorem` re-exports.
    move here from :mod:`lorem` (:issue:`220`).
 
 """
+from __future__ import annotations
+
 import itertools
 import os
 from collections.abc import Callable, Iterable

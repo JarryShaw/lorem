@@ -12,7 +12,7 @@ The Shape of the Suite
 **The suite is plain** :mod:`unittest` **and needs nothing but the standard
 library**; a check that needs a third-party package skips without it, saying why. An
 ``ALL`` module, with every helper it imports, runs on every CI leg, the KTLO tier's
-included (:ref:`test-tiers`, :ref:`process`), so it is Python 3.11 syntax. A
+included (:ref:`test-tiers`, :ref:`process`), so it is Python 3.7 syntax. A
 ``LATEST`` module runs on ``latest`` alone and may use any syntax ``latest`` parses.
 
 *  **A defect gets a test that names it**: the case cites its issue, as ``(#134)`` in

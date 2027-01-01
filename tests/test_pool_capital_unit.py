@@ -8,6 +8,8 @@ override or a patch of one is used.
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): each is a question about lorem's behaviour, which every leg answers.
 __tier__ = 'ALL'
 

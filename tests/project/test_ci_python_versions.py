@@ -14,13 +14,15 @@ Beside the tiers, ported from DictDumper's:
   workflow runs it.
 * :class:`MatrixExpansionTest` holds :func:`expand`, which the workflow tests expand
   a matrix by, to GitHub's documented examples.
-* :class:`FromTheFileTest`: each matrix, each setup-python of every workflow, and
-  the classifiers read the tier file, the KTLO legs included.
+* :class:`FromTheFileTest`: each matrix and each setup-python of every workflow read
+  the tier file, the KTLO legs included, and the classifiers its supported tier.
 * :class:`VersionsJobTest`: each ``python-versions`` job reads the tier file alone.
 * :class:`FloorTest`: the docs index names the ``requires-python`` floor, as
   :mod:`tests.project.test_readme` holds the README to.
 
 """
+
+from __future__ import annotations
 
 #: Test tier (#172): reads the tier file and drives its reader and updater, which run on one interpreter.
 __tier__ = 'LATEST'
@@ -57,9 +59,10 @@ SECTION = re.compile(r'^\[versions\.(\w+)\]$')
 
 #: The owner's ruling on #132, as #137 states it.
 SUPPORTED = {'cpython': ['3.11', '3.12', '3.13', '3.14', '3.15'], 'pypy': ['pypy3.12']}
-#: An end-of-life version at or above the floor stays KTLO until 3.0.0 (#185): PyPy's alone, so far.
-KTLO = {'cpython': [], 'pypy': ['pypy3.11']}
-PLACES: dict = {}
+#: Each end-of-life version at or above the floor, KTLO until 3.0.0 (#185, #226).
+KTLO = {'cpython': ['3.7', '3.8', '3.9', '3.10'], 'pypy': ['pypy3.8', 'pypy3.9', 'pypy3.10', 'pypy3.11']}
+#: The image each KTLO version needs, as setup-python builds it for no newer one.
+PLACES = {'3.7': {'runner': 'ubuntu-22.04'}, '3.8': {'runner': 'ubuntu-24.04'}, '3.9': {'runner': 'ubuntu-24.04'}}
 REQUIRED = ['Required checks passed', 'Compat Python 3.11', 'Compat Python 3.12', 'Compat Python 3.13',
             'Compat Python 3.14', 'Compat Python 3.15']
 #: The files holding sentences that restate the tiers (#168).
@@ -666,14 +669,14 @@ class FromTheFileTest(unittest.TestCase):
                     ('python-compatibility.yml', 'compatibility'), ('create-release.yml', 'pypi')):
             self.assertIn(job, found)
 
-    def test_the_classifiers_name_each_cpython_version_the_file_lists(self):
-        """KTLO too, as lorem keeps its floor (#132)."""
+    def test_the_classifiers_name_each_supported_cpython_version(self):
+        """The supported tier alone, as lorem claims no KTLO version (#226)."""
         import tomllib  # pylint: disable=import-outside-toplevel
         with open(os.path.join(ROOT, 'pyproject.toml'), 'rb') as file:
             project = tomllib.load(file)['project']
         found = [text.rpartition(' :: ')[2] for text in project['classifiers']
                  if re.fullmatch(r'Programming Language :: Python :: \d+\.\d+', text)]
-        self.assertEqual(found, self.cpython)
+        self.assertEqual(found, self.supported)
 
 
 @needs_tree
@@ -754,8 +757,9 @@ class UpdaterTest(unittest.TestCase):
         for path in (SECURITY, PROCESS):
             os.makedirs(os.path.dirname(os.path.join(self.tmp, path)), exist_ok=True)
             copy_checked_out(os.path.join(ROOT, path), os.path.join(self.tmp, path))
+        # The classifiers name the supported tier alone (#226).
         classifiers = ''.join('    "Programming Language :: Python :: {}",\n'.format(version)
-                              for version in KTLO['cpython'] + SUPPORTED['cpython'])
+                              for version in SUPPORTED['cpython'])
         with open(os.path.join(self.tmp, 'pyproject.toml'), 'w', encoding='utf-8', newline='') as file:
             file.write('[project]\nclassifiers = [\n' + classifiers + ']\n')
         self.root = self.up.pathlib.Path(self.tmp)
@@ -797,13 +801,15 @@ class UpdaterTest(unittest.TestCase):
         self.assertIn(['Python 3.11', 'Python 3.11 (KTLO)'], plan['renamed'])
         self.assertIn('"3.11" = { tier = "ktlo" }\n', texts[self.up.TIER_FILE])
         self.assertIn('Python Version: [e.g. 3.15, 3.14, 3.12]', texts['.github/ISSUE_TEMPLATE/bug_report.md'])
-        self.assertNotIn('pyproject.toml', texts)  # every CPython version keeps its classifier
+        # A KTLO version keeps no classifier.
+        self.assertEqual(texts['pyproject.toml'], read(self.tmp, 'pyproject.toml').replace(
+            '    "Programming Language :: Python :: 3.11",\n', ''))
         self.assertEqual(texts[SECURITY], read(ROOT, SECURITY).replace(
             'CPython 3.11 through 3.15', 'CPython 3.12 through 3.15').replace(
-            'tests PyPy 3.11', 'tests CPython 3.11 and PyPy 3.11'))
+            'CPython 3.7 through 3.10', 'CPython 3.7 through 3.11'))
         self.assertEqual(texts[PROCESS], read(ROOT, PROCESS).replace(
             'CPython 3.11 to 3.15', 'CPython 3.12 to 3.15').replace(
-            'Pythons,\n   PyPy 3.11.', 'Pythons,\n   CPython 3.11 and PyPy 3.11.'))
+            'CPython 3.7 to 3.10', 'CPython 3.7 to 3.11'))
         self.assertEqual([note for note in plan['notes'] if note['kind'] == 'manual'], [])
         self.assertEqual(plan['title'], 'ci(python): 3.11 moves to KTLO (#137)')
 

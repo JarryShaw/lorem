@@ -74,6 +74,7 @@ The :mod:`lorem` module provides two different ways for getting random paragraph
                     pool=_TEXT) -> str
 
 """
+from lorem import _checks, _compat, generator, iterators, strings
 from lorem.generator import LoremGenerator
 from lorem.iterators import paragraph, sentence, word
 from lorem.strings import get_paragraph, get_sentence, get_word
@@ -83,6 +84,9 @@ __all__ = [
     'word', 'sentence', 'paragraph',
     'get_word', 'get_sentence', 'get_paragraph',
 ]
+
+# Before 3.10, each hint typing.get_type_hints cannot evaluate, evaluated once (lorem._compat).
+_compat.resolve_annotations(_checks, _compat, generator, iterators, strings)
 
 # version string
 __version__ = '1.4.0'

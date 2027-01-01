@@ -12,6 +12,8 @@ default. :mod:`lorem` re-exports the class.
    (:issue:`220`).
 
 """
+from __future__ import annotations
+
 import random
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
@@ -27,7 +29,8 @@ _TEXT = TEXT
 
 def _capitalise(text: str) -> str:
     """Return ``text``, its first letter capitalised and the rest as given: ``IPhone`` for ``iPhone`` (:issue:`207`)."""
-    return text[:1].capitalize() + text[1:]
+    # NOTE: str.title, as str.capitalize upper-cases a first letter before 3.8, where it title-cases it.
+    return text[:1].title() + text[1:]
 
 
 class LoremGenerator:

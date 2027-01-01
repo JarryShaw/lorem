@@ -15,6 +15,8 @@ Standard library only.
 
 """
 
+from __future__ import annotations
+
 import argparse
 import html
 import json
