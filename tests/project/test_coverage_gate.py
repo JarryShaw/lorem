@@ -14,9 +14,9 @@ Ported from DictDumper#150.
 * :class:`TestTheGateInTheWorkflow`: the ``coverage`` job runs it on its own pull
   request against the merge commit's first parent, with the leg's own command.
 
-The two classes running the script need coverage, which only the coverage leg
-installs, so they skip elsewhere. The source distribution
-ships neither :file:`.coveragerc` nor :file:`.github/`, so
+The two classes running the script need coverage, which the coverage leg,
+``project-tests`` and ``gate`` install, so they skip elsewhere. The source
+distribution ships neither :file:`.coveragerc` nor :file:`.github/`, so
 :class:`TestTheConfiguredFloor` and :class:`TestTheGateInTheWorkflow` skip there,
 the second without PyYAML too.
 

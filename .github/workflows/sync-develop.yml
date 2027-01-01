@@ -68,9 +68,8 @@ jobs:
 
   # GITHUB_TOKEN only checks out; the deploy key fetches and pushes develop.
   # Naming `conda-tag` lets the key live there or at the repository. Without
-  # the key, which the release pipeline adds (#138), the job warns and syncs
-  # nothing. The merge needs develop's full history, which a 10-minute cap
-  # leaves room for.
+  # the key, the job warns and syncs nothing. The merge needs develop's full
+  # history, which a 10-minute cap leaves room for.
   merge:
     name: Merge main into develop
     needs: check
@@ -92,7 +91,7 @@ jobs:
         run: |
           echo "set=$KEY_SET" >> "$GITHUB_OUTPUT"
           if [ "$KEY_SET" != true ]; then
-            echo "::warning title=develop not synced without the deploy key::neither the conda-tag environment nor the repository has a LOREM_ACTIONS_DEPLOY_KEY secret, so main is not merged into develop. Add the key (#138)."
+            echo "::warning title=develop not synced without the deploy key::neither the conda-tag environment nor the repository has a LOREM_ACTIONS_DEPLOY_KEY secret, so main is not merged into develop. Add it to the conda-tag environment."
           fi
 
       - name: Load maintenance deploy key

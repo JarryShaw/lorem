@@ -15,7 +15,8 @@ alone:
   :data:`STDLIB` holds the standard library's alone; and each distribution
   :data:`GATED` names, where installed, brings its module.
 * :class:`TestTheJobs`: ``project-tests`` and ``gate`` install each distribution
-  :data:`GATED` names, a ``-r`` file's read line by line, and each job
+  :data:`GATED` and :data:`ELSEWHERE` name, a ``-r`` file's read line by line,
+  so a test gating on one of each runs there (#218); and each job
   :data:`ELSEWHERE` names installs its own.
 
 The source distribution does not ship :file:`.github/`, so :class:`TestTheJobs`
@@ -48,8 +49,8 @@ GATED = {
     'sphinx': 'Sphinx',
     'yaml': 'PyYAML',
 }
-#: Each module a test gates on that a job of its own installs, by that job and the distribution: coverage, which
-#: the coverage leg of ``test`` installs to measure the suite.
+#: Each module a test gates on that a job of its own installs as well as :data:`JOBS`, by that job and the
+#: distribution: coverage, which the coverage leg of ``test`` installs to measure the suite.
 ELSEWHERE = {'coverage': ('test', 'coverage')}
 #: Each module of the standard library a test gates on, which no job installs, by where it is missing.
 STDLIB = {
@@ -66,8 +67,8 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
 
 
 def literal(node):
-    """The string ``node`` spells, or :data:`None`: an ``ast.Constant``, or before 3.8 an ``ast.Str``."""
-    value = node.value if hasattr(node, 'value') else getattr(node, 's', None)
+    """The string ``node`` spells, or :data:`None`."""
+    value = node.value if isinstance(node, ast.Constant) else None
     return value if isinstance(value, str) else None
 
 
@@ -206,6 +207,13 @@ class TestTheJobs(unittest.TestCase):
         for job_id in JOBS:
             with self.subTest(job=job_id):
                 self.assertLessEqual({canonical(name) for name in GATED.values()},
+                                     requirements(install(self.jobs[job_id])))
+
+    def test_each_job_installs_every_distribution_elsewhere_names(self):
+        """#218: a test gating on a module of each table, as the coverage report's end-to-end tests do, runs here."""
+        for job_id in JOBS:
+            with self.subTest(job=job_id):
+                self.assertLessEqual({canonical(distribution) for _, distribution in ELSEWHERE.values()},
                                      requirements(install(self.jobs[job_id])))
 
     def test_each_other_job_installs_its_own(self):
