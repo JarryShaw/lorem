@@ -65,7 +65,7 @@ Deprecated
   :exc:`DeprecationWarning`; 2.0.0 gives every clause at least one word. Pass a low
   bound of 1 or more (:issue:`187`).
 
-* Reading :attr:`LoremGenerator.pool <lorem.LoremGenerator.pool>` emits a
+* Reading ``LoremGenerator.pool`` emits a
   :exc:`DeprecationWarning`; 2.0.0 makes it private (:issue:`187`).
 
 * A sentence whose first word has a capital after its first letter emits a

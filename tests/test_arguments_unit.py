@@ -178,7 +178,7 @@ class TestBadInput(unittest.TestCase):
     def test_empty_pool(self) -> None:
         """A sized pool is refused on the call, an unsized one once drawn from, its :exc:`StopIteration` suppressed."""
         for func in GENERATORS:
-            for pool in ([], (), ''):
+            for pool in ([], ()):
                 with self.subTest(func=func.__name__, pool=pool):
                     with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
                         func(pool=pool)

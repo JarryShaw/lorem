@@ -80,7 +80,7 @@ LINK = re.compile(r'^(?:href\s+)?"(?P<target>[^"]*)"(?:\s+"[^"]*")?(?:\s+_(?:sel
 #: line, and the exclusions it reads.
 DEFAULTS = frozenset({'member-order', 'show-inheritance', 'exclude-members'})
 #: The members :file:`docs/source/lorem.rst` links through ``LoremGenerator``'s ``:members:``.
-LOREM_MEMBERS = frozenset({'gen_paragraph', 'gen_sentence', 'gen_word', 'pool'})
+LOREM_MEMBERS = frozenset({'gen_paragraph', 'gen_sentence', 'gen_word'})
 
 
 def docs() -> None:

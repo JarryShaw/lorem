@@ -51,7 +51,7 @@ from, and each box links to its API entry:
        click LW href "#lorem.LoremGenerator.gen_word"
        click LS href "#lorem.LoremGenerator.gen_sentence"
        click LP href "#lorem.LoremGenerator.gen_paragraph"
-       click POOL href "#lorem.LoremGenerator.pool"
+       click POOL href "#lorem.LoremGenerator"
 
 Get Random Words
 ----------------
