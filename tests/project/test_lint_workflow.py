@@ -2,10 +2,11 @@
 """#165: Lint runs the linters through the Makefile, and actionlint, which blocks.
 
 * :class:`TestTheWorkflow` -- Lint runs on pull requests, weekly and on dispatch, in one job named ``Lint``, the
-  context the ``develop`` ruleset requires, on ``latest``.
+  context both rulesets require, on ``latest``.
 * :class:`TestTheLinters` -- bandit, mypy, vermin and pylint are advisory, and pycodestyle blocks below them. Each
-  runs its Makefile target with ``RUN=`` and exits with its status, run with a stand-in ``make``. pylint and vermin
-  lint for the ``requires-python`` floor, pycodestyle and pylint read one line length, and Unit Tests runs no linter.
+  runs its Makefile target with ``RUN=`` and exits with its status, run with a stand-in ``make``. pylint, mypy and
+  vermin lint for the ``requires-python`` floor, pycodestyle and pylint read one line length, and Unit Tests runs no
+  linter.
 * :class:`TestActionlint` -- one release, pinned by version and checksum, verified before it runs: run with a
   stand-in ``curl`` and ``tar``, a download failing the checksum fails the step before it unpacks. It blocks, lints
   every workflow, and no finding skips a step after it. Each ``-ignore`` hides one false positive, and only while a
@@ -18,6 +19,7 @@ distribution ships no ``.github/`` and no Makefile, so those tests skip there.
 
 """
 
+import configparser
 import hashlib
 import os
 import re
@@ -217,7 +219,7 @@ class TestTheWorkflow(unittest.TestCase):
         })
 
     def test_one_job_reports_the_required_context(self):
-        """The ``develop`` ruleset names ``Lint``, so a rename leaves its required check pending."""
+        """Both rulesets name ``Lint``, so a rename leaves their required check pending."""
         spec = lint()
         self.assertEqual(spec['name'], 'Lint')
         self.assertEqual(set(spec['jobs']), {JOB, 'discussion'})
@@ -301,9 +303,14 @@ class TestTheLinters(StepTest):
         self.assertIsNotNone(installed, run)
         self.assertEqual(installed.group(1).split(), sorted(name for name, _ in ADVISORY + BLOCKING))
 
-    def test_pylint_and_vermin_lint_for_the_requires_python_floor(self):
-        """pylint otherwise assumes the Python it runs on; vermin's ``-`` checks only that nothing needs newer."""
+    def test_pylint_mypy_and_vermin_lint_for_the_requires_python_floor(self):
+        """pylint and mypy otherwise assume the Python they run on; vermin's ``-`` checks only that nothing needs
+        newer."""
         self.assertEqual(flag(variables()['PYLINT_FLAGS'], '--py-version'), floor())
+        mypy = configparser.ConfigParser()
+        mypy.read_string(read('mypy.ini'))
+        self.assertEqual(mypy.get('mypy', 'python_version'), floor())
+        self.assertNotRegex(variables()['MYPY_FLAGS'], r'(?:^|\s)--python-version\b')
         self.assertRegex(read('vermin.ini'), r'(?m)^targets = {}-$'.format(re.escape(floor())))
         self.assertNotRegex(variables()['VERMIN_FLAGS'], r'(?:^|\s)(?:-t|--target)\b')
 

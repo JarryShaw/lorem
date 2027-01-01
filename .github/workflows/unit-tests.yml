@@ -463,13 +463,14 @@ jobs:
 
   # tests/project, with PyYAML, which its workflow pins need, packaging, which
   # the tests of util/bump_version.py and Create Release's Get Version need,
-  # isort, which the isort check needs, and the docs pins, which the tests of
-  # the Sphinx build and of furo's and Jinja2's templates need. The test legs
-  # install none of them, so those skip there, and
-  # tests/project/test_dependency_gates.py fails this job and `gate` where they
-  # would skip here too (#195). One run, on `latest`, as what they check does
-  # not vary by interpreter. `required-checks` needs it; under `gate-only`,
-  # `gate` runs them instead.
+  # isort, which the isort check needs, coverage, which the tests of
+  # util/coverage_report.py need, and the docs pins, which the tests of the
+  # Sphinx build and of furo's and Jinja2's templates need. The test legs
+  # install none of them except coverage on the coverage leg, so tests needing
+  # any other skip there, and tests/project/test_dependency_gates.py fails this
+  # job and `gate` where they would skip here too (#195). One run, on `latest`,
+  # as what they check does not vary by interpreter. `required-checks` needs
+  # it; under `gate-only`, `gate` runs them instead.
   project-tests:
     name: Project tests
     needs: [changes]
@@ -490,8 +491,8 @@ jobs:
         with:
           python-version: ${{ steps.python-versions.outputs.latest }}
 
-      - name: Install PyYAML, packaging, isort and the docs pins
-        run: python -m pip install PyYAML packaging isort -r docs/requirements.txt
+      - name: Install PyYAML, packaging, isort, coverage and the docs pins
+        run: python -m pip install PyYAML packaging isort coverage -r docs/requirements.txt
 
       - name: Run the project tests
         run: python util/cap_file_size.py python -m unittest discover -s tests/project -t . -v
@@ -515,8 +516,8 @@ jobs:
         with:
           python-version: ${{ needs.python-versions.outputs.latest }}
 
-      - name: Install PyYAML, packaging, isort and the docs pins
-        run: python -m pip install PyYAML packaging isort -r docs/requirements.txt
+      - name: Install PyYAML, packaging, isort, coverage and the docs pins
+        run: python -m pip install PyYAML packaging isort coverage -r docs/requirements.txt
 
       - name: Run full test suite
         run: python util/cap_file_size.py python -m unittest discover -s tests -t . -v
@@ -660,11 +661,11 @@ jobs:
             exit 1
           fi
 
-  # The ruleset requires this job's `Required checks passed` and a `Compat
+  # Both rulesets require this job's `Required checks passed` and a `Compat
   # Python` context per supported version, from the `compatibility` job in
   # python-compatibility.yml. Rulesets match check names literally and support
   # no wildcard, so this job aggregates the gating jobs its `needs:` lists
-  # rather than the ruleset naming each matrix leg. The `Compat` legs are
+  # rather than the rulesets naming each matrix leg. The `Compat` legs are
   # required on their own because a job cannot `needs:` a job in another
   # workflow file.
   #
