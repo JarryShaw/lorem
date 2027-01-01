@@ -16,6 +16,11 @@ Lorem Ipsum Generator
    ``lorem.py``. It imports on Python 3.5, where 1.3.0's :func:`word` signature was a
    :exc:`SyntaxError`.
 
+.. versionchanged:: 2.0.0
+
+   Requires Python 3.11 or later, where 1.4.0 allowed 3.5; an older Python keeps
+   ``python-lorem<2``.
+
 Each function draws its words from ``pool``, by default :data:`_TEXT`, the words of
 the original passage. The ``get_*`` functions return a string; the generators they
 join yield without end.
