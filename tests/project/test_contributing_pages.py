@@ -17,17 +17,22 @@
   ``sweep-rounds`` label, alone of the pages, and says over what the rounds run,
   when they end and what a nit is; :file:`maintenance.rst`'s nit bullet links it
   (#164).
+* :class:`TestWhereAChangeGoes` -- :file:`process.rst`'s *Branches* says which
+  change goes to ``main`` and which to ``develop``, and *Release Lines*, the
+  direct-change target and :file:`CONTRIBUTING.md`'s *Contribution Flow* say the
+  same.
 
 Ported from DictDumper's :file:`tests/project/test_contributing_pages.py`
 (DictDumper#148). The Docs build runs ``-W -n``, which already fails a dangling
 reference and a page no toctree lists; these check what a build does not, such as a
 page listed in the wrong toctree. The source distribution ships none of these pages,
-nor :file:`.github/`, so there every check skips, and a checkout missing them fails.
+nor :file:`.github/` or :file:`CONTRIBUTING.md`, so there every check skips, and a
+checkout missing the pages or :file:`CONTRIBUTING.md` fails.
 The :file:`.github/dependabot.yml` checks need PyYAML and skip without it.
 
 """
 
-#: Test tier (#172): reads the Contributing pages, a question about the tree.
+#: Test tier (#172): reads the Contributing pages and CONTRIBUTING.md, a question about the tree.
 __tier__ = 'LATEST'
 
 import ast
@@ -45,6 +50,7 @@ SOURCE = ROOT / 'docs' / 'source'
 PAGES = SOURCE / 'contributing'
 CONVENTIONS = PAGES / 'conventions'
 DEPENDABOT = ROOT / '.github' / 'dependabot.yml'
+CONTRIBUTING = ROOT / 'CONTRIBUTING.md'
 #: The subject Dependabot words itself, as :file:`process.rst` gives it.
 SUBJECT = 'Bump <dependency> from <old> to <new>'
 #: :file:`releasing.rst`'s docs-sweep step and the step after it, as each opens.
@@ -64,6 +70,16 @@ def shipped():
     if SDIST:
         raise unittest.SkipTest('{} is not shipped in the source distribution'.format(name))
     raise AssertionError('{} is missing'.format(name))
+
+
+def section(case, path, start, end):
+    """The text of ``path`` between ``start`` and ``end``, each found once and in that order, its whitespace runs
+    collapsed."""
+    text = path.read_text(encoding='utf-8')
+    for marker in (start, end):
+        case.assertEqual(text.count(marker), 1, '{} has no one {!r}'.format(path.name, marker))
+    case.assertLess(text.index(start), text.index(end), '{} has {!r} before {!r}'.format(path.name, end, start))
+    return ' '.join(text.split(start, 1)[1].split(end, 1)[0].split())
 
 
 def toctree(path, caption=None):
@@ -245,6 +261,60 @@ class TestSweepRounds(unittest.TestCase):
         page = ' '.join((PAGES / 'maintenance.rst').read_text(encoding='utf-8').split())
         self.assertTrue('* **A nit is fixed where it is found** (:ref:`what counts as one <sweep-rounds>`), in the '
                         'same round' in page, "maintenance.rst's nit bullet does not link the sweep-rounds label")
+
+
+class TestWhereAChangeGoes(unittest.TestCase):
+    """A patch release's fixes and ``main``'s upkeep go to ``main``, and everything else, a feature included, to
+    ``develop``, which carries only the next minor or major release: as :file:`process.rst`'s *Branches* rules it
+    (#130) and as the pages that repeat it say."""
+
+    def assertSays(self, text, where, *phrases):
+        # assertTrue, as assertIn would print the whole section.
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertTrue(phrase in text, '{} does not say {!r}'.format(where, phrase))
+
+    def test_process_branches(self):
+        shipped()
+        text = section(self, CONVENTIONS / 'process.rst', '\nBranches\n', '\nMilestones and the Project Board\n')
+        self.assertSays(text, "process.rst's Branches",
+                        '``develop`` carries only the next minor or major release (:issue:`130`)',
+                        '**A patch release,** ``X.Y.Z``, **ships fixes to the released line, plus the upkeep** '
+                        '``main`` **needs to keep CI and the release running**, and that work targets ``main``, '
+                        'through a pull request or a direct push',
+                        '**everything else, a feature included, targets** ``develop`` for the next minor, '
+                        '``X.Y.0``, or major, ``N.0.0``, release',
+                        '``develop`` merges into ``main`` only at a minor or major release')
+
+    def test_releasing_release_lines(self):
+        shipped()
+        text = section(self, PAGES / 'releasing.rst', '\nRelease Lines\n', '\nThe Version Bump\n')
+        self.assertSays(text, "releasing.rst's Release Lines",
+                        'its patch releases, ``X.Y.Z``, ship fixes to it, plus the upkeep ``main`` needs to keep CI '
+                        'and the release running; a feature waits for the next minor',
+                        '``main`` **is the released line, and** ``develop`` **carries only the next minor or major '
+                        'release** (:issue:`130`)',
+                        'a fix to the released line or that upkeep goes to ``main`` and is merged into ``develop`` '
+                        'from there',
+                        '``develop`` merges into ``main`` only at a minor or major release')
+
+    def test_maintenance_direct_changes(self):
+        shipped()
+        text = section(self, PAGES / 'maintenance.rst', '.. _maintenance-direct-changes:', '**Verifying a worker**')
+        self.assertSays(text, "maintenance.rst's direct changes",
+                        'the coordinator alone pushes it straight to the branch it targets, ``main`` for a fix to '
+                        "the released line or ``main``'s CI and release upkeep, ``develop`` for a minor or major "
+                        'release')
+
+    def test_contributing_flow(self):
+        if SDIST and not CONTRIBUTING.is_file():
+            raise unittest.SkipTest('CONTRIBUTING.md is not shipped in the source distribution')
+        text = section(self, CONTRIBUTING, '## Contribution Flow', '## Running the Tests')
+        self.assertSays(text, "CONTRIBUTING.md's Contribution Flow",
+                        'Create a topic branch from `develop`, which carries the next minor or major release, or '
+                        'from `main`, the released line, for a fix to it or the upkeep `main` needs to keep CI and '
+                        'the release running.',
+                        'A patch release ships only those, so a feature starts from `develop`.')
 
 
 if __name__ == '__main__':

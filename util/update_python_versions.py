@@ -1381,8 +1381,6 @@ def proposals(root: pathlib.Path, *revisions: str, committer: str | None = None)
     Given ``committer``, a commit another email committed proposes nothing, as a
     hand fix amended into the workflow's commit keeps its trailer; ``update``
     passes :func:`app_committer` and ``publish`` :func:`app_email` (#193).
-    ``update`` reads by trailer first, and passes it only where that finds one
-    commit proposing something else.
 
     A merge with a parent the range leaves out is left out too. In
     ``main..branch`` that parent is :data:`BASE`'s: the merge is GitHub's
