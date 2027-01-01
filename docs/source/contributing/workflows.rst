@@ -244,12 +244,14 @@ Unit Tests
 ----------
 
 **Unit Tests** runs the suite on every push to ``main`` and ``develop`` and every pull
-request into either. Each leg runs ``python -m unittest discover -s tests -t . -v``
-from the checkout with nothing installed, as the suite needs only the standard
-library (:doc:`testing`). Every step that runs the tests runs them under
-:file:`util/cap_file_size.py`, which caps each file they write at 2 GiB, so a test
-writing without bound errors rather than filling the runner's disk (:issue:`166`);
-the Windows leg runs without it, as Windows has no ``RLIMIT_FSIZE``.
+request into either. Each leg but the coverage one runs
+``python -m unittest discover -s tests -t . -v`` from the checkout with nothing
+installed, as the suite needs only the standard library (:doc:`testing`); the
+coverage leg installs coverage alone and runs the same discovery under
+``coverage run --parallel-mode`` (`Coverage`_). Every step that runs the tests
+runs them under :file:`util/cap_file_size.py`, which caps each file they write at
+2 GiB, so a test writing without bound errors rather than filling the runner's disk
+(:issue:`166`); the Windows leg runs without it, as Windows has no ``RLIMIT_FSIZE``.
 
 .. _unit-tests-tiers:
 

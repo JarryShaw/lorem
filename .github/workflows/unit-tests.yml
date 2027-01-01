@@ -32,9 +32,11 @@ concurrency:
   group: unit-tests-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every leg runs the suite as `python -m unittest discover -s tests -t . -v`,
-# from the checkout, with nothing installed: the suite needs nothing third-party,
-# and `-t .` puts the checkout's lorem/ first on the path.
+# Every leg but the coverage one runs the suite as
+# `python -m unittest discover -s tests -t . -v`, from the checkout, with
+# nothing installed: the suite needs nothing third-party, and `-t .` puts the
+# checkout's lorem/ first on the path. The coverage leg installs coverage alone
+# and runs the same discovery under `coverage run --parallel-mode`.
 #
 # Every step that runs the tests runs them under util/cap_file_size.py, which
 # caps the size of each file they write, so a runaway write fails a test rather
