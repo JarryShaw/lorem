@@ -307,7 +307,8 @@ class TestReleaseTags(Scratch):
                 self.assertEqual(outputs(self.output), {'LOREM_TAG_EXISTS': 'true'})
                 self.assertEqual(result.stdout.splitlines(), [
                     '::notice title=v1.0.0 is released already::v1.0.0 already names {}, so that release is '
-                    'done and this run releases nothing: the gate and every publisher skip.'.format(commit)])
+                    'done and this run releases nothing: the gate, the conda dry run and every publisher '
+                    'skip.'.format(commit)])
         os.remove(self.output)
         for env in (DISPATCH, {'LOREM_EVENT_NAME': 'push', 'LOREM_REF': 'refs/tags/v1.0.0'}):
             with self.subTest(env=env):
@@ -1063,8 +1064,8 @@ class TestReleaseStatus(Scratch):
     def test_the_apps_push_and_a_refused_dispatch_say_why(self):
         result = self.status(APP_PUSH, SKIPPED)
         self.assertEqual(result.stdout, '::notice title=Nothing to release::the release App pushed v1.4.0 from the '
-                                        'Create Release run that released its commit, so the gate and every publisher '
-                                        'skipped on purpose.\n')
+                                        'Create Release run that released its commit, so the gate, the conda dry run '
+                                        'and every publisher skipped on purpose.\n')
         result = self.status(OFF_MAIN, {'LOREM_VERSION_CHECK': 'failure'}, UNGATED, SKIPPED)
         self.assertEqual(result.stdout, '::warning title=Dispatch refused::this run was dispatched on '
                                         'refs/heads/develop, and Create Release releases a dispatch from '
@@ -1085,8 +1086,8 @@ class TestReleaseStatus(Scratch):
     def test_a_tagged_workflow_run_says_why(self):
         result = self.status(TAGGED, SKIPPED)
         self.assertEqual(result.stdout, '::notice title=Nothing to release::v1.4.0 is tagged already, so its release '
-                                        'is done and the gate and every publisher skipped on purpose. A version bump '
-                                        'on main releases the next.\n')
+                                        'is done and the gate, the conda dry run and every publisher skipped on '
+                                        'purpose. A version bump on main releases the next.\n')
 
     def test_an_unset_variable_is_unbound(self):
         for name in COMPLETE:

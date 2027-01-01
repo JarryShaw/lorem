@@ -246,11 +246,12 @@ with its date, the release ``__version__`` leads up to or the patch, minor or ma
 after it, since a directive may name the release in progress before its page exists;
 never a pre-release, a development release or a version that never shipped.
 **An object keeps the first such release that shipped it, wherever it has moved
-since.** **A name shipped with a leading underscore and made public without it counts
-as new in the release that publishes it, not the one that first shipped it**, since
-its underscore kept it out of the public contract, even where a release documented
-it: it carries no ``versionchanged`` for that release or an earlier one and no
-earlier ``versionadded``.
+since**, and each move is recorded once, on the page of the module it moved to, which
+carries no other ``versionadded`` for that release. **A name shipped with a leading
+underscore and made public without it counts as new in the release that publishes it,
+not the one that first shipped it**, since its underscore kept it out of the public
+contract, even where a release documented it: it carries no ``versionchanged`` for
+that release or an earlier one and no earlier ``versionadded``.
 
 Format and Mechanics
 ~~~~~~~~~~~~~~~~~~~~

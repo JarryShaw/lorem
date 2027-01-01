@@ -333,11 +333,13 @@ Project Tests
 The modules under :file:`tests/project/` are ``LATEST``, but for the few that test
 what runs on the older Pythons too (:ref:`test-tiers`), so ``test``'s ``latest`` leg
 runs them with the unit tests. Those reading a workflow need PyYAML, the isort check
-isort, the bump-version and Get Version tests packaging, and the tests of the Sphinx
-build and of furo's and Jinja2's templates the pins of :file:`docs/requirements.txt`;
-no test leg installs these, so they skip there. ``project-tests`` runs
-:file:`tests/project/` once more, on ``latest`` with PyYAML, packaging, isort,
-coverage and those pins, on every diff, and ``required-checks`` needs it.
+isort, the bump-version and Get Version tests packaging, the tests that measure
+with :file:`util/coverage_report.py` coverage, and the tests of the Sphinx build and of
+furo's and Jinja2's templates the pins of :file:`docs/requirements.txt`; the test legs
+install none of these but coverage, on the coverage leg, so the rest skip there.
+``project-tests`` runs :file:`tests/project/` once more, on ``latest`` with PyYAML,
+packaging, isort, coverage and those pins, on every diff, and ``required-checks``
+needs it.
 ``gate-only: true``, the input a calling workflow passes, runs the ``gate`` job alone
 instead: the full suite, with the same installs, on ``latest``. GitHub Pages calls it so
 on a scheduled or manual run, and

@@ -136,7 +136,8 @@ jobs:
   # default branch. On a dispatch it refuses a ref but `main`, and a
   # `v<version>` naming another commit; a missing one `github` creates. On a
   # `workflow_run` a `v<version>` at any commit sets LOREM_TAG_EXISTS, which
-  # skips the gate and `github`; a missing one `github` creates.
+  # skips the gate, `conda-dry-run` and `github`; a missing one `github`
+  # creates.
   version_check:
     name: Check Version
     runs-on: ubuntu-latest

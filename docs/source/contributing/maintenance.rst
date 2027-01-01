@@ -520,8 +520,10 @@ from the session, never through a repository workflow. Each sweep compares
 DictDumper's ``main``, then PyPCAPKit's, with the commit last ported from; a change to
 either's contributing pages, ``CONTRIBUTING.md``, :file:`.github/`, :file:`util/`,
 :file:`tests/project/`, :file:`tests/_tiers.py`, :file:`tests/_workflows.py`,
-:file:`tests/_bash.py`, :file:`tests/_util_floors.py`, :file:`Makefile` or tool
-configuration, such as :file:`pyproject.toml`, :file:`mypy.ini`, :file:`vermin.ini` and
+:file:`tests/_dependency_gates.py` (which lorem keeps in
+:file:`tests/project/test_dependency_gates.py`), :file:`tests/_bash.py`,
+:file:`tests/_util_floors.py`, :file:`Makefile` or tool configuration, such as
+:file:`pyproject.toml`, :file:`mypy.ini`, :file:`vermin.ini` and
 :file:`.readthedocs.yaml`, is read, and what applies to lorem is ported. Matter of
 their own -- DictDumper's dumpers, PyPCAPKit's protocols, vendor crawlers and engines --
 is not. A port that is :ref:`a direct change <maintenance-direct-changes>` goes

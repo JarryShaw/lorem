@@ -10,13 +10,14 @@ the first that applies:
 1. ``version_check`` did not succeed: on a dispatch off ``main``, which it
    refuses, a warning saying so, and otherwise a warning, a tag not named
    after the version included.
-2. The version is a ``.devN``, which skips the gate and every publisher on
-   purpose: a notice.
+2. The version is a ``.devN``, which skips the gate, the conda dry run and
+   every publisher on purpose: a notice.
 3. The release App's push of the tag ``github`` created, whose run released its
-   commit, so the gate and every publisher skipped on purpose: a notice.
+   commit, so the gate, the conda dry run and every publisher skipped on
+   purpose: a notice.
 4. A ``workflow_run`` whose ``v<version>`` is tagged already,
-   ``LOREM_TAG_EXISTS`` ``true``, so the gate and every publisher skipped
-   on purpose: a notice.
+   ``LOREM_TAG_EXISTS`` ``true``, so the gate, the conda dry run and every
+   publisher skipped on purpose: a notice.
 5. The release test gate did not complete (:func:`incomplete`): a warning.
 6. The conda dry run, which ``github`` needs too (#203), did not complete: a
    warning.
@@ -106,17 +107,18 @@ def report() -> int:
         return 0
     if var('LOREM_DEV_RELEASE') == 'true':
         say('notice', 'Nothing to release',
-            f'{version} is a development release (.devN), so the gate and every publisher skipped on purpose.')
+            f'{version} is a development release (.devN), so the gate, the conda dry run and every publisher '
+            'skipped on purpose.')
         return 0
     if event == 'push' and bot and actor == bot:
         say('notice', 'Nothing to release',
-            f"the release App pushed v{version} from the Create Release run that released its commit, so the gate "
-            'and every publisher skipped on purpose.')
+            f"the release App pushed v{version} from the Create Release run that released its commit, so the gate, "
+            'the conda dry run and every publisher skipped on purpose.')
         return 0
     if event == 'workflow_run' and tagged:
         say('notice', 'Nothing to release',
-            f'v{version} is tagged already, so its release is done and the gate and every publisher skipped on '
-            'purpose. A version bump on main releases the next.')
+            f'v{version} is tagged already, so its release is done and the gate, the conda dry run and every '
+            'publisher skipped on purpose. A version bump on main releases the next.')
         return 0
     if incomplete(var('LOREM_UNIT_TESTS')):
         say('warning', 'Release blocked by the test gate',

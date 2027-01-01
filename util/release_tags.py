@@ -23,10 +23,10 @@ on ``python3``, in these forms:
     ``workflow_run`` it then reads each tag on ``origin`` (:func:`released`) and
     writes ``LOREM_TAG_EXISTS`` to ``$GITHUB_OUTPUT``: ``true`` where one
     names any commit, with a ``::notice`` and status 0, as that version is
-    released already and the gate and ``github`` skip; ``false`` where none
-    exists, before the checks above. A read that fails gets an
-    ``::error`` and ends the script with ``git``'s status, no output written,
-    since a tag it cannot see may exist.
+    released already and the gate, ``conda-dry-run`` and ``github`` skip;
+    ``false`` where none exists, before the checks above. A read that fails
+    gets an ``::error`` and ends the script with ``git``'s status, no output
+    written, since a tag it cannot see may exist.
 ``python3 util/release_tags.py conda``
     The step "Create Tag" of ``tag``. With ``v<LOREM_VERSION>`` naming the
     run's commit, it creates the annotated tag ``conda-<LOREM_VERSION>+0``
@@ -161,7 +161,7 @@ def check() -> int:
                 return status
             _actions.set_output('LOREM_TAG_EXISTS', 'true')
             _actions.annotate('notice', f'{tag} already names {tagged}, so that release is done and this run '
-                                        'releases nothing: the gate and every publisher skip.',
+                                        'releases nothing: the gate, the conda dry run and every publisher skip.',
                               title=f'{tag} is released already', escape=False)
             return 0
         _actions.set_output('LOREM_TAG_EXISTS', 'false')
