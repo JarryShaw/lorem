@@ -7,11 +7,12 @@ its commit, and the release credentials reach only the jobs naming their environ
   GitHub's implicit ``success()`` holds each until all three have succeeded, and ``github`` asks for its approval
   only once the gate and the dry run have (#203). A ``.devN`` version, the release App's push of the tag
   ``github`` created, and a ``workflow_run`` whose version is tagged already skip the gate, the dry run and
-  ``github``, and so everything after them.
+  ``github``, and so every job after them but ``release_status``.
 * :class:`TestTheWorkflowRun`: a ``workflow_run`` of Unit Tests goes ahead only for a green push run of ``main``
   that tested ``github.sha``; any other skips every job, ``release_status`` included.
-* :class:`TestOneCommit`: every job checks out ``github.sha``, and each publisher checks that the tags it publishes
-  under name it before it publishes; off a tag push ``github`` creates the tag at the run's commit.
+* :class:`TestOneCommit`: every checkout takes ``github.sha``, and each publisher checks that the tags it publishes
+  under name it before it publishes; on a dispatch or a ``workflow_run``, ``github`` creates a missing tag at the
+  run's commit.
 * :class:`TestWhatItShips`: one ``py3-none-any`` wheel and the source distribution, built once on ``latest``, and
   one ``noarch`` conda package, built once, installed on each platform before ``conda`` uploads it.
 * :class:`TestRetired`: no step pushes a branch, force-pushes or deletes a tag or a release, and nothing reads the
