@@ -18,6 +18,12 @@ A major release, making the changes 1.4.0 warned for: every option keyword-only,
 
 - A sentence's first word has only its first letter capitalised, so `iPhone` starts one as `IPhone`, where `str.capitalize()` gave `Iphone` and 1.4.0 warned. `gen_sentence()` passes that word's `gen_word()` call a function as `func`, where it passed `'capitalize'`, so an override of `gen_word()` must accept a callable `func`, as the method does ([#207](https://github.com/JarryShaw/lorem/issues/207)).
 
+- `LoremGenerator`'s and each function's `__module__` names its public module, where it was `lorem`, so the class's `repr` and new pickles name it there, and their API reference entries move to the module pages. Patching `lorem.LoremGenerator` no longer changes what the functions draw; patch `lorem.iterators.LoremGenerator` instead. `lorem` no longer has `random`, `os` or `itertools` as attributes, so patch `random.randint` rather than `lorem.random.randint`. `lorem._TEXT` is removed; the default pool is now `lorem.generator._TEXT` ([#220](https://github.com/JarryShaw/lorem/issues/220)).
+
+### Added
+
+- The public modules `lorem.generator`, holding `LoremGenerator`, `lorem.iterators`, holding `word()`, `sentence()` and `paragraph()`, and `lorem.strings`, holding `get_word()`, `get_sentence()` and `get_paragraph()`, each with a page of the API reference. `lorem` re-exports every public name, and a pickle naming one on `lorem` still loads ([#220](https://github.com/JarryShaw/lorem/issues/220)).
+
 ### Documentation
 
 - `SECURITY.md` gives 1.4.x security fixes for 12 months after 2.0.0 ([#208](https://github.com/JarryShaw/lorem/issues/208)).

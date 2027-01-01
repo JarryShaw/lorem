@@ -21,7 +21,8 @@ name: Conda Dry Run
 on:
   # A pull request into any branch, a stacked one's included, that changes a
   # file the jobs read: the recipe, the license file it names, pyproject.toml,
-  # which its `pip install .` builds, lorem/__init__.py, whose `__version__` the
+  # which its `pip install .` builds, the package's modules, which it builds
+  # and the test imports, with lorem/__init__.py holding the `__version__` the
   # package is built and tested at, both workflows, the versions file, and the
   # scripts the jobs run with the module they import. Left out: lorem/py.typed,
   # which Unit Tests builds and installs on every pull request into `main` or
@@ -36,7 +37,7 @@ on:
       - .github/workflows/create-release.yml
       - LICENSE
       - conda/**
-      - lorem/__init__.py
+      - lorem/*.py
       - pyproject.toml
       - util/_actions.py
       - util/bump_version.py

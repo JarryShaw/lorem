@@ -1,0 +1,265 @@
+"""Strings
+=============
+
+:mod:`lorem.strings` contains the functions returning random text as one string:
+:func:`~lorem.strings.get_word`, :func:`~lorem.strings.get_sentence` and :func:`~lorem.strings.get_paragraph`,
+which :mod:`lorem` re-exports.
+
+.. versionadded:: 2.0.0
+
+"""
+import itertools
+import os
+from collections.abc import Callable, Iterable
+from typing import Any
+
+from lorem._checks import _check_range, _draw_count, _refuse_str
+from lorem._pool import TEXT as _TEXT
+from lorem.iterators import _paragraph, _sentence, _word
+
+__all__ = ['get_word', 'get_sentence', 'get_paragraph']
+
+
+# pylint: disable-next=dangerous-default-value
+def get_word(count: int | tuple[int, int] = 1, *,
+             sep: str = ' ',
+             func: str | Callable[..., str] | None = None,
+             args: tuple[Any, ...] = (), kwargs: dict[str, Any] = {},
+             pool: Iterable[str] = _TEXT) -> str:
+    """Return random words.
+
+    .. code-block:: python
+
+        >>> random.seed(0)
+        >>> get_word(count=3)
+        'sed mollit aliquip'
+        >>> get_word(count=3, func='capitalize')
+        'Occaecat Magna Sed'
+        >>> get_word(count=3, func=lambda s: s.upper())
+        'IPSUM MOLLIT COMMODO'
+
+    Args:
+        count: Number of random words. To generate random number of words, supply a 2-element
+            tuple of :obj:`int`, the function will use :func:`random.randint` to choose a
+            random integer as the number of random words.
+        sep: Separator between each word.
+        func: Filter function. It can be a function name of :obj:`str`, or a customised
+            function that takes the original :obj:`str` and returns the modified :obj:`str`.
+        args: Additional positional arguments for ``func``.
+        kwargs: Additional keyword arguments for ``func``.
+        pool: List of words to be used as random word pool.
+
+    Returns:
+        Random words.
+
+    Raises:
+        TypeError: If ``count`` is neither an integer nor a 2-element tuple, or ``pool`` is a :obj:`str`. A
+            tuple's bounds go to :func:`random.randint` as given, so one that is not an integer raises its
+            :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
+            ``2.0`` draws.
+        ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
+            no words, or ``count`` is a tuple whose high bound is below its low one.
+
+    .. versionchanged:: 1.1.0
+
+       A ``func`` naming no :class:`str` method raises :exc:`AttributeError`, where it
+       raised :exc:`TypeError`.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as its last parameter.
+
+    .. versionchanged:: 1.4.0
+
+       Raises :exc:`TypeError` for any ``count`` that is not an integer or a tuple, where a float,
+       string or list raised :exc:`ValueError` from :func:`itertools.islice`, and :exc:`ValueError`
+       for an empty ``pool``, not :exc:`RuntimeError`.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``sep``, ``func``, ``args``, ``kwargs`` and ``pool`` as keyword-only parameters, so passing one by
+       position raises :exc:`TypeError`.
+
+       Draws a shuffled pass over ``pool`` at a time, where it shuffled ``count`` copies of it together.
+
+       Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
+
+    """
+    count = _draw_count(count)
+    _refuse_str(pool)
+    text = sep.join(itertools.islice(_word(count, func, args, kwargs, pool), count))
+    return text
+
+
+def get_sentence(count: int | tuple[int, int] = 1, *,
+                 sep: str = ' ',
+                 comma: tuple[int, int] = (0, 2),
+                 word_range: tuple[int, int] = (4, 8),
+                 pool: Iterable[str] = _TEXT) -> str:
+    """Return random sentences.
+
+    .. code-block:: python
+
+        >>> random.seed(0)
+        >>> print(get_sentence())
+        Sed mollit aliquip velit ipsum.
+
+    Args:
+        count: Number of random sentences. To generate random number of sentences, supply a
+            2-element tuple of :obj:`int`, the function will use :func:`random.randint` to
+            choose a random integer as the number of random sentences.
+        sep: Separator between each sentence.
+        comma: Random range for the number of commas in a sentence. The function will use
+            :func:`random.randint` to choose that number, and place that many commas, each before a
+            clause of its own.
+        word_range: Random range for number of words in each comma-separated clause of a sentence. The
+            function will use :func:`random.randint` to choose a random integer as the number of words. Its
+            low bound must be at least 1.
+        pool: List of words to be used as random word pool.
+
+    Returns:
+        Random sentences.
+
+    Raises:
+        TypeError: If ``count`` is neither an integer nor a 2-element tuple, or ``pool`` is a :obj:`str`. A
+            tuple's bounds go to :func:`random.randint` as given, so one that is not an integer raises its
+            :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
+            ``2.0`` draws.
+        ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
+            no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s low
+            bound is below 1.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
+
+    .. versionchanged:: 1.4.0
+
+       Raises :exc:`TypeError` for any ``count`` that is not an integer or a tuple, where a float,
+       string or list raised :exc:`ValueError` from :func:`itertools.islice`, and :exc:`ValueError`
+       for an empty ``pool``, not :exc:`RuntimeError`.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``sep``, ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
+       :exc:`TypeError`.
+
+       Draws a shuffled pass over ``pool`` at a time, where it shuffled ``count`` copies of it together. Places
+       exactly the number of commas ``comma`` draws, where each went in with even odds until one did not, and
+       raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it warned.
+
+       Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
+
+       Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
+       :meth:`str.capitalize` gave ``Iphone``.
+
+    """
+    count = _draw_count(count)
+    _check_range('word_range', word_range)
+    _refuse_str(pool)
+    if count:
+        text = sep.join(itertools.islice(_sentence(comma, word_range, pool), count))
+    else:
+        text = sep.join(())
+    return text
+
+
+def get_paragraph(count: int | tuple[int, int] = 1, *,
+                  sep: str = os.linesep,
+                  comma: tuple[int, int] = (0, 2),
+                  word_range: tuple[int, int] = (4, 8),
+                  sentence_range: tuple[int, int] = (5, 10),
+                  pool: Iterable[str] = _TEXT) -> str:
+    r"""Return random paragraphs.
+
+    .. code-block:: python
+
+        >>> random.seed(0)
+        >>> print(get_paragraph())
+        Sed mollit aliquip velit ipsum. Ullamco excepteur anim cillum nostrud proident exercitation. Est
+        fugiat occaecat cupidatat, tempor ad veniam adipiscing non minim do dolor. Duis voluptate elit
+        laboris consequat officia culpa. Labore reprehenderit enim amet nisi quis, consectetur lorem irure
+        ut magna aute, nulla ea commodo sit. Deserunt laborum esse id eiusmod qui eu in, incididunt dolore
+        aliqua ex sunt pariatur et sint. Esse est ipsum fugiat. Reprehenderit cillum nulla adipiscing nisi,
+        ad eiusmod mollit irure incididunt, proident minim aliquip consequat. Ullamco nostrud qui in do
+        tempor ex voluptate, officia enim sit aute excepteur pariatur duis eu, sed non consectetur commodo
+        sint amet id dolore.
+
+    Args:
+        count: Number of random paragraphs. To generate random number of paragraphs, supply a
+            2-element tuple of :obj:`int`, the function will use :func:`random.randint` to choose
+            a random integer as the number of random paragraphs.
+        sep: Separator between each paragraph. The default value is OS-dependent as :data:`os.linesep`
+            (``\r\n`` on Windows, ``\n`` on POSIX).
+        comma: Random range for the number of commas in a sentence. The function will use
+            :func:`random.randint` to choose that number, and place that many commas, each before a
+            clause of its own.
+        word_range: Random range for number of words in each comma-separated clause of a sentence. The
+            function will use :func:`random.randint` to choose a random integer as the number of words. Its
+            low bound must be at least 1.
+        sentence_range: Random range for number of sentences in each paragraph. The function will use
+            :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
+            must be at least 1.
+        pool: List of words to be used as random word pool.
+
+    Returns:
+        Random paragraphs.
+
+    Raises:
+        TypeError: If ``count`` is neither an integer nor a 2-element tuple, or ``pool`` is a :obj:`str`. A
+            tuple's bounds go to :func:`random.randint` as given, so one that is not an integer raises its
+            :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
+            ``2.0`` draws.
+        ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
+            no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s or
+            ``sentence_range``'s low bound is below 1.
+
+    .. versionchanged:: 1.2.0
+
+       Takes ``pool``, as its first parameter.
+
+    .. versionchanged:: 1.3.0
+
+       Takes ``pool`` as a keyword-only parameter, after the others.
+
+    .. versionchanged:: 1.4.0
+
+       Raises :exc:`TypeError` for any ``count`` that is not an integer or a tuple, where a float,
+       string or list raised :exc:`ValueError` from :func:`itertools.islice`, and :exc:`ValueError`
+       for an empty ``pool``, not :exc:`RuntimeError`. A ``word_range`` or ``sentence_range`` that draws
+       a number that leaves no words (zero, or one negative) raises :exc:`ValueError`, not
+       :exc:`RuntimeError`.
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``sep``, ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing
+       one by position raises :exc:`TypeError`.
+
+       Draws a shuffled pass over ``pool`` at a time, where it first drew a size and shuffled that many copies
+       of it together. Places exactly the number of commas ``comma`` draws, where each went in with even odds
+       until one did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low
+       bound is below 1, where it warned.
+
+       Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
+
+       Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
+       :meth:`str.capitalize` gave ``Iphone``.
+
+    """
+    count = _draw_count(count)
+    _check_range('word_range', word_range)
+    _check_range('sentence_range', sentence_range)
+    _refuse_str(pool)
+    if count:
+        text = sep.join(itertools.islice(_paragraph(comma, word_range, sentence_range, pool), count))
+    else:
+        text = sep.join(())
+    return text

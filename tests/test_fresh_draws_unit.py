@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List
 from unittest import mock
 
 import lorem
+import lorem.generator
 
 #: Every :mod:`lorem` generator function, and every ``get_*`` function.
 GENERATORS = (lorem.word, lorem.sentence, lorem.paragraph)
@@ -137,7 +138,7 @@ class TestFreshDraws(unittest.TestCase):
             with self.subTest(seed=seed):
                 random.seed(100)
                 words = lorem.word()
-                draw(lambda: words, len(lorem._TEXT))  # one whole pass
+                draw(lambda: words, len(lorem.generator._TEXT))  # one whole pass
                 random.seed(seed)
                 held = draw(lambda: words, 10)
                 random.seed(seed)

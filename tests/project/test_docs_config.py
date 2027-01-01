@@ -3,9 +3,9 @@
 
 Pinned here:
 
-* the API reference names :mod:`lorem` alone, with a module directive for each module
-  of the package, and no page documents the test suite (*Resolvable Targets* on the
-  documentation conventions page);
+* the API reference names each public module of :mod:`lorem` alone, with a module
+  directive for each, and no page documents the test suite (*Resolvable Targets* on
+  the documentation conventions page);
 * :file:`docs/source/conf.py` bounds every intersphinx inventory fetch, since
   Sphinx's default timeout is none, :file:`docs/requirements.txt` pins, exactly,
   every distribution the configuration loads, plus those in :data:`AUXILIARY`, and the
@@ -13,8 +13,8 @@ Pinned here:
 * the ``docs`` job of :file:`.github/workflows/unit-tests.yml` installs those pins and
   builds :file:`docs/source` nitpicky, with warnings as errors;
 * every Mermaid diagram is a bare, top-down one with its text alternative, a sequence
-  diagram wrapping its messages, and each ``click`` targets an entry its page
-  documents (*Diagrams*);
+  diagram wrapping its messages, and each ``click`` targets an entry that the page it
+  links documents (*Diagrams*);
 * the contributing pages keep the labels other pages link to, at any indent (#164),
   and the root toctree lists them (#163), as
   :file:`tests/project/test_contributing_pages.py` checks;
@@ -167,22 +167,48 @@ def assignment(name):
             value += '\n' + rest.pop(0)
 
 
+def public_modules() -> set[str]:
+    """Each module of :file:`lorem/` whose name has no leading underscore, :mod:`lorem` itself included."""
+    modules = set()
+    for path in (ROOT / 'lorem').rglob('*.py'):
+        parts = path.relative_to(ROOT).with_suffix('').parts
+        if not any(part.startswith('_') and part != '__init__' for part in parts):
+            modules.add('.'.join(parts[:-1] if parts[-1] == '__init__' else parts))
+    return modules
+
+
+def exported() -> set[str]:
+    """The names :data:`lorem.__all__` lists, read from :file:`lorem/__init__.py` with :mod:`ast`."""
+    init = ast.parse((ROOT / 'lorem' / '__init__.py').read_text(encoding='utf-8'))
+    return {name for node in init.body if isinstance(node, ast.Assign)
+            and [getattr(target, 'id', None) for target in node.targets] == ['__all__']
+            for name in ast.literal_eval(node.value)}
+
+
 class TestTheApiReference(unittest.TestCase):
 
     def setUp(self):
-        shipped(SOURCE / 'lorem.rst')
+        shipped(SOURCE / 'lorem' / 'index.rst')
 
-    def test_the_module_directives_name_lorem_alone(self):
+    def test_the_module_directives_name_the_public_modules_alone(self):
         named = set()
         for page in pages():
             named.update(MODULE.findall(page.read_text(encoding='utf-8')))
-        self.assertEqual(named, {'lorem'}, 'a dangling or extra module target: fix the directive')
+        self.assertEqual(named, public_modules(), 'a dangling or extra module target: fix the directive')
 
     def test_every_module_is_documented(self):
-        modules = set()
-        for path in (ROOT / 'lorem').rglob('*.py'):
-            parts = path.relative_to(ROOT).with_suffix('').parts
-            modules.add('.'.join(parts[:-1] if parts[-1] == '__init__' else parts))
+        """Every module takes a module directive but a private one, which defines no public function or class, as
+        each of lorem's public names is defined in a public module (#220)."""
+        private = [path for path in (ROOT / 'lorem').rglob('*.py')
+                   if path.stem.startswith('_') and path.stem != '__init__']
+        self.assertTrue(private, 'no private module left to check')
+        for path in private:
+            defined = {node.name for node in ast.parse(path.read_text(encoding='utf-8')).body
+                       if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith('_')}
+            with self.subTest(module=path.name):
+                self.assertEqual(defined, set(), 'make the module public and document it, or make the name private')
+        modules = public_modules()
+        self.assertLessEqual({'lorem', 'lorem.generator', 'lorem.iterators'}, modules)
         named = set()
         for page in pages():
             named.update(MODULE.findall(page.read_text(encoding='utf-8')))
@@ -198,14 +224,20 @@ class TestTheApiReference(unittest.TestCase):
     def test_the_version_notes_read_oldest_first(self):
         # A note under an autodoc directive renders after the docstring's own, so each
         # object keeps its notes in its docstring alone, in version order.
-        self.assertNotRegex((SOURCE / 'lorem.rst').read_text(encoding='utf-8'), AUTO_NOTE)
-        tree = ast.parse((ROOT / 'lorem' / '__init__.py').read_text(encoding='utf-8'))
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
-                versions = [tuple(map(int, version.split('.')))
-                            for version in VERSION_NOTE.findall(ast.get_docstring(node) or '')]
-                with self.subTest(name=node.name):
-                    self.assertEqual(versions, sorted(versions))
+        for page in sorted((SOURCE / 'lorem').glob('*.rst')):
+            self.assertNotRegex(page.read_text(encoding='utf-8'), AUTO_NOTE)
+        noted = set()
+        for path in sorted((ROOT / 'lorem').glob('*.py')):
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                    versions = [tuple(map(int, version.split('.')))
+                                for version in VERSION_NOTE.findall(ast.get_docstring(node) or '')]
+                    if versions:
+                        noted.add(node.name)
+                    with self.subTest(module=path.name, name=node.name):
+                        self.assertEqual(versions, sorted(versions))
+        public = exported()
+        self.assertLessEqual(public, noted, 'the walk misses a module')
 
 
 class TestTheConfiguration(unittest.TestCase):
@@ -277,7 +309,7 @@ class TestTheDocsJob(unittest.TestCase):
 class TestTheDiagrams(unittest.TestCase):
 
     def setUp(self):
-        shipped(SOURCE / 'lorem.rst')
+        shipped(SOURCE / 'lorem' / 'index.rst')
         self.diagrams = []
         for page in pages():
             text = page.read_text(encoding='utf-8')
@@ -322,22 +354,29 @@ class TestTheDiagrams(unittest.TestCase):
                 self.assertRegex(body, r'(?m)^\s*accDescr:\s*\S')
 
     def test_each_click_targets_an_entry_its_page_documents(self):
-        source = ROOT / 'lorem' / '__init__.py'
-        if not source.is_file():
-            source = ROOT / 'lorem.py'
-        code = source.read_text(encoding='utf-8')
-        for page, text, _, body in self.diagrams:
-            documented = {name for _, name in AUTO.findall(text)}
-            classes = re.findall(r'^\.\. autoclass:: +(\S+)\n(?:[ \t]+:[^\n]*\n)*?[ \t]+:members:[ \t]*\n',
-                                 text, re.M)
+        for page, _, _, body in self.diagrams:
             for target in CLICK.findall(body):
                 with self.subTest(page=page.relative_to(SOURCE).as_posix(), target=target):
-                    self.assertTrue(target.startswith('#lorem.'), 'link within the page, to a lorem entry')
-                    name = target[len('#lorem.'):]
+                    file, _, anchor = target.partition('#')
+                    self.assertRegex(file, r'^(?:[\w.]+(?:/[\w.]+)*\.html)?$',
+                                     'link a page beside this one or under it, or this one')
+                    linked = page.parent / (file[:-len('.html')] + '.rst') if file else page
+                    self.assertTrue(linked.is_file(), 'link a page the docs have')
+                    text = linked.read_text(encoding='utf-8')
+                    module = (MODULE.findall(text) or [''])[0]
+                    self.assertTrue(module and anchor.startswith(module + '.'),
+                                    'link an entry of the module its page documents')
+                    documented = {name for _, name in AUTO.findall(text)}
+                    classes = re.findall(r'^\.\. autoclass:: +(\S+)\n(?:[ \t]+:[^\n]*\n)*?[ \t]+:members:[ \t]*\n',
+                                         text, re.M)
+                    name = anchor[len(module) + 1:]
                     owner, _, member = name.partition('.')
                     if member:
                         self.assertIn(owner, classes, 'document {} with :members:'.format(owner))
-                        self.assertRegex(code, r'(?m)^    def {}\('.format(re.escape(member)))
+                        source = ROOT.joinpath(*module.split('.'))
+                        source = source / '__init__.py' if source.is_dir() else source.with_suffix('.py')
+                        self.assertRegex(source.read_text(encoding='utf-8'),
+                                         r'(?m)^    def {}\('.format(re.escape(member)))
                     else:
                         self.assertIn(name, documented)
 

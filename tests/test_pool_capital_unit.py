@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, Iterator, List, Tuple
 from unittest import mock
 
 import lorem
+import lorem.generator
 
 islice = itertools.islice
 
@@ -166,10 +167,11 @@ class TestCapital(unittest.TestCase):
 
     def test_the_default_pool_as_before(self) -> None:
         """Each default word is lowercase ASCII, so capitalising its first letter is :meth:`str.capitalize`."""
-        for word in lorem._TEXT:  # pylint: disable=protected-access
+        capitalise = lorem.generator._capitalise  # pylint: disable=protected-access
+        for word in lorem.generator._TEXT:  # pylint: disable=protected-access
             with self.subTest(word=word):
-                self.assertEqual(lorem._capitalise(word), word.capitalize())  # pylint: disable=protected-access
-        self.assertEqual(lorem._capitalise(''), '')  # pylint: disable=protected-access
+                self.assertEqual(capitalise(word), word.capitalize())
+        self.assertEqual(capitalise(''), '')
 
 
 class Bang(lorem.LoremGenerator):

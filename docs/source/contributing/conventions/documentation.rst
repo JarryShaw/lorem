@@ -35,6 +35,19 @@ infinitive phrase is a noun phrase and needs only re-casing, so *Running the tes
 becomes *Running the Tests*. A heading must also describe its section; check that on
 any rewrite.
 
+**A module docstring's** ``=`` **title underline runs six past the title.** The title
+is measured as written, inline markup included, and every module under
+:file:`lorem/`, private ones included, opens on a Title Case one. Ruled on
+:issue:`220`; :file:`tests/project/test_docs_module_title_underline_unit.py` fails on
+a module there without one, or on an underline of any other length.
+
+.. code-block:: python
+
+   """Lorem Ipsum Generator
+   ===========================
+
+   """
+
 Renaming a Heading
 ~~~~~~~~~~~~~~~~~~
 
@@ -69,7 +82,7 @@ even where its paragraph reads well, since a graph reads faster. Within these bo
 **Neither Mermaid nor draw.io is the default**: draw each diagram in whichever lays
 its shape out better, judged on the render. **A diagram whose nodes link to pages
 stays Mermaid**, which links a node to a page on the built site where an SVG
-embedded as an image cannot, as the call flow on :doc:`/lorem` does. **A README
+embedded as an image cannot, as the call flow on :doc:`/lorem/index` does. **A README
 diagram is a draw.io export**, since PyPI shows a Mermaid block as code; it is
 committed as its source, :file:`docs/source/_static/diagrams/<name>.drawio`, beside
 its SVG export, with a dark twin for furo's dark mode.
@@ -182,7 +195,15 @@ Resolvable Targets
 **A** ``.. module::`` **target must name a module that imports.** A dangling one adds
 a module-index entry for a module that does not exist and a cross-reference target
 that resolves to nothing. :file:`tests/project/test_docs_config.py` fails on one
-naming anything but :mod:`lorem`, and on a page documenting the test suite.
+naming anything but a public module of :mod:`lorem`, and on a page documenting the
+test suite.
+
+**Every public module has a page of its own**, and a private one, which defines no
+public function or class, has none (:ref:`package-layout`). **Prose names the real
+defining module, not a re-export**, with a ``~`` role such as
+``:func:`~lorem.iterators.word```, which renders as the bare name. The same test
+fails on a public module with no directive, and on a private one defining a public
+function or class.
 
 **Under a** ``.. module::``, **a hand-written** ``.. data::`` **or** ``.. function::``
 **takes the bare name.** The module directive supplies the prefix, so a dotted name
@@ -203,9 +224,9 @@ instead.
 
 **A private name is documented only if something public links to it**: a role in a
 public docstring, or on a user page, any page under :file:`docs/source/` outside
-:file:`contributing/`. So :doc:`/lorem` documents :data:`lorem._TEXT`, the default
-``pool`` every function names, with ``:no-value:``, since its value is the whole word
-list.
+:file:`contributing/`. So :doc:`/lorem/generator` documents
+:data:`lorem.generator._TEXT`, the default ``pool`` every function names, with
+``:no-value:``, since its value is the whole word list.
 
 Version Directives
 ~~~~~~~~~~~~~~~~~~

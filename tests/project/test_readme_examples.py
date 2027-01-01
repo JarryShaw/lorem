@@ -18,6 +18,7 @@ import unittest
 from unittest import mock
 
 import lorem
+import lorem.generator
 
 #: The README, which the sdist ships.
 README = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'README.md')
@@ -45,7 +46,7 @@ class TestReadmeExamples(unittest.TestCase):
                     self.assertEqual(len(SENTENCE.findall(stdout.getvalue())), len(SENTENCE.findall(shown)))
                     for text in (stdout.getvalue(), shown):
                         self.assertEqual(SENTENCE.sub('', text).strip(), '')
-                        self.assertLessEqual(set(re.findall(r'[a-z]+', text.lower())), set(lorem._TEXT))
+                        self.assertLessEqual(set(re.findall(r'[a-z]+', text.lower())), set(lorem.generator._TEXT))
 
 
 if __name__ == '__main__':

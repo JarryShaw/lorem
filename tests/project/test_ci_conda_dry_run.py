@@ -20,7 +20,8 @@ for it (#203), on a dispatch, and on a pull request changing what they read.
   it passes.
 * :class:`TestWhenItRuns`: Create Release's call, a dispatch, and a pull request into any branch that changes a file
   the jobs read: the recipe and the license file it names, :file:`pyproject.toml`, which the recipe's
-  ``pip install .`` builds, the module it takes ``__version__`` from, both workflows, and each file a checkout or a
+  ``pip install .`` builds, the package's modules, which it builds and the test imports, the one it takes
+  ``__version__`` from among them (#220), both workflows, and each file a checkout or a
   script of the jobs reads. The filter passes over :file:`lorem/py.typed`, :file:`README.md` and
   :file:`MANIFEST.in`, which the build reads but builds without, the docs and tests, and
   :file:`util/release_tags.py`, which only the tag checks run. A pull request's runs supersede each other, and a
@@ -32,7 +33,9 @@ The source distribution ships neither :file:`.github/` nor :file:`conda/`, so ea
 
 import ast
 import copy
+import glob
 import os
+import posixpath
 import re
 import unittest
 
@@ -82,14 +85,14 @@ LICENSE_FILES = re.compile(r'(?m)^  license_file:\n((?:    - .+\n)+)')
 BUILT_FROM = ('pyproject.toml',)
 #: The module :file:`pyproject.toml`'s dynamic version reads ``__version__`` from.
 VERSIONED = re.compile(r'(?m)^version = \{ ?attr ?= ?"(?P<attr>[\w.]+)" ?\}$')
-#: Files the filter passes over, one of each kind: the package's file other than its versioned module, which Unit
+#: Files the filter passes over, one of each kind: the package's file other than its modules, which Unit
 #: Tests builds and installs on every pull request into ``main`` or ``develop``; :file:`README.md` and
 #: :file:`MANIFEST.in`, which the build reads but builds without, and which those installs read too; the docs; the
 #: tests; and the script only the tag checks run.
 PASSED_OVER = ('MANIFEST.in', 'README.md', 'lorem/py.typed', 'docs/source/index.rst', 'tests/__init__.py',
                'util/release_tags.py')
-#: A filter entry :func:`matched` reads: a path, or a directory with ``/**``.
-ENTRY = re.compile(r'[\w.-]+(?:/[\w.-]+)*(?:/\*\*)?')
+#: A filter entry :func:`matched` reads: a path, a directory with ``/**``, or one with ``/*`` and a suffix.
+ENTRY = re.compile(r'[\w.-]+(?:/[\w.-]+)*(?:/\*\*|/\*\.\w+)?')
 
 
 def workflow(name):
@@ -188,10 +191,13 @@ def versioned():
 def read(spec):
     """Each file of the repository a job of ``spec``, the dry run, reads.
 
-    Of the package's files, only :func:`versioned`'s module.
+    Of the package's files, its modules: those beside :func:`versioned`'s, which the build packages and the
+    recipe's test imports (#220).
 
     """
     found = {'.github/workflows/' + NAME, '.github/workflows/' + RELEASE, versioned()}
+    package = os.path.dirname(versioned())
+    found.update(f'{package}/{name}' for name in os.listdir(os.path.join(ROOT, package)) if name.endswith('.py'))
     found.update(BUILT_FROM)
     for job in spec['jobs'].values():
         for step in job.get('steps') or []:
@@ -206,8 +212,12 @@ def read(spec):
 
 
 def matched(path, entries):
-    """Whether ``path`` is one of ``entries``, or under one ending in ``/**``."""
-    return any(path == entry or (entry.endswith('/**') and path.startswith(entry[:-2])) for entry in entries)
+    """Whether ``path`` is one of ``entries``, under one ending in ``/**``, or directly in the directory of one ending
+    in ``/*<suffix>`` with that suffix, as GitHub's ``*`` matches no ``/``."""
+    return any(path == entry or (entry.endswith('/**') and path.startswith(entry[:-2]))
+               or ('/*.' in entry and '/**' not in entry and posixpath.dirname(path) == posixpath.dirname(entry)
+                   and path.endswith(entry.rpartition('*')[2]))
+               for entry in entries)
 
 
 def unfiltered(spec, entries):
@@ -449,7 +459,7 @@ class TestWhenItRuns(unittest.TestCase):
         entries = spec['on']['pull_request']['paths']
         for entry, missing in (('util/_actions.py', ['util/_actions.py']), ('conda/**', [RECIPE]),
                                ('LICENSE', ['LICENSE']), ('pyproject.toml', ['pyproject.toml']),
-                               ('lorem/__init__.py', ['lorem/__init__.py'])):
+                               ('lorem/*.py', sorted(path for path in read(spec) if path.startswith('lorem/')))):
             with self.subTest(dropped=entry):
                 self.assertEqual(unfiltered(spec, [kept for kept in entries if kept != entry]), missing)
 
@@ -459,6 +469,9 @@ class TestWhenItRuns(unittest.TestCase):
         for entry in entries:
             with self.subTest(entry=entry):
                 self.assertRegex(entry, '^{}$'.format(ENTRY.pattern))
+                if '*' in entry and not entry.endswith('/**'):
+                    self.assertTrue(glob.glob(os.path.join(ROOT, entry)), entry)
+                    continue
                 target = os.path.join(ROOT, entry[:-3] if entry.endswith('/**') else entry)
                 self.assertTrue(os.path.isdir(target) if entry.endswith('/**') else os.path.isfile(target), entry)
         for path in PASSED_OVER:
