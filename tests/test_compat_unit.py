@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """#226: :mod:`lorem._compat` resolves lorem's hints before 3.10, and leaves them as strings from 3.10.
 
-* :class:`TestResolveAnnotations` -- each string hint of a module's functions, its classes' methods and its
-  properties' getters becomes its :mod:`typing` equivalent before 3.10, and stays a string from 3.10, where
-  :func:`typing.get_type_hints` evaluates it. A function another module defines is left alone.
+* :class:`TestResolveAnnotations` -- each string hint of a module's functions, its classes' methods, static and
+  class methods included, and its properties' getters becomes its :mod:`typing` equivalent before 3.10, and stays
+  a string from 3.10, where :func:`typing.get_type_hints` evaluates it. A function another module defines is left
+  alone.
 * :class:`TestThePackage` -- :file:`lorem/__init__.py` resolves each annotated module of :mod:`lorem`, so no hint of
   lorem's is a string before 3.10, and every one is from 3.10, as ``from __future__ import annotations`` keeps it.
 
@@ -22,10 +23,12 @@ import sys
 import types
 import typing
 import unittest
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 
 import lorem
 from lorem import _compat
+
+# pylint: disable=no-member # a probe module's members are those its source defines, run by exec
 
 #: Whether this Python evaluates ``int | None`` and ``list[str]``, so the port leaves each hint a string.
 NATIVE = sys.version_info >= (3, 10)
@@ -53,12 +56,27 @@ class Class:
     def prop(self) -> type[int]:
         return int
 '''
+#: A class holding a static and a class method, annotated as lorem's methods are.
+METHODS = '''\
+from __future__ import annotations
+
+
+class Class:
+
+    @staticmethod
+    def static(value: int | None) -> list[str]:
+        return []
+
+    @classmethod
+    def klass(cls, value: list[str]) -> int | None:
+        return None
+'''
 
 
 def probe(name: str = 'lorem_226_probe', source: str = SOURCE) -> types.ModuleType:
     """A fresh module ``name``, running ``source``."""
     module = types.ModuleType(name)
-    exec(compile(source, f'<{name}>', 'exec', dont_inherit=True), vars(module))
+    exec(compile(source, f'<{name}>', 'exec', dont_inherit=True), vars(module))  # pylint: disable=exec-used
     return module
 
 
@@ -96,15 +114,21 @@ def modules() -> list[types.ModuleType]:
     return [importlib.import_module(f'lorem.{info.name}') for info in pkgutil.iter_modules(lorem.__path__)]
 
 
-def lorem_functions() -> list[Callable[..., object]]:
-    """The functions each module of :mod:`lorem` defines, and the methods of the classes it defines."""
-    found = []
+def lorem_functions() -> list[types.FunctionType]:
+    """The functions each module of :mod:`lorem` defines, and the methods of the classes it defines: a property as
+    its getter, and a :class:`staticmethod` or :class:`classmethod` as its function."""
+    found: list[types.FunctionType] = []
     for module in modules():
         for value in vars(module).values():
             if getattr(value, '__module__', None) != module.__name__:
                 continue
-            members = vars(value).values() if isinstance(value, type) else (value,)
-            found += [member for member in members if isinstance(member, types.FunctionType)]
+            for member in vars(value).values() if isinstance(value, type) else (value,):
+                if isinstance(member, property):
+                    member = member.fget
+                elif isinstance(member, (staticmethod, classmethod)):
+                    member = member.__func__
+                if isinstance(member, types.FunctionType):
+                    found.append(member)
     return found
 
 
@@ -130,7 +154,7 @@ class TestResolveAnnotations(unittest.TestCase):
     def test_a_function_another_module_defines_is_left_alone(self) -> None:
         """A function is resolved with its own module, whose globals its hints read."""
         module, other = probe(), probe('lorem_226_other')
-        module.borrowed = other.function
+        vars(module)['borrowed'] = other.function
         _compat.resolve_annotations(module)
         self.assertEqual(other.function.__annotations__, WRITTEN['function'])
 
@@ -144,10 +168,27 @@ class TestResolveAnnotations(unittest.TestCase):
     def test_the_functions_are_those_the_module_defines(self) -> None:
         """Its functions, its classes' methods and its properties' getters, and nothing another module defines."""
         module = probe()
-        module.borrowed = Iterator
+        vars(module)['borrowed'] = Iterator
         found = _compat._functions(module)  # pylint: disable=protected-access
         self.assertEqual(sorted(function.__qualname__ for function in found),
                          ['Class.method', 'Class.prop', 'function'])
+
+    def test_a_static_and_a_class_method_resolve(self) -> None:
+        """Each is unwrapped to its function, as a property is to its getter."""
+        module = probe('lorem_226_methods', METHODS)
+        found = _compat._functions(module)  # pylint: disable=protected-access
+        self.assertEqual(sorted(function.__qualname__ for function in found), ['Class.klass', 'Class.static'])
+        _compat.resolve_annotations(module)
+        cases = ((module.Class.static, {'value': 'int | None', 'return': 'list[str]'},
+                  {'value': typing.Optional[int], 'return': typing.List[str]}),
+                 (module.Class.klass.__func__, {'value': 'list[str]', 'return': 'int | None'},
+                  {'value': typing.List[str], 'return': typing.Optional[int]}))
+        for function, written, typed in cases:
+            with self.subTest(function=function.__qualname__):
+                self.assertEqual(function.__annotations__, written if NATIVE else typed)
+                evaluated = typing.get_type_hints(function)
+                self.assertEqual(sorted(evaluated), ['return', 'value'])
+                self.assertEqual([hint for hint in evaluated.values() if isinstance(hint, str)], [])
 
 
 class TestThePackage(unittest.TestCase):

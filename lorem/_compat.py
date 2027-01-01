@@ -19,15 +19,19 @@ __all__ = ['resolve_annotations']
 
 
 def _functions(module: types.ModuleType) -> list[types.FunctionType]:
-    """The functions ``module`` defines, and those of each class it defines, a property as its getter."""
+    """The functions ``module`` defines, and those of each class it defines: a property as its getter, and a
+    :class:`staticmethod` or :class:`classmethod` as its function."""
     found = []
     for value in vars(module).values():
         if getattr(value, '__module__', None) != module.__name__:
             continue
         for member in vars(value).values() if isinstance(value, type) else (value,):
-            function = member.fget if isinstance(member, property) else member
-            if isinstance(function, types.FunctionType):
-                found.append(function)
+            if isinstance(member, property):
+                member = member.fget
+            elif isinstance(member, (staticmethod, classmethod)):
+                member = member.__func__
+            if isinstance(member, types.FunctionType):
+                found.append(member)
     return found
 
 
