@@ -1,0 +1,72 @@
+2.0.0 -- unreleased
+===================
+
+A major release, making the changes 1.4.0 warned for: every option keyword-only,
+:class:`str` pools and ranges below 1 refused, ``LoremGenerator.pool`` private, and
+only a sentence's first letter capitalised. Every :func:`next` draws fresh text and a
+sentence takes exactly the commas ``comma`` draws, so seeded output changes, once:
+what a call returns under a given :func:`random.seed` then holds across 2.x, on the
+same Python with an ordered pool and a deterministic ``func``. lorem requires Python
+3.11 or later.
+
+Breaking Changes
+----------------
+
+* Every parameter after the first, ``count`` or :class:`~lorem.LoremGenerator`'s
+  ``pool``, is keyword-only, as is every parameter of
+  :meth:`~lorem.LoremGenerator.gen_word`, :meth:`~lorem.LoremGenerator.gen_sentence`
+  and :meth:`~lorem.LoremGenerator.gen_paragraph`: passing one by position, as in
+  ``get_word(3, '-')`` or ``LoremGenerator(words, 2)``, raises :exc:`TypeError`, where
+  1.4.0 warned (:issue:`180`).
+
+* lorem requires Python 3.11 or later, where 1.4.0 allowed 3.5; an older Python keeps
+  ``python-lorem<2`` (:issue:`204`).
+
+* :func:`~lorem.word`, :func:`~lorem.sentence` and :func:`~lorem.paragraph` draw a
+  fresh word, sentence or paragraph on every :func:`next`, where an integer ``count``
+  repeated its items, and default to ``count=None``. Words come a pass over a fresh
+  shuffle of the pool at a time, in :class:`~lorem.LoremGenerator` and the ``get_*``
+  functions too, so seeded output changes once. A held :class:`~lorem.LoremGenerator`
+  also follows a :func:`random.seed` from its next pass, where a reseed never reset
+  the pool's order (:issue:`205`).
+
+* A sentence takes exactly the number of commas ``comma`` draws, where each went in
+  with even odds until one did not, and a ``word_range`` or ``sentence_range`` whose
+  low bound is below 1 raises :exc:`ValueError`, where 1.4.0 warned (:issue:`206`).
+
+* A :class:`str` ``pool`` raises :exc:`TypeError` wherever a pool is taken, before any
+  word is drawn, where 1.x drew its letters as words and 1.4.0 warned (:issue:`207`).
+
+* ``LoremGenerator.pool``, which warned on reading in 1.4.0, is removed and the word
+  pool is private, so :meth:`~lorem.LoremGenerator.gen_word` no longer draws from a
+  ``pool`` a subclass defines (:issue:`207`).
+
+* A sentence's first word has only its first letter capitalised, so ``iPhone`` starts
+  one as ``IPhone``, where :meth:`str.capitalize` gave ``Iphone`` and 1.4.0 warned.
+  :meth:`~lorem.LoremGenerator.gen_sentence` passes that word's
+  :meth:`~lorem.LoremGenerator.gen_word` call a function as ``func``, where it passed
+  ``'capitalize'``, so an override of :meth:`~lorem.LoremGenerator.gen_word` must
+  accept a callable ``func``, as the method does (:issue:`207`).
+
+Documentation
+-------------
+
+* ``SECURITY.md`` gives 1.4.x security fixes for 12 months after 2.0.0 (:issue:`208`).
+
+Packaging
+---------
+
+* The package metadata declares its licence as the SPDX expression ``BSD-3-Clause``,
+  with ``LICENSE`` as its licence file (PEP 639), where it gave the licence as text
+  and a classifier, and its classifiers name Python 3.11 to 3.15 (:issue:`204`).
+
+Project Infrastructure
+----------------------
+
+* A release asks for its approval only once its test gate and its own Conda Dry Run,
+  of the commit it releases, have passed, where a maintainer dispatched a dry run on
+  ``main`` by hand before approving (:issue:`203`).
+
+* CI blocks on Python 3.11 to 3.15 and PyPy 3.12, and tests PyPy 3.11 without
+  blocking, where it tested Python 3.5 to 3.10 and PyPy 3.8 to 3.10 too
+  (:issue:`204`).

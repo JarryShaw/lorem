@@ -175,7 +175,8 @@ changing their code"**. A breaking change's commit carries the mark too: its sub
 is ``type(scope)!:``, with one ``BREAKING-CHANGE:`` footer per break
 (``CONTRIBUTING.md``).
 
-**1.4.0 is a minor release and takes no breaking change** (:issue:`130`).
+**A minor or patch release takes no breaking change**; a breaking change waits for the
+next major release (:issue:`130`, :issue:`185`).
 
 **What a call returns under a given** :func:`random.seed` **is part of the 2.x
 contract**, on the same Python, with an ordered pool and a deterministic ``func``, so
