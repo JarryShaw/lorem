@@ -13,16 +13,16 @@ __tier__ = 'ALL'
 import itertools
 import random
 import unittest
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, Iterable, List
 
 import lorem
 
 islice = itertools.islice
 
 
-def generate() -> List[str]:
-    """Call each :class:`lorem.LoremGenerator` method."""
-    gen = lorem.LoremGenerator(pool=('p', 'q', 'r'), dupe=2)
+def generate(pool: Iterable[str] = ('p', 'q', 'r')) -> List[str]:
+    """Call each :class:`lorem.LoremGenerator` method, with ``dupe=2``."""
+    gen = lorem.LoremGenerator(pool=pool, dupe=2)
     return [gen.gen_word(), gen.gen_sentence(comma=(0, 1), word_range=(2, 3)),
             gen.gen_paragraph(comma=(0, 1), word_range=(1, 2), sentence_range=(2, 2))]
 
@@ -30,6 +30,7 @@ def generate() -> List[str]:
 #: Representative calls of every public function.
 CALLS = {
     'generator': generate,
+    'generator_iter': lambda: generate(iter(('p', 'q', 'r'))),
     'word': lambda: list(islice(lorem.word(count=3), 7)),
     'word_func': lambda: list(islice(lorem.word(count=2, func='replace', args=('i', 'I')), 3)),
     'word_pool': lambda: list(islice(lorem.word(count=4, pool=('a', 'b', 'c')), 5)),
@@ -53,6 +54,7 @@ CALLS = {
 GOLDEN = {
     0: {
         'generator': (['q', 'R q p, r p p.', 'P r. Q q.'], 1332073689),
+        'generator_iter': (['q', 'R q p, r p p.', 'P r. Q q.'], 1332073689),
         'get_paragraph': ('Sed. Mollit./Aliquip velit, ipsum ullamco, excepteur. Anim cillum, nostrud, '
                           'proident exercitation.', 3498108526),
         'get_sentence': ('Sed mollit aliquip velit ipsum.', 3449629565),
@@ -88,6 +90,7 @@ GOLDEN = {
     },
     1: {
         'generator': (['r', 'P r p, q q r.', 'Q, p q. P r, q.'], 109289145),
+        'generator_iter': (['r', 'P r p, q q r.', 'Q, p q. P r, q.'], 109289145),
         'get_paragraph': ('Eu voluptate, labore, consectetur aliqua. Anim esse, incididunt ex, nostrud./Tempor '
                           'eiusmod. Fugiat aliquip, consequat, ea culpa.', 2357072719),
         'get_sentence': ('Eu voluptate labore consectetur aliqua anim esse incididunt, ex nostrud tempor '
