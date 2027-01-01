@@ -27,7 +27,7 @@ requirements:
   # requires-python's floor, which a noarch package keeps as written, so the one
   # build installs on every Python from it.
   run:
-    - python >=3.11
+    - python >=3.7
 
 test:
  imports:

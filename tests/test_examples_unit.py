@@ -8,6 +8,8 @@ defining it, and run where a reader would: with :mod:`itertools`, :mod:`random` 
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): lorem's documented examples, on every Python it supports.
 __tier__ = 'ALL'
 

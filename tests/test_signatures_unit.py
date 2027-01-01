@@ -8,6 +8,8 @@ signature is walked as well, so a new one taking an option by position fails her
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): the signatures are the public contract on every interpreter, which raises the TypeError.
 __tier__ = 'ALL'
 

@@ -7,6 +7,8 @@ so a change to how many draws a call makes fails as well.
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): seeded output, a 2.x contract on each Python lorem supports.
 __tier__ = 'ALL'
 

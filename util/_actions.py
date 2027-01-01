@@ -23,12 +23,17 @@ has to read an uploaded copy.
 
 """
 
+from __future__ import annotations
+
 import contextlib
 import os
 import sys
 import uuid
 from collections.abc import Iterator, Mapping
-from typing import Self, TextIO
+from typing import TYPE_CHECKING, TextIO
+
+if TYPE_CHECKING:
+    from typing import Self  # novm: read by the type checker alone, as typing has it from 3.11
 
 __all__ = ['LEVELS', 'SUMMARY_COPY', 'escape_data', 'escape_property', 'annotation', 'annotate', 'group',
            'set_output', 'summary', 'open_summary']

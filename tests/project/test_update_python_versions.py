@@ -227,8 +227,9 @@ class TestTheRules(_Tree):
         process = texts['docs/source/contributing/conventions/process.rst']
         self.assertIn('runs the end-of-life Pythons,\n   CPython 3.7 to 3.11 and PyPy 3.8 to 3.11.', process)
         self.assertIn('[e.g. 3.15, 3.14, 3.12]', texts['.github/ISSUE_TEMPLATE/bug_report.md'])
-        # Every CPython version keeps its classifier.
-        self.assertNotIn('pyproject.toml', texts)
+        # A KTLO version keeps no classifier (#226).
+        self.assertNotIn('"Programming Language :: Python :: 3.11",', texts['pyproject.toml'])
+        self.assertIn('    "Programming Language :: Python :: 3.12",\n', texts['pyproject.toml'])
         self.assertIn('- 3.11 moves to KTLO (end-of-life; setup-python builds it for `ubuntu-latest`)\n',
                       upv.commit_message(plan))
         self.drop_builds('3.11', 'linux', '26.04')

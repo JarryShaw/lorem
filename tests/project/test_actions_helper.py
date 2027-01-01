@@ -56,7 +56,7 @@ HELPER = ROOT / 'util' / '_actions.py'
 #: The top-level modules the helper imports, each in the standard library of every
 #: Python from :data:`~tests._util_floors.UTIL_FLOOR`: the running interpreter's
 #: :data:`sys.stdlib_module_names` would pass a newer one, such as ``annotationlib``.
-STDLIB = frozenset({'collections', 'contextlib', 'os', 'sys', 'typing', 'uuid'})
+STDLIB = frozenset({'__future__', 'collections', 'contextlib', 'os', 'sys', 'typing', 'uuid'})
 #: Each script that imports the helper, sorted, with a trivial run of it that gets
 #: past its imports: ``(arguments, environment)``.
 RUNS = {
@@ -178,7 +178,7 @@ class TestStandardLibraryOnly(unittest.TestCase):
     def test_the_import_check_sees_a_newer_module(self) -> None:
         self.assertEqual(sorted(imported('import annotationlib\nfrom os import path\n') - STDLIB), ['annotationlib'])
         self.assertEqual(sorted(imported('def f():\n    from . import x\n') - STDLIB), ['.'])
-        self.assertEqual(sorted(imported('from __future__ import annotations\n') - STDLIB), ['__future__'])
+        self.assertEqual(sorted(imported('from tomllib import loads\n') - STDLIB), ['tomllib'])
 
 
 class TestCommands(unittest.TestCase):

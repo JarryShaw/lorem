@@ -11,8 +11,9 @@ or from a word pool of your own.
 
 .. important::
 
-   lorem supports **Python 3.11** or later. CI blocks on the Pythons that are not
-   end-of-life and runs the older ones as non-blocking legs (:ref:`process`).
+   lorem supports **Python 3.7** or later. CI blocks on the Pythons that are not
+   end-of-life and runs the older ones as non-blocking legs (:ref:`process`). A
+   source build needs Python 3.10 or later, so 3.7 to 3.9 install the wheel.
 
 .. .. contents::
 ..    :depth: 2
@@ -115,7 +116,7 @@ From conda:
 
    conda install -c jarryshaw lorem
 
-On a Python older than 3.11, pin the 1.x line, whose 1.4.x releases get security
+On a Python older than 3.7, pin the 1.x line, whose 1.4.x releases get security
 fixes only:
 
 .. code-block:: shell

@@ -82,6 +82,8 @@ The script is standard library only, and runs on every Python lorem supports.
 
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import difflib

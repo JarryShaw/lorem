@@ -5,8 +5,8 @@
   context both rulesets require, on ``latest``.
 * :class:`TestTheLinters` -- bandit, mypy, vermin and pylint are advisory, and pycodestyle blocks below them. Each
   runs its Makefile target with ``RUN=`` and exits with its status, run with a stand-in ``make``. pylint, mypy and
-  vermin lint for the ``requires-python`` floor, pycodestyle and pylint read one line length, and Unit Tests runs no
-  linter.
+  vermin lint for the ``requires-python`` floor, mypy for the oldest it accepts if newer, pycodestyle and pylint read
+  one line length, and Unit Tests runs no linter.
 * :class:`TestActionlint` -- one release, pinned by version and checksum, verified before it runs: run with a
   stand-in ``curl`` and ``tar``, a download failing the checksum fails the step before it unpacks. It blocks, lints
   every workflow, and no finding skips a step after it. Each ``-ignore`` hides one false positive, and only while a
@@ -100,6 +100,8 @@ STAND_INS = {
 DOWNLOAD = 'a stand-in for the actionlint release archive\n'
 #: A ``NAME = value`` variable line of the Makefile.
 VARIABLE = re.compile(r'(?m)^(?P<name>[A-Z_]+) = (?P<value>.*)$')
+#: The oldest ``python_version`` mypy accepts, which :file:`mypy.ini` targets while the floor is older (#226).
+MYPY_OLDEST = (3, 10)
 #: A ``# nosec`` naming its bandit tests, then the reason they do not apply in a comment of its own: bandit reads
 #: every word up to the next ``#`` as a test.
 NOSEC = re.compile(r'#\s*nosec: B\d{3}(?:, B\d{3})* # \S')
@@ -305,11 +307,12 @@ class TestTheLinters(StepTest):
 
     def test_pylint_mypy_and_vermin_lint_for_the_requires_python_floor(self):
         """pylint and mypy otherwise assume the Python they run on; vermin's ``-`` checks only that nothing needs
-        newer."""
+        newer. mypy takes :data:`MYPY_OLDEST` where the floor is older."""
         self.assertEqual(flag(variables()['PYLINT_FLAGS'], '--py-version'), floor())
         mypy = configparser.ConfigParser()
         mypy.read_string(read('mypy.ini'))
-        self.assertEqual(mypy.get('mypy', 'python_version'), floor())
+        oldest = max(tuple(map(int, floor().split('.'))), MYPY_OLDEST)
+        self.assertEqual(mypy.get('mypy', 'python_version'), '.'.join(map(str, oldest)))
         self.assertNotRegex(variables()['MYPY_FLAGS'], r'(?:^|\s)--python-version\b')
         self.assertRegex(read('vermin.ini'), r'(?m)^targets = {}-$'.format(re.escape(floor())))
         self.assertNotRegex(variables()['VERMIN_FLAGS'], r'(?:^|\s)(?:-t|--target)\b')

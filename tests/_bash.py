@@ -7,6 +7,8 @@ imports it (#172).
 
 """
 
+from __future__ import annotations
+
 __all__ = ['BASH_STARTUP', 'FAKE_GH', 'bash_argv']
 
 #: Flags every ``bash`` a test starts is run with, as GitHub Actions runs a

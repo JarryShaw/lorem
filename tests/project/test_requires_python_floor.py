@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""#204: lorem requires Python 3.11, the floor 2.0.0 raises to (#185).
+"""#204, #226: lorem requires Python 3.7, the lowest its grammar allows (#226).
 
 An end-of-life version at or above the floor stays a non-blocking KTLO leg until
 3.0.0, so no version of :file:`.github/python-versions.toml` is below it. Pinned here:
 
-* ``requires-python`` is floored at 3.11, the oldest version of
+* ``requires-python`` is floored at 3.7, the oldest version of
   :file:`.github/python-versions.toml` in either implementation, and at nothing else;
 * the classifiers claim ``3 :: Only`` and both implementations;
 * no requirement carries a ``python_version`` marker that reads the same on every
@@ -22,7 +22,7 @@ An end-of-life version at or above the floor stays a non-blocking KTLO leg until
   and the standard library that floor has;
 * every other :file:`util/` script runs on ubuntu-latest's ``python3``, conda's base
   ``python`` or setup-python's ``latest``, and parses at
-  :data:`SUPPORTED_FLOOR`, whose ``Compat`` leg compiles all of :file:`util/`, as
+  :data:`~tests._util_floors.SUPPORTED_FLOOR`, whose ``Compat`` leg compiles all of :file:`util/`, as
   :mod:`tests.project.test_compat_util_floor` pins; a module every test leg imports
   names one only to read it, or skips below the Python it needs.
 
@@ -49,7 +49,7 @@ import unittest
 from typing import TYPE_CHECKING
 
 from tests import _tiers, _workflows
-from tests._util_floors import UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
+from tests._util_floors import SUPPORTED_FLOOR, UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
 from tests._workflows import NULL, STATUS, UnsupportedExpression, evaluate_condition, parse_condition
 from tests.project.test_ci_python_versions import expand, live_outputs, matrix, read_tiers, resolve
 
@@ -59,16 +59,22 @@ if TYPE_CHECKING:
 
 ROOT = _workflows.ROOT
 
-#: The floor 2.0.0 raises to (#185, #204).
-FLOOR = (3, 11)
+#: The floor of 2.0.0: the lowest the grammar of lorem/ allows, as ``from __future__ import annotations`` needs 3.7
+#: (#226).
+FLOOR = (3, 7)
 
-#: The grammar every :file:`util/` script off :data:`~tests._util_floors.UTIL_FLOOR_SCRIPTS` keeps to: the oldest
-#: supported CPython, whose ``Compat`` leg compiles all of :file:`util/` (#182).
-SUPPORTED_FLOOR = (3, 11)
-
-#: Each top-level standard library module newer than :data:`FLOOR`, with the CPython adding it, which a floor script
-#: may not import: :data:`sys.stdlib_module_names` is the running Python's, never the floor's.
-NEWER_THAN_FLOOR = {'annotationlib': (3, 14), 'compression': (3, 14), 'profiling': (3, 15)}
+#: Each top-level standard library module newer than :data:`FLOOR`, private ones too, with the CPython adding it,
+#: which a floor script may not import: :data:`sys.stdlib_module_names` is the running Python's, never the floor's.
+NEWER_THAN_FLOOR = {
+    '_aix_support': (3, 9), '_android_support': (3, 13), '_apple_support': (3, 13), '_ast_unparse': (3, 14),
+    '_colorize': (3, 13), '_hmac': (3, 14), '_interpchannels': (3, 13), '_interpqueues': (3, 13),
+    '_interpreters': (3, 13), '_ios_support': (3, 13), '_math_integer': (3, 15), '_opcode_metadata': (3, 13),
+    '_posixshmem': (3, 8), '_py_warnings': (3, 14), '_pydatetime': (3, 12), '_pylong': (3, 12), '_pyrepl': (3, 13),
+    '_remote_debugging': (3, 14), '_sha2': (3, 12), '_statistics': (3, 8), '_suggestions': (3, 13),
+    '_sysconfig': (3, 13), '_tokenize': (3, 11), '_types': (3, 14), '_typing': (3, 11), '_zoneinfo': (3, 9),
+    '_zstd': (3, 14), 'annotationlib': (3, 14), 'compression': (3, 14), 'graphlib': (3, 9), 'profiling': (3, 15),
+    'tomllib': (3, 11), 'zoneinfo': (3, 9),
+}
 
 #: A ``python_version`` comparison in a requirement's marker.
 MARKER = re.compile(r'''python_version\s*(<=|>=|==|!=|<|>)\s*['"](\d+)\.(\d+)['"]''')
@@ -144,8 +150,11 @@ LOGIN_SHELL = re.compile(r'^bash\s+-\w*l')
 SCRIPT_NAME = re.compile(r'(?<![\w.-])(?P<stem>\w[\w-]*)\.py\b')
 
 #: The modules every test leg imports that name a script off :data:`UTIL_FLOOR_SCRIPTS` to load or run it, each
-#: skipping below the Python it needs, and how: none, while every leg runs :data:`SUPPORTED_FLOOR` or newer.
-GUARDED: dict[str, str] = {}
+#: skipping below the Python it needs, and how.
+GUARDED = {
+    'tests/project/test_ci_scripts.py': 'needs(), below SUPPORTED_FLOOR for each script off the floor set',
+    'tests/project/test_test_tiers.py': 'skipIf, below the 3.11 util/python_versions.py needs for tomllib',
+}
 
 #: The modules every test leg imports that name a script off :data:`UTIL_FLOOR_SCRIPTS` and neither load nor run
 #: one, each with what they read.
@@ -436,7 +445,7 @@ def named_scripts(path: pathlib.Path, stems: set[str]) -> set[str]:
 
 
 class RequiresPythonFloorTests(unittest.TestCase):
-    """``requires-python``, the classifiers and the requirements agree on 3.11."""
+    """``requires-python``, the classifiers and the requirements agree on 3.7."""
 
     def setUp(self) -> None:
         self.pyproject = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
@@ -450,12 +459,12 @@ class RequiresPythonFloorTests(unittest.TestCase):
             found += [(f'project.optional-dependencies.{extra}', text) for text in texts]
         return found
 
-    def test_requires_python_is_floored_at_3_11(self) -> None:
+    def test_requires_python_is_floored_at_3_7(self) -> None:
         """The oldest CPython of .github/python-versions.toml, and no version of either implementation is older:
         an end-of-life version at or above the floor stays KTLO until 3.0.0 (#185)."""
         clauses = [clause.strip() for clause in self.project['requires-python'].split(',')]
         floors = [clause for clause in clauses if clause.startswith('>')]
-        self.assertEqual(floors, ['>=3.11'])
+        self.assertEqual(floors, ['>=3.7'])
         self.assertEqual(requires_python_floor(self.project['requires-python']), f'{FLOOR[0]}.{FLOOR[1]}')
         if not (ROOT / '.github').is_dir():
             self.skipTest('.github/ is not shipped in the source distribution')

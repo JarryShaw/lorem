@@ -1054,12 +1054,12 @@ def adjacent(matches: list[re.Match[str]], text: str) -> bool:
 
 
 def rewrite_classifiers(text: str, facts: dict[str, Any]) -> tuple[str, list[str]]:
-    """The version classifiers: every CPython version the file lists, KTLO too, as lorem keeps its floor (#132)."""
+    """The version classifiers: the supported tier's CPython versions alone, as lorem claims no KTLO one (#226)."""
     matches = list(CLASSIFIER.finditer(text))
     if not matches or not adjacent(matches, text):
         return text, ['the version classifiers are not one run of lines']
     block = '\n'.join(f'{matches[0]["indent"]}"Programming Language :: Python :: {version}",'
-                      for version in facts['cpython'])
+                      for version in facts['supported'])
     return text[:matches[0].start()] + block + text[matches[-1].end():], []
 
 
@@ -1087,7 +1087,7 @@ def make_facts(data: dict[str, Any]) -> dict[str, Any]:
     """What the prose states, from the tier file's data: each tier, CPython's under its name, PyPy's prefixed."""
     return {'latest': data['latest'], 'supported': pv.tier(data, 'cpython', 'supported'),
             'ktlo': pv.tier(data, 'cpython', 'ktlo'), 'pypy-supported': pv.tier(data, 'pypy', 'supported'),
-            'pypy-ktlo': pv.tier(data, 'pypy', 'ktlo'), 'cpython': list(data['versions']['cpython'])}
+            'pypy-ktlo': pv.tier(data, 'pypy', 'ktlo')}
 
 
 def regenerate(path: str, text: str, facts: dict[str, Any]) -> tuple[str, list[str]]:

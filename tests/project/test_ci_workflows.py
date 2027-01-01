@@ -19,7 +19,7 @@ import unittest
 
 from tests._bash import bash_argv
 from tests._util_floors import UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
-# The readers, kept to Python 3.11 for the ALL modules, and re-exported for the modules importing them from here.
+# The readers, kept to Python 3.7 for the ALL modules, and re-exported for the modules importing them from here.
 from tests._workflow_files import (ROOT, WORKFLOWS, names, needs_tree, needs_yaml, steps, text,
                                    workflow, yaml)
 from tests.project.test_ci_python_versions import read_tiers

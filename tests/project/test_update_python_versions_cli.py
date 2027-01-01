@@ -121,8 +121,7 @@ FAKE_GIT = textwrap.dedent('''\
 #: PyPy 3.12 supported and 3.8 to 3.11 KTLO.
 FACTS = {'latest': '3.15', 'supported': ['3.11', '3.12', '3.13', '3.14', '3.15'],
          'ktlo': ['3.7', '3.8', '3.9', '3.10'], 'pypy-supported': ['pypy3.12'],
-         'pypy-ktlo': ['pypy3.8', 'pypy3.9', 'pypy3.10', 'pypy3.11'],
-         'cpython': ['3.7', '3.8', '3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']}
+         'pypy-ktlo': ['pypy3.8', 'pypy3.9', 'pypy3.10', 'pypy3.11']}
 #: The rulesets the proposal names, in the body and the report.
 RULESETS = '30924138 (`main`) and 30924141 (`develop`)'
 
@@ -385,10 +384,10 @@ class TestTheProse(unittest.TestCase):
             with self.subTest(rewrite=rewrite.__name__, text=text):
                 self.assertEqual(rewrite(text, FACTS), (text, [problem]))
 
-    def test_the_classifiers_name_every_cpython_version_the_file_lists(self) -> None:
-        """KTLO ones too, as lorem keeps its floor (#132), in the indent of the first."""
+    def test_the_classifiers_name_the_supported_tier_alone(self) -> None:
+        """No KTLO version, as lorem claims none (#226), in the indent of the first."""
         self.assertEqual(upv.rewrite_classifiers(self.CLASSIFIERS, FACTS), (''.join(
-            f'    "Programming Language :: Python :: {version}",\n' for version in FACTS['cpython']), []))
+            f'    "Programming Language :: Python :: {version}",\n' for version in FACTS['supported']), []))
 
     def test_each_files_problems_are_reported(self) -> None:
         """:func:`regenerate` returns its claims' problems and each rewriter's."""

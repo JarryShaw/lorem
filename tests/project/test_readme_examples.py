@@ -8,6 +8,8 @@ them on a docs-only diff, which skips ``test``; ``ALL``, so each leg off ``lates
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): runs the README's examples with lorem, on every Python it supports.
 __tier__ = 'ALL'
 

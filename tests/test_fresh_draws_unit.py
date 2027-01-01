@@ -8,6 +8,8 @@ is a 2.x contract on the same Python (#185).
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): lorem's fresh draws, on every Python it supports.
 __tier__ = 'ALL'
 

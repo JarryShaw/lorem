@@ -25,6 +25,8 @@ The ``test-ktlo`` legs run it on their own interpreter, so it keeps to what
 
 """
 
+from __future__ import annotations
+
 import os
 import resource
 import signal

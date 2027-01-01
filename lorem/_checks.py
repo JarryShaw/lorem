@@ -4,6 +4,8 @@
 The argument checks of :mod:`lorem`.
 
 """
+from __future__ import annotations
+
 import operator
 import random
 from collections.abc import Iterable, Sequence, Sized

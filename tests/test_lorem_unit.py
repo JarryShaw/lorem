@@ -2,6 +2,8 @@
 # pylint: disable=protected-access, unused-argument
 """Each :mod:`lorem` function, with :mod:`random` and the word pool mocked."""
 
+from __future__ import annotations
+
 #: Test tier (#172): each lorem function, on every Python it supports.
 __tier__ = 'ALL'
 

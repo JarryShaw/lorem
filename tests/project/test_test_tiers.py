@@ -17,7 +17,7 @@
 * :class:`TestVermin` -- the Makefile's vermin targets check :mod:`lorem` and exactly
   :func:`~tests._tiers.every_leg`.
 
-The tier reader runs in every leg's hook, so this module runs on every leg and keeps to Python 3.11. The workflow
+The tier reader runs in every leg's hook, so this module runs on every leg and keeps to Python 3.7. The workflow
 tests need PyYAML, and the sdist ships neither :file:`.github/` nor the Makefile, so those skip there.
 
 """
@@ -551,6 +551,7 @@ class TestTheLegs(unittest.TestCase):
                 else:
                     self.assertRegex(versions[0], LATEST)
 
+    @unittest.skipIf(sys.version_info < (3, 11), 'util/python_versions.py needs tomllib (3.11)')
     def test_no_ktlo_leg_is_latest_and_a_test_leg_is(self):
         spec = importlib.util.spec_from_file_location('python_versions', os.path.join(ROOT, 'util',
                                                                                       'python_versions.py'))
@@ -589,7 +590,7 @@ class TestVermin(unittest.TestCase):
                                 check=False)  # nosec B603 B607
         self.assertEqual(result.returncode, 0, result.stdout)
         lines = [line for line in result.stdout.splitlines() if line.startswith('vermin ')]
-        self.assertEqual(lines, ['vermin --eval-annotations -vv lorem ' + ' '.join(_tiers.every_leg())])
+        self.assertEqual(lines, ['vermin -vv lorem ' + ' '.join(_tiers.every_leg())])
 
     def test_the_script_prints_every_leg(self):
         result = subprocess.run([sys.executable, os.path.join('tests', '_tiers.py')], cwd=ROOT,

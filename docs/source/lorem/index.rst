@@ -18,7 +18,7 @@ Lorem Ipsum Generator
 
 .. versionchanged:: 2.0.0
 
-   Requires Python 3.11 or later, where 1.4.0 allowed 3.5; an older Python keeps
+   Requires Python 3.7 or later, where 1.4.0 allowed 3.5; an older Python keeps
    ``python-lorem<2``.
 
 .. versionremoved:: 2.0.0
