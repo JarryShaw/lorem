@@ -15,8 +15,10 @@ nothing installed, this runs them all; on an older Python set ``LOREM_TEST_TIER=
 
    python -m unittest discover -s tests -t . -v
 
-That is what every CI leg runs, the KTLO tier's included (:ref:`process`), each
-loading the test tier it runs (`Test Tiers`_). **Assert that** :mod:`lorem`
+That is what every leg of Unit Tests but the coverage one runs, the KTLO tier's
+included (:ref:`process`); the coverage leg runs the same discovery under
+``coverage run --parallel-mode`` (:doc:`workflows`). Each leg loads the test tier it
+runs (`Test Tiers`_). **Assert that** :mod:`lorem`
 **imports from the tree under test** --
 ``python -c 'import lorem; print(lorem.__file__)'`` -- since an installed copy
 otherwise wins, and read the runner's own summary (``Ran N tests`` and ``OK`` or

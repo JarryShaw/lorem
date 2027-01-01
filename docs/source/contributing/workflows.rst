@@ -663,9 +663,9 @@ workflow uploads into its caller's run, so its package is the
 ``conda-dry-run-package-<attempt>`` artifact, apart from the
 ``conda-package-<attempt>`` that Create Release's conda jobs upload and read.
 :file:`tests/project/test_ci_conda_dry_run.py` holds each job to Create Release's, so
-an edit to one goes in both, and fails anything that tags, pushes, uploads, posts or
-refers to a secret or the job's token, a job naming an environment or passing on
-secrets, and a scope beyond ``contents: read``.
+an edit to one goes in both, and fails anything that tags, pushes, uploads to an
+index or a release, posts or refers to a secret or the job's token, a job naming an
+environment or passing on secrets, and a scope beyond ``contents: read``.
 
 Called, it sees Create Release's ``github`` context, so it builds the commit that run
 releases, and its concurrency group keys on that run's id. A dispatch runs it alone,

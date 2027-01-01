@@ -37,9 +37,11 @@ CI runs the Pythons lorem supports in two tiers, as PyPCAPKit's ``main`` does
    (:ref:`test-tiers`, :ref:`test-coverage`).
 
 **An end-of-life Python at or above the floor stays a KTLO leg until 3.0.0**, and
-the floor stays where it is. A leg leaves earlier only once setup-python can no
-longer build it, as PyPCAPKit allows, and a KTLO tier left empty is deleted, with the
-tests that assume it. Ruled on :issue:`185`.
+2.x keeps 2.0.0's floor. A leg leaves earlier only once setup-python can no longer
+build it, as PyPCAPKit allows. Ruled on :issue:`185`, and on :issue:`211` as
+DictDumper's option B: the tier lists only end-of-life versions at or above the
+floor, and its machinery stays, the rest of PyPCAPKit's following 2.0.0
+(:issue:`225`).
 
 Python Versions proposes each change to :file:`.github/python-versions.toml`
 (:doc:`../workflows`).

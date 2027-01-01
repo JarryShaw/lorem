@@ -33,13 +33,15 @@ python -m unittest discover -s tests -t . -v
 ```
 
 Check that `lorem` imports from your checkout (`python -c 'import lorem; print(lorem.__file__)'`),
-since an installed copy otherwise wins. Every CI leg runs that command, the end-of-life Pythons
-included, and off `latest` it runs the `ALL` test tier alone (`LOREM_TEST_TIER=ALL`, *Test Tiers*
-in `docs/source/contributing/testing.rst`). So an `ALL` module and the helpers it imports keep to
-Python 3.7 syntax, while a `LATEST` module may use any syntax `latest` parses. The tests are
-plain `unittest` and need only the standard library: a check needing a third-party package skips
-without it. The modules under `tests/project/` are pins: they read the repository's own text, and
-skip, naming the file, where the source distribution leaves it out.
+since an installed copy otherwise wins. Every leg of Unit Tests but the coverage one runs that
+command, the end-of-life Pythons included; the coverage leg runs the same discovery under
+`coverage run --parallel-mode`. Off `latest` a leg runs the `ALL` test tier alone
+(`LOREM_TEST_TIER=ALL`, *Test Tiers* in `docs/source/contributing/testing.rst`). So an `ALL`
+module and the helpers it imports keep to Python 3.7 syntax, while a `LATEST` module may use any
+syntax `latest` parses. The tests are plain `unittest` and need only the standard library: a check
+needing a third-party package skips without it. The modules under `tests/project/` are pins: they
+read the repository's own text, and skip, naming the file, where the source distribution leaves it
+out.
 
 **Output under a given `random.seed()` is part of the 2.x contract**, on the same Python with an
 ordered pool and a deterministic `func`, so a change must not alter what a seeded call returns (*The

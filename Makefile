@@ -33,7 +33,7 @@ dist-build:
 pipenv:
 	pipenv install --skip-lock --dev
 
-# Plain unittest, as every CI leg runs the suite.
+# Plain unittest, as CI runs the suite.
 test:
 	$(RUN) python -m unittest discover -s tests -t . -v
 
