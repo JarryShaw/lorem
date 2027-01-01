@@ -7,6 +7,9 @@ which :mod:`lorem` re-exports.
 
 .. versionadded:: 2.0.0
 
+   :func:`~lorem.strings.get_word`, :func:`~lorem.strings.get_sentence` and :func:`~lorem.strings.get_paragraph`
+   move here from :mod:`lorem` (:issue:`220`).
+
 """
 import itertools
 import os
@@ -59,6 +62,8 @@ def get_word(count: int | tuple[int, int] = 1, *,
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
             no words, or ``count`` is a tuple whose high bound is below its low one.
+
+    .. versionadded:: 1.0.0
 
     .. versionchanged:: 1.1.0
 
@@ -132,6 +137,8 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
             no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s low
             bound is below 1.
+
+    .. versionadded:: 1.0.0
 
     .. versionchanged:: 1.2.0
 
@@ -221,6 +228,8 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
             no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s or
             ``sentence_range``'s low bound is below 1.
+
+    .. versionadded:: 1.0.0
 
     .. versionchanged:: 1.2.0
 

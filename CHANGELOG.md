@@ -1,6 +1,6 @@
 ## 2.0.0 -- unreleased
 
-A major release, making the changes 1.4.0 warned for: every option keyword-only, `str` pools and ranges below 1 refused, `LoremGenerator.pool` private, and only a sentence's first letter capitalised. Every `next()` draws fresh text and a sentence takes exactly the commas `comma` draws, so seeded output changes, once: what a call returns under a given `random.seed()` then holds across 2.x, on the same Python with an ordered pool and a deterministic `func`. lorem requires Python 3.11 or later.
+A major release, making the changes 1.4.0 warned for: every option keyword-only, `str` pools and ranges below 1 refused, `LoremGenerator.pool` private, and only a sentence's first letter capitalised. Every `next()` draws fresh text and a sentence takes exactly the commas `comma` draws, so seeded output changes, once: what a call returns under a given `random.seed()` then holds across 2.x, on the same Python with an ordered pool and a deterministic `func`. `lorem` still exports `LoremGenerator` and the functions, which now live in the public modules `lorem.generator`, `lorem.iterators` and `lorem.strings`, and requires Python 3.11 or later.
 
 ### Breaking Changes
 
@@ -18,7 +18,7 @@ A major release, making the changes 1.4.0 warned for: every option keyword-only,
 
 - A sentence's first word has only its first letter capitalised, so `iPhone` starts one as `IPhone`, where `str.capitalize()` gave `Iphone` and 1.4.0 warned. `gen_sentence()` passes that word's `gen_word()` call a function as `func`, where it passed `'capitalize'`, so an override of `gen_word()` must accept a callable `func`, as the method does ([#207](https://github.com/JarryShaw/lorem/issues/207)).
 
-- `LoremGenerator`'s and each function's `__module__` names its public module, where it was `lorem`, so the class's `repr` and new pickles name it there, and their API reference entries move to the module pages. Patching `lorem.LoremGenerator` no longer changes what the functions draw; patch `lorem.iterators.LoremGenerator` instead. `lorem` no longer has `random`, `os` or `itertools` as attributes, so patch `random.randint` rather than `lorem.random.randint`. `lorem._TEXT` is removed; the default pool is now `lorem.generator._TEXT` ([#220](https://github.com/JarryShaw/lorem/issues/220)).
+- `LoremGenerator`'s and each function's `__module__` names its public module, where it was `lorem`, so the class's `repr` and new pickles name it there, and their API reference entries move to the module pages. Patching `lorem.LoremGenerator` no longer changes what the functions draw; patch `lorem.iterators.LoremGenerator` instead. `lorem` no longer has any of the modules or typing names it imported as attributes, such as `random`, `warnings` or `cast`, so patch `random.randint` rather than `lorem.random.randint`. `lorem._TEXT` is removed; the default pool is now `lorem.generator._TEXT` ([#220](https://github.com/JarryShaw/lorem/issues/220)).
 
 ### Added
 

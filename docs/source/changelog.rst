@@ -28,8 +28,8 @@ All notable changes to lorem are recorded here, newest first.
    1.4.0's.
 
 * **2.0.0** (unreleased) -- The changes 1.4.0 warned for, fresh text on every draw,
-  exactly the commas drawn, and Python 3.11 or later. :doc:`Full changelog
-  <changelog/2.0.0>`.
+  exactly the commas drawn, public modules for the class and the functions, and
+  Python 3.11 or later. :doc:`Full changelog <changelog/2.0.0>`.
 * **1.4.0** (2026-12-31) -- ``count=None`` for fresh text, warnings ahead of 2.0.0,
   bad counts and empty pools refused on the call, ``import lorem`` on 3.5, and one
   typed wheel. :doc:`Full changelog <changelog/1.4.0>`.

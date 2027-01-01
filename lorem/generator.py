@@ -8,6 +8,9 @@ default. :mod:`lorem` re-exports the class.
 
 .. versionadded:: 2.0.0
 
+   :class:`~lorem.generator.LoremGenerator` and :data:`~lorem.generator._TEXT` move here from :mod:`lorem`
+   (:issue:`220`).
+
 """
 import random
 from collections.abc import Callable, Iterable, Iterator

@@ -7,6 +7,9 @@
 
 .. versionadded:: 2.0.0
 
+   :func:`~lorem.iterators.word`, :func:`~lorem.iterators.sentence` and :func:`~lorem.iterators.paragraph` move
+   here from :mod:`lorem` (:issue:`220`).
+
 """
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
@@ -48,6 +51,8 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is above zero or :obj:`None`, and ``pool`` holds no words.
+
+    .. versionadded:: 1.0.0
 
     .. versionchanged:: 1.1.0
 
@@ -131,6 +136,8 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is below one, ``word_range``'s low bound is below 1, or ``pool`` holds no words.
+
+    .. versionadded:: 1.0.0
 
     .. versionchanged:: 1.1.0
 
@@ -228,6 +235,8 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is below one, ``word_range``'s or ``sentence_range``'s low bound is below 1,
             or ``pool`` holds no words.
+
+    .. versionadded:: 1.0.0
 
     .. versionchanged:: 1.1.0
 

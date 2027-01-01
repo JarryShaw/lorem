@@ -6,8 +6,10 @@ A major release, making the changes 1.4.0 warned for: every option keyword-only,
 only a sentence's first letter capitalised. Every :func:`next` draws fresh text and a
 sentence takes exactly the commas ``comma`` draws, so seeded output changes, once:
 what a call returns under a given :func:`random.seed` then holds across 2.x, on the
-same Python with an ordered pool and a deterministic ``func``. lorem requires Python
-3.11 or later.
+same Python with an ordered pool and a deterministic ``func``. :mod:`lorem` still
+exports :class:`~lorem.generator.LoremGenerator` and the functions, which now live in
+the public modules :mod:`lorem.generator`, :mod:`lorem.iterators` and
+:mod:`lorem.strings`, and requires Python 3.11 or later.
 
 Breaking Changes
 ----------------
@@ -55,10 +57,11 @@ Breaking Changes
   its public module, where it was ``lorem``, so the class's ``repr`` and new pickles
   name it there, and their API reference entries move to the module pages. Patching
   ``lorem.LoremGenerator`` no longer changes what the functions draw; patch
-  ``lorem.iterators.LoremGenerator`` instead. :mod:`lorem` no longer has ``random``,
-  ``os`` or ``itertools`` as attributes, so patch ``random.randint`` rather than
-  ``lorem.random.randint``. ``lorem._TEXT`` is removed; the default pool is now
-  :data:`lorem.generator._TEXT` (:issue:`220`).
+  ``lorem.iterators.LoremGenerator`` instead. :mod:`lorem` no longer has any of the
+  modules or typing names it imported as attributes, such as ``random``, ``warnings``
+  or ``cast``, so patch ``random.randint`` rather than ``lorem.random.randint``.
+  ``lorem._TEXT`` is removed; the default pool is now :data:`lorem.generator._TEXT`
+  (:issue:`220`).
 
 Added
 -----

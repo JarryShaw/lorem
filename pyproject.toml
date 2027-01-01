@@ -1,7 +1,7 @@
 [build-system]
 requires = [
     # The first release past every advisory, as PyPCAPKit's floor is: GHSA-xmj3-9gf7-h52w's
-    # fix. It also reads the SPDX ``license`` below.
+    # fix. It also reads the SPDX `license` below.
     "setuptools>=84.1.0",
 ]
 build-backend = "setuptools.build_meta"
@@ -63,7 +63,7 @@ zip-safe = true
 # The package alone: the tests are not installed (#132).
 packages = [ "lorem" ]
 
-# Listed, as setuptools ships ``py.typed`` unasked only from 69.0.0 on.
+# setuptools ships `py.typed` by default; listed so the wheel does not rest on that.
 [tool.setuptools.package-data]
 lorem = [ "py.typed" ]
 
