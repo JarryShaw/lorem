@@ -83,8 +83,9 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
        Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises
        :exc:`TypeError`.
 
-       Draws a fresh word on every :func:`next`, a shuffled pass over ``pool`` at a time, and ``count``
-       defaults to :obj:`None`, where an integer ``count`` repeated its words.
+       Draws a fresh word on every :func:`next`, from a fresh shuffled copy of ``pool`` each pass, so
+       ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
+       :obj:`None`, where an integer ``count`` repeated its words.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -168,10 +169,11 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
        Takes ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
        :exc:`TypeError`.
 
-       Draws a fresh sentence on every :func:`next`, and ``count`` defaults to :obj:`None`, where an integer
-       ``count`` repeated its sentences. Places exactly the number of commas ``comma`` draws, where each went
-       in with even odds until one did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound
-       is below 1, where it warned.
+       Draws a fresh sentence on every :func:`next`, from a fresh shuffled copy of ``pool`` each pass, so
+       ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
+       :obj:`None`, where an integer ``count`` repeated its sentences. Places exactly the number of commas
+       ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
+       ``word_range`` whose low bound is below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -268,10 +270,11 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
        Takes ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing one by
        position raises :exc:`TypeError`.
 
-       Draws a fresh paragraph on every :func:`next`, and ``count`` defaults to :obj:`None`, where an integer
-       ``count`` repeated its paragraphs. Places exactly the number of commas ``comma`` draws, where each went
-       in with even odds until one did not, and raises :exc:`ValueError` for a ``word_range`` or
-       ``sentence_range`` whose low bound is below 1, where it warned.
+       Draws a fresh paragraph on every :func:`next`, from a fresh shuffled copy of ``pool`` each pass, so
+       ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
+       :obj:`None`, where an integer ``count`` repeated its paragraphs. Places exactly the number of commas
+       ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
+       ``word_range`` or ``sentence_range`` whose low bound is below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 

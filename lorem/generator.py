@@ -49,8 +49,9 @@ class LoremGenerator:
 
        Takes ``dupe`` as a keyword-only parameter, so passing it by position raises :exc:`TypeError`.
 
-       Shuffles a fresh copy of the pool for each pass, so a :func:`random.seed` takes effect from the next
-       pass, where it shuffled one copy in place, which a reseed never reached.
+       Shuffles a fresh copy of the pool each pass, so seeded words change from the second pass even under one
+       seed, and a :func:`random.seed` takes effect from the next pass, where it reshuffled the last pass in
+       place, which a reseed changed but could not reset.
 
        Draws ``dupe`` copies of an iterator or generator ``pool`` on each pass, where it drew one, so such a
        pool's seeded output changes for a ``dupe`` above 1.

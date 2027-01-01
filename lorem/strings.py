@@ -91,8 +91,9 @@ def get_word(count: int | tuple[int, int] = 1, *,
        Takes ``sep``, ``func``, ``args``, ``kwargs`` and ``pool`` as keyword-only parameters, so passing one by
        position raises :exc:`TypeError`.
 
-       Draws a shuffled pass over ``pool`` at a time, where it shuffled ``count`` copies of it together, or one
-       of an iterator or generator ``pool``.
+       Draws a shuffled copy of ``pool`` each pass, where it shuffled ``count`` copies together, or reshuffled
+       one copy of an iterator or generator ``pool`` in place, so such a pool's seeded words change from the
+       second pass.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -162,10 +163,11 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
        Takes ``sep``, ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
        :exc:`TypeError`.
 
-       Draws a shuffled pass over ``pool`` at a time, where it shuffled ``count`` copies of it together, or one
-       of an iterator or generator ``pool``. Places exactly the number of commas ``comma`` draws, where each
-       went in with even odds until one did not, and raises :exc:`ValueError` for a ``word_range`` whose low
-       bound is below 1, where it warned.
+       Draws a shuffled copy of ``pool`` each pass, where it shuffled ``count`` copies together, or reshuffled
+       one copy of an iterator or generator ``pool`` in place, so such a pool's seeded words change from the
+       second pass. Places exactly the number of commas ``comma`` draws, where each went in with even odds until
+       one did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it
+       warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -256,10 +258,11 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
        Takes ``sep``, ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing
        one by position raises :exc:`TypeError`.
 
-       Draws a shuffled pass over ``pool`` at a time, where it first drew a size and shuffled that many copies
-       of it together, or one of an iterator or generator ``pool``. Places exactly the number of commas
-       ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
-       ``word_range`` or ``sentence_range`` whose low bound is below 1, where it warned.
+       Draws a shuffled copy of ``pool`` each pass, where it first drew a size and shuffled that many copies
+       together, or reshuffled an iterator or generator ``pool`` in place, so seeded words change from the
+       start. Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
+       did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low bound is below
+       1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
