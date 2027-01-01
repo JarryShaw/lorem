@@ -1009,9 +1009,9 @@ class TestTheSteps(unittest.TestCase):
                 self.assertIn('vars.RELEASE_APP_CLIENT_ID is unset: ' + setup, self.explain(outcome))
         self.assertNotIn(setup, self.explain('success'))
 
-    def test_a_refused_release_off_a_tag_push_names_the_tag_ruleset(self):
-        ruleset = ('Off a tag push this creates v1.4.0 too, so a refusal citing repository rules is the release tags '
-                   'ruleset, which needs the release App as a bypass actor.')
+    def test_a_refused_release_on_a_dispatch_or_a_workflow_run_names_the_tag_ruleset(self):
+        ruleset = ('A dispatch or a workflow_run creates a missing v1.4.0 tag too, so a refusal citing repository '
+                   'rules is the release tags ruleset, which needs the release App as a bypass actor.')
         for outcome in ('success', 'skipped'):
             for event in ('workflow_dispatch', 'workflow_run'):
                 with self.subTest(outcome=outcome, event=event):
