@@ -164,7 +164,7 @@ The 1.x Line
 
 **1.4.x gets security fixes only, for 12 months after 2.0.0 ships** (:issue:`185`),
 and a user on a Python older than 2.0.0's floor pins ``python-lorem<2``, as
-:file:`README.md` and :file:`SECURITY.md` say.
+:file:`README.md`, :file:`SECURITY.md` and the :doc:`front page </index>` say.
 
 **A** ``maint/1.x`` **branch is cut only when an accepted report needs a 1.4.N
 release**, from the newest ``v1.4.N`` tag. No workflow names ``maint/1.x``, so before
@@ -190,6 +190,13 @@ that release:
    :file:`create-release.yml`, so ``maint/1.x``'s copy sets ``make_latest: false`` on
    ``github``'s "Create Release" step, or GitHub marks 1.4.N its latest release over
    2.x.
+#. **Its milestones, by hand.** Milestone runs ``main``'s :file:`util/milestone.py`
+   against ``main``'s ``__version__`` whatever a pull request's base, so a pull
+   request into ``maint/1.x`` and the issue it fixes get the 2.x line's milestone.
+   Both move to ``lorem v1.4`` by hand. Later runs keep it, since Milestone replaces
+   a milestone only on a pull request into ``main`` while ``PATCH_PLANNED`` is on,
+   and on the issues it closes. A pull request closed unmerged, or an issue closed as
+   not planned or as a duplicate, loses it, as any item does.
 
 The Release App
 ---------------
@@ -314,10 +321,9 @@ joins ``UNBUILT`` in :file:`util/pages_versions.py`.
 **Read the Docs** serves https://lorem.jarryshaw.me/, building each version from the
 :file:`.readthedocs.yaml` in its own tree: ``latest`` from the Read the Docs
 project's default branch, ``develop``, and ``stable`` from the ``stable`` branch
-where one exists, and otherwise from the newest release tag. It is to build each
-final or ``.postN`` release tag, the tags ``AUTOMATED_RELEASE`` in
-:file:`docs/source/conf.py` matches, once the project is reconnected to GitHub
-(:issue:`131`).
+where one exists, and otherwise from the newest release tag. It builds each final or
+``.postN`` release tag, the tags ``AUTOMATED_RELEASE`` in :file:`docs/source/conf.py`
+matches (:issue:`131`).
 A tag whose tree carries no :file:`.readthedocs.yaml`, or one Read the Docs can no
 longer build, is built from an ``rtd/<tag>`` branch instead: the tag plus a
 :file:`.readthedocs.yaml` matched to that tag's own toolchain, served under the tag's

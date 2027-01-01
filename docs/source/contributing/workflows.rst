@@ -211,9 +211,8 @@ Ruleset ``30924141``, ``develop branch``, refuses a force-push or a deletion of
 ``develop`` and requires a pull request, which needs no approval but every review
 thread resolved, and these checks, on a branch up to date with its base:
 ``Required checks passed``, one ``Compat Python 3.N`` per supported CPython, and
-``Lint``. Ruleset ``30924138``, ``main``, carries the same rules but the checks, which
-it takes once the merge of ``develop`` brings this CI to ``main`` (:issue:`131`). A
-deploy key, such as the maintenance one, the admin role and the agent App
+``Lint``. Ruleset ``30924138``, ``main``, carries the same rules and checks. A deploy
+key, such as the maintenance one, the admin role and the agent App
 (:ref:`maintenance-workflow`) bypass both. Rulesets ``30924140``, ``main history``,
 and ``30924142``, ``develop history``, refuse a force-push or a deletion of their
 branch too, and only a deploy key and the admin role bypass them, so the agent App can

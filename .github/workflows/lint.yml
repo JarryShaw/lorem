@@ -175,8 +175,8 @@ jobs:
           exit "$status"
 
       # actionlint checks every workflow, running the image's shellcheck over
-      # each `run:` block. It blocks, and the `develop` ruleset requires `Lint`,
-      # so a finding holds a merge into `develop`. It runs after the other
+      # each `run:` block. It blocks, and both rulesets require `Lint`, so a
+      # finding holds a merge into `main` or `develop`. It runs after the other
       # linters so a finding skips none of them, and on `!cancelled()` so a
       # failed Python setup does not skip it.
       #
