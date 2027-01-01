@@ -16,8 +16,8 @@ end-of-life ones without letting a failure block anything.
 
 | Feature | What it does |
 |---|---|
-| 📝 **Text as a string** | [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word), [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) and [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) return a number of random words, sentences or paragraphs, joined by `sep`. |
-| 🔁 **Endless generators** | [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word), [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) and [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) yield a fresh text on every `next()`, so a caller takes as many as it needs. |
+| 📝 **Text as a string** | [`get_word()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_word), [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_sentence) and [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_paragraph) return a number of random words, sentences or paragraphs, joined by `sep`. |
+| 🔁 **Endless generators** | [`word()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.word), [`sentence()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.sentence) and [`paragraph()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.paragraph) yield a fresh text on every `next()`, so a caller takes as many as it needs. |
 | 🎲 **Random shapes** | A `get_*` function's `count` is a number or a `(low, high)` range to draw one from, and `comma`, `word_range` and `sentence_range` are `(low, high)` ranges for the commas in a sentence, the words in each of its clauses, and the sentences in a paragraph. |
 | 📚 **Your own words** | `pool` takes words of your own in place of the original passage's, and the `func` of `word()` and `get_word()` transforms each word, as the name of a `str` method or a function. |
 | 🌱 **Seeded output** | What a call returns under a given `random.seed()` is part of the 2.x contract, on the same Python with an ordered `pool` and a deterministic `func`, so a test or a fixture can rely on it. |
@@ -112,18 +112,18 @@ loads another file, such as a `lorem.py` of your own next to your script.
 ## Documentation
 
 The [official documentation](https://jarryshaw.github.io/lorem/) has the
-[API reference](https://jarryshaw.github.io/lorem/lorem.html), which draws how the functions call
-each other and has an entry for each name:
+[API reference](https://jarryshaw.github.io/lorem/lorem/index.html), which draws how the functions call
+each other and lists the page of each module, where each name has its entry:
 
 | Name | Gives | Parameters |
 |---|---|---|
-| [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word) | random words, joined by `sep` | `count, *, sep, func, args, kwargs, pool` |
-| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) | random sentences, joined by `sep` | `count, *, sep, comma, word_range, pool` |
-| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) | random paragraphs, joined by `sep` | `count, *, sep, comma, word_range, sentence_range, pool` |
-| [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word) | random words without end, each drawn afresh | `count, *, func, args, kwargs, pool` |
-| [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) | random sentences without end, each drawn afresh | `count, *, comma, word_range, pool` |
-| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) | random paragraphs without end, each drawn afresh | `count, *, comma, word_range, sentence_range, pool` |
-| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem.html#lorem.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, *, dupe` |
+| [`get_word()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_word) | random words, joined by `sep` | `count, *, sep, func, args, kwargs, pool` |
+| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_sentence) | random sentences, joined by `sep` | `count, *, sep, comma, word_range, pool` |
+| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_paragraph) | random paragraphs, joined by `sep` | `count, *, sep, comma, word_range, sentence_range, pool` |
+| [`word()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.word) | random words without end, each drawn afresh | `count, *, func, args, kwargs, pool` |
+| [`sentence()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.sentence) | random sentences without end, each drawn afresh | `count, *, comma, word_range, pool` |
+| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.paragraph) | random paragraphs without end, each drawn afresh | `count, *, comma, word_range, sentence_range, pool` |
+| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem/generator.html#lorem.generator.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, *, dupe` |
 
 Release notes are in the [changelog](https://jarryshaw.github.io/lorem/changelog.html);
 contribution guidelines are in

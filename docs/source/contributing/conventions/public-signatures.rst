@@ -4,9 +4,9 @@ Public Signatures
 -----------------
 
 How a public function or class of :mod:`lorem` takes its arguments: the module's
-functions, :class:`~lorem.LoremGenerator` and its methods. The owner ruled on
-:issue:`173` that lorem adopts DictDumper's public-signature rules, warning in a
-minor release first, and on :issue:`185` that 2.0.0 enforces them.
+functions, :class:`~lorem.generator.LoremGenerator` and its methods. The owner
+ruled on :issue:`173` that lorem adopts DictDumper's public-signature rules,
+warning in a minor release first, and on :issue:`185` that 2.0.0 enforces them.
 
 The Rules
 ~~~~~~~~~
@@ -34,9 +34,9 @@ The Primary Input
 
 *  **A function's is** ``count``, how many words, sentences or paragraphs it makes.
    ``pool`` is an option there, like every parameter after ``count``.
-*  :class:`~lorem.LoremGenerator`'s **is** ``pool``, the words it is built on, as
-   DictDumper's constructor takes the file it writes; ``dupe`` is an option. So
-   ``LoremGenerator(words)`` stays a valid call.
+*  :class:`~lorem.generator.LoremGenerator`'s **is** ``pool``, the words it is built
+   on, as DictDumper's constructor takes the file it writes; ``dupe`` is an option.
+   So ``LoremGenerator(words)`` stays a valid call.
 *  **A** ``gen_*`` **method has none after** ``self``: it draws from the
    generator's own pool, and its parameters are the options that follow ``count``
    on the matching function.

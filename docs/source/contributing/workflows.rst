@@ -667,9 +667,10 @@ Called, it sees Create Release's ``github`` context, so it builds the commit tha
 releases, and its concurrency group keys on that run's id. A dispatch runs it alone,
 on the commit to be tagged. It also runs on a pull request into any branch that
 changes a file its jobs read: :file:`conda/`, the :file:`LICENSE` the recipe names,
-:file:`pyproject.toml`, :file:`lorem/__init__.py`, whose ``__version__`` the package
-is built and tested at, either workflow, :file:`.github/python-versions.toml`, and
-the :file:`util/` scripts the jobs run with :file:`util/_actions.py`, which they
+:file:`pyproject.toml`, the package's modules (:file:`lorem/*.py`), which it builds
+and the test imports, with :file:`lorem/__init__.py` holding the ``__version__`` the
+package is built and tested at, either workflow, :file:`.github/python-versions.toml`,
+and the :file:`util/` scripts the jobs run with :file:`util/_actions.py`, which they
 import. No ruleset requires its checks: a pull request it does not run on would wait
 on them.
 

@@ -23,7 +23,7 @@ or from a word pool of your own.
    :caption: API Reference
    :hidden:
 
-   lorem
+   lorem/index
 
 .. toctree::
    :maxdepth: 1
@@ -70,14 +70,14 @@ joins a number of them into one string:
      - Generator
      - String
    * - words
-     - :func:`~lorem.word`
-     - :func:`~lorem.get_word`
+     - :func:`~lorem.iterators.word`
+     - :func:`~lorem.strings.get_word`
    * - sentences
-     - :func:`~lorem.sentence`
-     - :func:`~lorem.get_sentence`
+     - :func:`~lorem.iterators.sentence`
+     - :func:`~lorem.strings.get_sentence`
    * - paragraphs
-     - :func:`~lorem.paragraph`
-     - :func:`~lorem.get_paragraph`
+     - :func:`~lorem.iterators.paragraph`
+     - :func:`~lorem.strings.get_paragraph`
 
 .. code-block:: python
 
@@ -89,7 +89,7 @@ joins a number of them into one string:
    list(itertools.islice(lorem.paragraph(), 3))           # three paragraphs, each drawn afresh
    lorem.get_word(count=4, pool=['spam', 'ham', 'eggs'])  # words of your own
 
-How the functions build on each other is drawn on :doc:`lorem`.
+How the functions build on each other is drawn on :doc:`lorem/index`.
 
 Installation
 ============

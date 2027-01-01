@@ -12,23 +12,25 @@ same Python with an ordered pool and a deterministic ``func``. lorem requires Py
 Breaking Changes
 ----------------
 
-* Every parameter after the first, ``count`` or :class:`~lorem.LoremGenerator`'s
-  ``pool``, is keyword-only, as is every parameter of
-  :meth:`~lorem.LoremGenerator.gen_word`, :meth:`~lorem.LoremGenerator.gen_sentence`
-  and :meth:`~lorem.LoremGenerator.gen_paragraph`: passing one by position, as in
-  ``get_word(3, '-')`` or ``LoremGenerator(words, 2)``, raises :exc:`TypeError`, where
-  1.4.0 warned (:issue:`180`).
+* Every parameter after the first, ``count`` or
+  :class:`~lorem.generator.LoremGenerator`'s ``pool``, is keyword-only, as is every
+  parameter of :meth:`~lorem.generator.LoremGenerator.gen_word`,
+  :meth:`~lorem.generator.LoremGenerator.gen_sentence` and
+  :meth:`~lorem.generator.LoremGenerator.gen_paragraph`: passing one by position, as
+  in ``get_word(3, '-')`` or ``LoremGenerator(words, 2)``, raises :exc:`TypeError`,
+  where 1.4.0 warned (:issue:`180`).
 
 * lorem requires Python 3.11 or later, where 1.4.0 allowed 3.5; an older Python keeps
   ``python-lorem<2`` (:issue:`204`).
 
-* :func:`~lorem.word`, :func:`~lorem.sentence` and :func:`~lorem.paragraph` draw a
-  fresh word, sentence or paragraph on every :func:`next`, where an integer ``count``
-  repeated its items, and default to ``count=None``. Words come a pass over a fresh
-  shuffle of the pool at a time, in :class:`~lorem.LoremGenerator` and the ``get_*``
-  functions too, so seeded output changes once. A held :class:`~lorem.LoremGenerator`
-  also follows a :func:`random.seed` from its next pass, where a reseed never reset
-  the pool's order (:issue:`205`).
+* :func:`~lorem.iterators.word`, :func:`~lorem.iterators.sentence` and
+  :func:`~lorem.iterators.paragraph` draw a fresh word, sentence or paragraph on every
+  :func:`next`, where an integer ``count`` repeated its items, and default to
+  ``count=None``. Words come a pass over a fresh shuffle of the pool at a time, in
+  :class:`~lorem.generator.LoremGenerator` and the ``get_*`` functions too, so seeded
+  output changes once. A held :class:`~lorem.generator.LoremGenerator` also follows a
+  :func:`random.seed` from its next pass, where a reseed never reset the pool's order
+  (:issue:`205`).
 
 * A sentence takes exactly the number of commas ``comma`` draws, where each went in
   with even odds until one did not, and a ``word_range`` or ``sentence_range`` whose
@@ -38,15 +40,37 @@ Breaking Changes
   word is drawn, where 1.x drew its letters as words and 1.4.0 warned (:issue:`207`).
 
 * ``LoremGenerator.pool``, which warned on reading in 1.4.0, is removed and the word
-  pool is private, so :meth:`~lorem.LoremGenerator.gen_word` no longer draws from a
-  ``pool`` a subclass defines (:issue:`207`).
+  pool is private, so :meth:`~lorem.generator.LoremGenerator.gen_word` no longer draws
+  from a ``pool`` a subclass defines (:issue:`207`).
 
 * A sentence's first word has only its first letter capitalised, so ``iPhone`` starts
   one as ``IPhone``, where :meth:`str.capitalize` gave ``Iphone`` and 1.4.0 warned.
-  :meth:`~lorem.LoremGenerator.gen_sentence` passes that word's
-  :meth:`~lorem.LoremGenerator.gen_word` call a function as ``func``, where it passed
-  ``'capitalize'``, so an override of :meth:`~lorem.LoremGenerator.gen_word` must
-  accept a callable ``func``, as the method does (:issue:`207`).
+  :meth:`~lorem.generator.LoremGenerator.gen_sentence` passes that word's
+  :meth:`~lorem.generator.LoremGenerator.gen_word` call a function as ``func``, where
+  it passed ``'capitalize'``, so an override of
+  :meth:`~lorem.generator.LoremGenerator.gen_word` must accept a callable ``func``, as
+  the method does (:issue:`207`).
+
+* :class:`~lorem.generator.LoremGenerator`'s and each function's ``__module__`` names
+  its public module, where it was ``lorem``, so the class's ``repr`` and new pickles
+  name it there, and their API reference entries move to the module pages. Patching
+  ``lorem.LoremGenerator`` no longer changes what the functions draw; patch
+  ``lorem.iterators.LoremGenerator`` instead. :mod:`lorem` no longer has ``random``,
+  ``os`` or ``itertools`` as attributes, so patch ``random.randint`` rather than
+  ``lorem.random.randint``. ``lorem._TEXT`` is removed; the default pool is now
+  :data:`lorem.generator._TEXT` (:issue:`220`).
+
+Added
+-----
+
+* The public modules :mod:`lorem.generator`, holding
+  :class:`~lorem.generator.LoremGenerator`, :mod:`lorem.iterators`, holding
+  :func:`~lorem.iterators.word`, :func:`~lorem.iterators.sentence` and
+  :func:`~lorem.iterators.paragraph`, and :mod:`lorem.strings`, holding
+  :func:`~lorem.strings.get_word`, :func:`~lorem.strings.get_sentence` and
+  :func:`~lorem.strings.get_paragraph`, each with a page of the API reference.
+  :mod:`lorem` re-exports every public name, and a pickle naming one on :mod:`lorem`
+  still loads (:issue:`220`).
 
 Documentation
 -------------

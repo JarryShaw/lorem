@@ -9,7 +9,7 @@
   documentation names a page it has, and a fragment, here or from another page, a heading the README has.
 * :class:`TestTheReadmeFacts` -- the README installs the project by its distribution name and keeps its
   *Troubleshooting* (#142), states the ``requires-python`` floor, lists each public name with its
-  parameters as :file:`lorem/__init__.py` defines them, says ``word_range`` bounds each clause of a sentence,
+  parameters as the modules of :file:`lorem/` define them, says ``word_range`` bounds each clause of a sentence,
   and shows a seeded call printing what the same call's docstring example shows, which the doctests check.
 * :class:`TestTheDotfiles` -- :file:`.editorconfig` has the sections of DictDumper's that apply here, and
   :file:`.gitignore` ignores the environments and editor state DictDumper's does, but no tracked file.
@@ -32,7 +32,7 @@ import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 README = ROOT / 'README.md'
-SOURCE = ROOT / 'lorem' / '__init__.py'
+PACKAGE = ROOT / 'lorem'
 PYPROJECT = ROOT / 'pyproject.toml'
 DOCS = ROOT / 'docs' / 'source'
 CONF = DOCS / 'conf.py'
@@ -41,9 +41,8 @@ GITIGNORE = ROOT / '.gitignore'
 
 #: Where a README image is served from: this repository's ``main``, raw.
 RAW = 'https://raw.githubusercontent.com/JarryShaw/lorem/main/'
-#: Where the documentation is served, and its API reference, which the README links each public name into.
+#: Where the documentation is served, whose API pages the README links each public name into.
 SITE = 'https://jarryshaw.github.io/lorem/'
-API = SITE + 'lorem.html'
 #: The logo, and its PNG export, by path.
 LOGO = 'docs/Lorem.svg'
 FAVICON = 'docs/Lorem.png'
@@ -131,6 +130,16 @@ def slugs(text):
         slug = re.sub(r'[^\w\- ]', '', match.group('text').strip().lower()).replace(' ', '-')
         found[slug] = len(match.group('level'))
     return found
+
+
+def page_module(page):
+    """The module ``page``, a docname under :file:`docs/source/lorem/`, documents: its ``index`` the package (#220)."""
+    return re.sub(r'\.index\Z', '', page.replace('/', '.'))
+
+
+def module_page(module):
+    """The docname of the page documenting ``module``: ``lorem/index`` for the package itself (#220)."""
+    return module.replace('.', '/') + ('' if '.' in module else '/index')
 
 
 def normalised(text):
@@ -232,12 +241,17 @@ class TestTheReadmeLinks(unittest.TestCase):
             with self.subTest(url=url):
                 if path:
                     self.assertTrue(path.endswith('.html'), 'link a page by its .html')
-                if page == 'lorem' and fragment:
-                    self.assertRegex(fragment, r'\Alorem\.\w+\Z', 'link an API entry by its dotted name')
+                module = page_module(page)
+                api = page.startswith('lorem/')  # the package's pages, under lorem/ (#220)
+                if api and fragment:
+                    self.assertRegex(fragment, r'\A{}\.\w+\Z'.format(re.escape(module)),
+                                     'link an API entry by its dotted name, on the page of its module')
                 if SDIST and not (DOCS / (page + '.rst')).is_file():
                     continue
                 source = read(DOCS / (page + '.rst'))
-                if fragment and page != 'lorem':
+                if fragment and api:
+                    self.assertRegex(source, r'(?m)^\.\. auto\w+:: {}$'.format(re.escape(fragment[len(module) + 1:])))
+                elif fragment:
                     self.assertRegex(source, r'(?m)^\.\. _{}:$'.format(re.escape(fragment)))
 
     def test_each_fragment_names_a_readme_heading(self):
@@ -259,13 +273,21 @@ class TestTheReadmeLinks(unittest.TestCase):
 
 
 class TestTheReadmeFacts(unittest.TestCase):
-    """What the README says of lorem is what the project and :file:`lorem/__init__.py` define."""
+    """What the README says of lorem is what the project and the modules of :file:`lorem/` define, each top-level
+    name in one module alone, and :data:`lorem.__all__` in :file:`lorem/__init__.py` (#220)."""
 
     def setUp(self):
         self.text = read(README)
-        self.tree = ast.parse(read(SOURCE))
-        self.nodes = {node.name: node for node in self.tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
-        for node in self.tree.body:
+        self.nodes = {}
+        self.modules = {}
+        for path in sorted(PACKAGE.glob('*.py')):
+            for node in ast.parse(read(path)).body:
+                if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                    self.assertNotIn(node.name, self.nodes, 'defined in two modules')
+                    self.nodes[node.name] = node
+                    self.modules[node.name] = 'lorem' if path.stem == '__init__' else 'lorem.' + path.stem
+        self.assertIn('LoremGenerator', self.nodes)
+        for node in ast.parse(read(PACKAGE / '__init__.py')).body:
             if isinstance(node, ast.Assign) and [getattr(target, 'id', None) for target in node.targets] == ['__all__']:
                 self.public = ast.literal_eval(node.value)
 
@@ -317,7 +339,9 @@ class TestTheReadmeFacts(unittest.TestCase):
         for row in rows:
             name = row.group('name')
             with self.subTest(name=name):
-                self.assertEqual(row.group('url'), '{}#lorem.{}'.format(API, name))
+                module = self.modules[name]
+                self.assertEqual(row.group('url'),
+                                 '{}{}.html#{}.{}'.format(SITE, module_page(module), module, name))
                 self.assertEqual(bool(row.group('call')), isinstance(self.nodes[name], ast.FunctionDef),
                                  'write a function as name(), a class as its name')
                 self.assertEqual(row.group('parameters'), self.parameters(name))
@@ -333,10 +357,18 @@ class TestTheReadmeFacts(unittest.TestCase):
                 self.assertNotRegex(row, r"sentence's[^|.]*\bwords\b|\bwords\s+(?:in|of)\s+(?:each|a)\s+sentence\b")
 
     def test_each_api_link_names_a_public_name(self):
+        """A link to an API entry names a public name on the page of the module defining it (#220)."""
+        found = 0
         for url in links(prose(self.text)):
-            if url.startswith(API + '#'):
+            match = re.fullmatch(re.escape(SITE) + r'(lorem(?:/\w+)*)\.html#(lorem(?:\.\w+)*)\.(\w+)', url)
+            if url.startswith(SITE + 'lorem') and '#' in url:
+                found += 1
                 with self.subTest(url=url):
-                    self.assertIn(url[len(API + '#lorem.'):], self.public)
+                    self.assertIsNotNone(match, 'link the entry on its own page')
+                    self.assertEqual(match.group(2), page_module(match.group(1)), 'link its module\'s page')
+                    self.assertIn(match.group(3), self.public)
+                    self.assertEqual(match.group(2), self.modules[match.group(3)])
+        self.assertTrue(found, 'no API link found, so this checks nothing')
 
     def test_the_seeded_example_prints_what_the_docstring_example_shows(self):
         examples = []

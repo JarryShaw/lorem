@@ -27,9 +27,10 @@ else checks it.
   docstring and a public name, read from the module's source with :mod:`ast`, short
   of those the option does not list and those ``:exclude-members:`` or
   ``autodoc_default_options`` excludes; the check counts no other member.
-  :file:`docs/source/lorem.rst` links ``LoremGenerator``'s members by it, which is
-  pinned, as is that ``autodoc_default_options`` sets nothing else that would change
-  which members it writes.
+  :file:`docs/source/lorem/index.rst` links the members ``LoremGenerator``'s
+  ``:members:`` writes on :file:`docs/source/lorem/generator.rst`, which is pinned,
+  as is that ``autodoc_default_options`` sets nothing else that would change which
+  members it writes.
 
 The source distribution ships only the changelog pages of :file:`docs/`, so there
 these skip, and a checkout without :file:`docs/source/conf.py` fails. Ported from
@@ -79,7 +80,7 @@ LINK = re.compile(r'^(?:href\s+)?"(?P<target>[^"]*)"(?:\s+"[^"]*")?(?:\s+_(?:sel
 #: The ``autodoc_default_options`` keys that change no member :func:`written` derives: the order and the bases
 #: line, and the exclusions it reads.
 DEFAULTS = frozenset({'member-order', 'show-inheritance', 'exclude-members'})
-#: The members :file:`docs/source/lorem.rst` links through ``LoremGenerator``'s ``:members:``.
+#: The members :file:`docs/source/lorem/index.rst` links, which ``LoremGenerator``'s ``:members:`` writes (#220).
 LOREM_MEMBERS = frozenset({'gen_paragraph', 'gen_sentence', 'gen_word'})
 
 
@@ -517,15 +518,15 @@ class MembersTests(unittest.TestCase):
                                      {'pkg.mod.Cls', *(f'pkg.mod.Cls.{member}' for member in members)})
 
     def test_lorem_links_the_members_its_source_documents(self) -> None:
-        """The entries only ``:members:`` adds on :file:`docs/source/lorem.rst` are ``LoremGenerator``'s documented
-        members, exactly, and its diagram clicks each."""
+        """The entries only ``:members:`` adds on :file:`docs/source/lorem/generator.rst` are ``LoremGenerator``'s
+        documented members, exactly, and the diagram on :file:`docs/source/lorem/index.rst` clicks each (#220)."""
         docs()
-        page = SOURCE_DIR / 'lorem.rst'
-        text = page.read_text(encoding='utf-8')
-        self.assertEqual(written(ROOT, 'lorem.LoremGenerator'), set(LOREM_MEMBERS))
+        text = (SOURCE_DIR / 'lorem' / 'generator.rst').read_text(encoding='utf-8')
+        self.assertEqual(written(ROOT, 'lorem.generator.LoremGenerator'), set(LOREM_MEMBERS))
         added = anchors(text, ROOT, default_exclusions()) - anchors(text)
-        self.assertEqual(added, {f'lorem.LoremGenerator.{member}' for member in LOREM_MEMBERS})
-        clicked = {link['target'] for statements in diagrams(text) for statement in statements
+        self.assertEqual(added, {f'lorem.generator.LoremGenerator.{member}' for member in LOREM_MEMBERS})
+        overview = (SOURCE_DIR / 'lorem' / 'index.rst').read_text(encoding='utf-8')
+        clicked = {link['target'] for statements in diagrams(overview) for statement in statements
                    if (click := CLICK.match(statement)) is not None
                    and (link := LINK.match(click['rest'])) is not None}
         self.assertLessEqual(added, {target.partition('#')[2] for target in clicked})

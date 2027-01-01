@@ -23,6 +23,7 @@ from typing import Any, Callable, Dict, Tuple
 from unittest import mock
 
 import lorem
+import lorem.generator
 
 islice = itertools.islice
 POK = inspect.Parameter.POSITIONAL_OR_KEYWORD
@@ -48,15 +49,15 @@ SIGNATURES = {
 
 #: Each callable's default for every parameter that has one: a call leaving one out gets it.
 DEFAULTS = {
-    'word': {'count': None, 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
-    'sentence': {'count': None, 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
+    'word': {'count': None, 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem.generator._TEXT},
+    'sentence': {'count': None, 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem.generator._TEXT},
     'paragraph': {'count': None, 'comma': (0, 2), 'word_range': (4, 8), 'sentence_range': (5, 10),
-                  'pool': lorem._TEXT},
-    'get_word': {'count': 1, 'sep': ' ', 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem._TEXT},
-    'get_sentence': {'count': 1, 'sep': ' ', 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem._TEXT},
+                  'pool': lorem.generator._TEXT},
+    'get_word': {'count': 1, 'sep': ' ', 'func': None, 'args': (), 'kwargs': {}, 'pool': lorem.generator._TEXT},
+    'get_sentence': {'count': 1, 'sep': ' ', 'comma': (0, 2), 'word_range': (4, 8), 'pool': lorem.generator._TEXT},
     'get_paragraph': {'count': 1, 'sep': os.linesep, 'comma': (0, 2), 'word_range': (4, 8),
-                      'sentence_range': (5, 10), 'pool': lorem._TEXT},
-    'LoremGenerator': {'pool': lorem._TEXT, 'dupe': 1},
+                      'sentence_range': (5, 10), 'pool': lorem.generator._TEXT},
+    'LoremGenerator': {'pool': lorem.generator._TEXT, 'dupe': 1},
     'LoremGenerator.gen_word': {'func': None, 'args': (), 'kwargs': {}},
     'LoremGenerator.gen_sentence': {},
     'LoremGenerator.gen_paragraph': {},
@@ -170,14 +171,15 @@ class TestSignatures(unittest.TestCase):
         self.assertEqual(list(inspect.signature(lorem.LoremGenerator).parameters), ['pool', 'dupe'])
 
     def test_the_paragraph_separator_follows_the_os(self) -> None:
-        """``get_paragraph``'s ``sep`` is :data:`os.linesep` as the module loads, which a ``'\\n'`` matches on POSIX
-        alone: a second copy of the module, loaded under a fresh name with ``'\\r\\n'`` patched in, joins with that.
-        A copy, not a reload, since the other tests hold this process's :mod:`lorem` objects."""
-        spec = importlib.util.spec_from_file_location('lorem_linesep_copy', lorem.__file__)
+        """``get_paragraph``'s ``sep`` is :data:`os.linesep` as its module loads, which a ``'\\n'`` matches on POSIX
+        alone: a second copy of the module that defines it, loaded under a fresh name with ``'\\r\\n'`` patched in,
+        joins with that. A copy, not a reload, since the other tests hold this process's :mod:`lorem` objects."""
+        spec = importlib.util.spec_from_file_location('lorem_linesep_copy', inspect.getfile(lorem.get_paragraph))
         self.assertIsNotNone(spec)
         second = importlib.util.module_from_spec(spec)
         with mock.patch('os.linesep', '\r\n'):
             spec.loader.exec_module(second)
+        self.assertIsNot(second.get_paragraph, lorem.get_paragraph)
         self.assertEqual(inspect.signature(second.get_paragraph).parameters['sep'].default, '\r\n')
         text = second.get_paragraph(count=2)
         self.assertEqual(len(text.split('\r\n')), 2, text)

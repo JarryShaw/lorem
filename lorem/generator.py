@@ -1,0 +1,216 @@
+"""Generator
+===============
+
+:mod:`lorem.generator` contains :class:`~lorem.generator.LoremGenerator`, which
+draws the words, sentences and paragraphs of every function :mod:`lorem`
+re-exports, and :data:`~lorem.generator._TEXT`, the word pool it draws from by
+default. :mod:`lorem` re-exports the class.
+
+.. versionadded:: 2.0.0
+
+"""
+import random
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any
+
+from lorem._checks import _check_range, _refuse_str
+from lorem._pool import TEXT
+
+__all__ = ['LoremGenerator']
+
+#: The original lorem ipsum text pool.
+_TEXT = TEXT
+
+
+def _capitalise(text: str) -> str:
+    """Return ``text``, its first letter capitalised and the rest as given: ``IPhone`` for ``iPhone`` (:issue:`207`)."""
+    return text[:1].capitalize() + text[1:]
+
+
+class LoremGenerator:
+    """Generate random words.
+
+    Args:
+        pool: List of words to be used as random word pool.
+        dupe: How many copies of ``pool`` each pass over it draws, each pass a fresh shuffle.
+
+    Raises:
+        TypeError: If ``pool`` is a :obj:`str`.
+
+    .. versionadded:: 1.2.0
+
+    .. versionchanged:: 2.0.0
+
+       Takes ``dupe`` as a keyword-only parameter, so passing it by position raises :exc:`TypeError`.
+
+       Shuffles a fresh copy of the pool for each pass, so a :func:`random.seed` takes effect from the next
+       pass, where it shuffled one copy in place, which a reseed never reached.
+
+       Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
+
+    .. versionremoved:: 2.0.0
+
+       The ``pool`` property. The word pool is private, so :meth:`gen_word` no longer draws from a ``pool``
+       a subclass defines.
+
+    """
+
+    def __init__(self, pool: Iterable[str] = _TEXT, *, dupe: int = 1) -> None:
+        _refuse_str(pool)
+        self._text = pool
+        #: The word pool :meth:`gen_word` draws from, without end; private (:issue:`207`).
+        self._pool = self._gen_pool(dupe)
+
+    def _gen_pool(self, dupe: int = 1) -> Iterator[str]:
+        """Generate word pool.
+
+        Args:
+            dupe: Duplication to generate the word pool.
+
+        Returns:
+            An infinite loop word pool.
+
+        """
+        words: list[str] = []
+        for _ in range(dupe):
+            words.extend(self._text)
+
+        while words:
+            # NOTE: a fresh copy each pass, so a held generator follows a random.seed() from its next pass (#205).
+            pool = words.copy()
+            random.shuffle(pool)
+            # NOTE: not `yield from`, which hands send() to the list iterator, which has none.
+            for text in pool:  # pylint: disable=use-yield-from
+                yield text
+
+    def gen_word(self, *,  # pylint: disable=dangerous-default-value
+                 func: str | Callable[..., str] | None = None,
+                 args: tuple[Any, ...] = (), kwargs: dict[str, Any] = {}) -> str:
+        """Generate random word.
+
+        Args:
+            func: Filter function. It can be an attribute name of :obj:`str`, or a customised
+                function that takes the original :obj:`str` and returns the modified :obj:`str`.
+            args:  Additional positional arguments for ``func``.
+            kwargs: Additional keyword arguments for ``func``.
+
+        Returns:
+            Random word.
+
+        Raises:
+            ValueError: If the word pool is empty.
+
+        .. versionchanged:: 1.4.0
+
+           Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
+
+        .. versionchanged:: 2.0.0
+
+           Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises
+           :exc:`TypeError`.
+
+        """
+        try:
+            text = next(self._pool)
+        except StopIteration:
+            raise ValueError('the word pool is empty') from None
+        if func is not None:
+            if isinstance(func, str):
+                text = getattr(text, func)(*args, **kwargs)
+            else:
+                text = func(text, *args, **kwargs)
+        return text
+
+    def gen_sentence(self, *, comma: tuple[int, int],
+                     word_range: tuple[int, int]) -> str:
+        """Generate random sentence.
+
+        Args:
+            comma: Random range for the number of commas in a sentence. The function will use
+                :func:`random.randint` to choose that number, and place that many commas, each before a
+                clause of its own.
+            word_range: Random range for number of words in each comma-separated clause of a sentence. The
+                function will use :func:`random.randint` to choose a random integer as the number of words. Its
+                low bound must be at least 1.
+
+        Returns:
+            Random sentence.
+
+        Raises:
+            ValueError: If ``word_range``'s low bound is below 1, or the word pool is empty.
+
+        .. versionchanged:: 1.4.0
+
+           Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
+
+        .. versionchanged:: 2.0.0
+
+           Takes ``comma`` and ``word_range`` as keyword-only parameters, so passing one by position raises
+           :exc:`TypeError`.
+
+           Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
+           did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it
+           warned.
+
+           Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
+           :meth:`str.capitalize` gave ``Iphone``. The first word's :meth:`gen_word` call passes ``func`` as a
+           function, where it passed ``'capitalize'``.
+
+        """
+        _check_range('word_range', word_range)
+        text = self.gen_word(func=_capitalise)
+        for _ in range(random.randint(*word_range) - 1):  # nosec: B311 # filler text, not security
+            text += ' ' + self.gen_word()
+
+        for _ in range(random.randint(*comma)):  # nosec: B311 # filler text, not security
+            text += ','
+            for _ in range(random.randint(*word_range)):  # nosec: B311 # filler text, not security
+                text += ' ' + self.gen_word()
+        return text + '.'
+
+    def gen_paragraph(self, *, comma: tuple[int, int],
+                      word_range: tuple[int, int],
+                      sentence_range: tuple[int, int]) -> str:
+        """Generate random paragraph.
+
+        Args:
+            comma: Random range for the number of commas in a sentence. The function will use
+                :func:`random.randint` to choose that number, and place that many commas, each before a
+                clause of its own.
+            word_range: Random range for number of words in each comma-separated clause of a sentence. The
+                function will use :func:`random.randint` to choose a random integer as the number of words. Its
+                low bound must be at least 1.
+            sentence_range: Random range for number of sentences in each paragraph. The function will use
+                :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
+                must be at least 1.
+
+        Returns:
+            Random paragraph.
+
+        Raises:
+            ValueError: If ``word_range``'s or ``sentence_range``'s low bound is below 1, or the word pool is
+                empty.
+
+        .. versionchanged:: 1.4.0
+
+           Raises :exc:`ValueError` for an empty word pool, not :exc:`StopIteration`.
+
+        .. versionchanged:: 2.0.0
+
+           Takes ``comma``, ``word_range`` and ``sentence_range`` as keyword-only parameters, so passing one by
+           position raises :exc:`TypeError`.
+
+           Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
+           did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low bound is
+           below 1, where it warned.
+
+           Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
+           :meth:`str.capitalize` gave ``Iphone``.
+
+        """
+        _check_range('word_range', word_range)
+        _check_range('sentence_range', sentence_range)
+        text = self.gen_sentence(comma=comma, word_range=word_range)
+        for _ in range(random.randint(*sentence_range) - 1):  # nosec: B311 # filler text, not security
+            text += ' ' + self.gen_sentence(comma=comma, word_range=word_range)
+        return text
