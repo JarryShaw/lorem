@@ -115,6 +115,13 @@ From conda:
 
    conda install -c jarryshaw lorem
 
+On a Python older than 3.11, pin the 1.x line, whose 1.4.x releases get security
+fixes only:
+
+.. code-block:: shell
+
+   pip install "python-lorem<2"
+
 .. _extras:
 
 Extras

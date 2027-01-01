@@ -302,11 +302,11 @@ class TestTheReadmeFacts(unittest.TestCase):
         self.assertEqual(re.findall(r'Requires\s+\*\*Python\s+(\d+(?:\.\d+)*)\*\*\s+or\s+later', self.text),
                          [floor])
 
-    def test_it_and_security_md_pin_an_older_python_to_the_1x_line(self):
+    def test_it_security_md_and_the_front_page_pin_an_older_python_to_the_1x_line(self):
         """Below the floor, ``pip install "python-lorem<2"`` keeps the 1.x line (#208)."""
         floor = re.fullmatch(r'>=(\d+(?:\.\d+)*)', project_field('requires-python')).group(1)
-        for path in (README, ROOT / 'SECURITY.md'):
-            with self.subTest(path=path.name):
+        for path in (README, ROOT / 'SECURITY.md', DOCS / 'index.rst'):
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
                 text = read(path)
                 self.assertEqual(re.findall(r'On a Python older than (\d+(?:\.\d+)*), pin', normalised(text)), [floor])
                 self.assertIn('python-lorem<2', text)

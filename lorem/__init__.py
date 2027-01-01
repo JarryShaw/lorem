@@ -131,10 +131,10 @@ def _refuse_str(pool: Iterable[str]) -> None:
 
 
 def _check_range(name: str, value: Any) -> None:
-    """Raise :exc:`ValueError` for a pair of integers with a low bound below one, which could draw an empty clause.
+    """Raise :exc:`ValueError` for a pair of integers with a low bound below one.
 
-    Anything else goes to :func:`random.randint` as given, so a range that raises there raises on the draw, and an
-    iterator is not consumed (:issue:`206`).
+    Such a ``word_range`` could draw an empty clause. Anything else goes to :func:`random.randint` as given, so a
+    range that raises there raises on the draw, and an iterator is not consumed (:issue:`206`).
 
     """
     if not isinstance(value, Sequence):
@@ -175,8 +175,8 @@ class LoremGenerator:
 
     .. versionremoved:: 2.0.0
 
-       The ``pool`` property. The word pool is private, so :meth:`gen_word` draws from it whatever a
-       subclass defines as ``pool``.
+       The ``pool`` property. The word pool is private, so :meth:`gen_word` no longer draws from a ``pool``
+       a subclass defines.
 
     """
 
@@ -388,8 +388,9 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
 
     .. versionchanged:: 1.4.0
 
-       Raises on the call for either (on iteration for an empty unsized ``pool``), where iterating
-       raised :exc:`TypeError` or :exc:`RuntimeError`.
+       Raises on the call for a ``count`` other than :obj:`None` or an integer, or for an empty ``pool`` unless
+       ``count`` is zero or less (on iteration for an empty unsized one), where iterating raised
+       :exc:`TypeError` or :exc:`RuntimeError`.
 
        Takes ``count=None``, to draw a fresh word on every :func:`next`.
 
@@ -470,8 +471,9 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
     .. versionchanged:: 1.4.0
 
-       Raises on the call for either (on iteration for an empty unsized ``pool``), where iterating
-       hung or raised :exc:`TypeError` or :exc:`RuntimeError`.
+       Raises on the call for a ``count`` other than :obj:`None` or an integer of one or more, or an empty
+       ``pool`` (on iteration for an empty unsized one), where iterating hung or raised :exc:`TypeError` or
+       :exc:`RuntimeError`.
 
        Takes ``count=None``, to draw a fresh sentence on every :func:`next`.
 
@@ -566,10 +568,10 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
     .. versionchanged:: 1.4.0
 
-       Raises on the call for either (on iteration for an empty unsized ``pool``), where iterating
-       hung or raised :exc:`TypeError` or :exc:`RuntimeError`. A ``word_range`` or ``sentence_range``
-       that draws a number that leaves no words (zero, or one negative) raises :exc:`ValueError`, not
-       :exc:`RuntimeError`.
+       Raises on the call for a ``count`` other than :obj:`None` or an integer of one or more, or an empty
+       ``pool`` (on iteration for an empty unsized one), where iterating hung or raised :exc:`TypeError` or
+       :exc:`RuntimeError`. A ``word_range`` or ``sentence_range`` that draws a number that leaves no words
+       (zero, or one negative) raises :exc:`ValueError`, not :exc:`RuntimeError`.
 
        Takes ``count=None``, to draw a fresh paragraph on every :func:`next`.
 
