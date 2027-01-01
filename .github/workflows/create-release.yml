@@ -339,7 +339,7 @@ jobs:
           fi
           ruleset=""
           if [ "$LOREM_EVENT_NAME" != push ]; then
-            ruleset=" Off a tag push this creates v${LOREM_VERSION} too, so a refusal citing repository rules is the release tags ruleset, which needs the release App as a bypass actor."
+            ruleset=" A dispatch or a workflow_run creates a missing v${LOREM_VERSION} tag too, so a refusal citing repository rules is the release tags ruleset, which needs the release App as a bypass actor."
           fi
           echo "::error title=Could not create v${LOREM_VERSION}::A 404 or a 403 'Resource not accessible by integration' is most likely GitHub's workflow-file rule for Create a release. ${fix}${ruleset} Delete any draft v${LOREM_VERSION} this left, then re-run this job."
 
