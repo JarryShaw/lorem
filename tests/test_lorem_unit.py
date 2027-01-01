@@ -52,13 +52,14 @@ class TestLorem(unittest.TestCase):
             shuffled.append(list(x))
 
         for kind, make in (('list', list), ('iterator', iter)):
-            with self.subTest(pool=kind):
-                shuffled.clear()
-                with mock.patch('random.shuffle', record):
-                    inst = lorem.LoremGenerator(pool=make(words), dupe=2)
-                    list_pool = islice(inst._pool, 10)
-                self.assertEqual(list_pool, words * 5)
-                self.assertEqual(shuffled, [words * 2] * 3)
+            for dupe in (2, 3):  # above 2 too, so a cap at two copies fails
+                with self.subTest(pool=kind, dupe=dupe):
+                    shuffled.clear()
+                    with mock.patch('random.shuffle', record):
+                        inst = lorem.LoremGenerator(pool=make(words), dupe=dupe)
+                        list_pool = islice(inst._pool, 4 * dupe + 2)  # into a third pass
+                    self.assertEqual(list_pool, words * (2 * dupe + 1))
+                    self.assertEqual(shuffled, [words * dupe] * 3)
 
         # The pool is read on the first draw, not on construction.
         unread = iter(words)

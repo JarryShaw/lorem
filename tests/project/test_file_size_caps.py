@@ -45,7 +45,7 @@ CAPPED = re.compile(r'(?:if ! )?(?:[A-Z_]+=\S+ )*python util/cap_file_size\.py \
 #: The branch of the job below that runs where the cap cannot.
 WINDOWS = 'if [ "$RUNNER_OS" = "Windows" ]; then'
 UNCAPPED_JOB = ('unit-tests.yml', 'platforms')
-#: The suite, as every leg runs it.
+#: The suite's plain command, which the coverage leg runs under coverage instead.
 SUITE = 'python -m unittest discover -s tests -t . -v'
 #: A hard limit well under the script's, for a child to write past.
 SMALL = 1 << 20

@@ -190,6 +190,13 @@ class Upper(lorem.LoremGenerator):
         return super().gen_word(func=func, args=args, kwargs=kwargs or {}).upper()
 
 
+class Lower(lorem.LoremGenerator):
+    """Each word in lower case, which does not commute with capitalising a sentence's first."""
+
+    def gen_word(self, *, func: Any = None, args: Tuple[Any, ...] = (), kwargs: Any = None) -> str:
+        return super().gen_word(func=func, args=args, kwargs=kwargs or {}).lower()
+
+
 class TestDispatch(unittest.TestCase):
     """lorem draws through the public methods, so an override or a patch is used."""
 
@@ -202,6 +209,18 @@ class TestDispatch(unittest.TestCase):
         """Its first word is drawn capitalised, then changed."""
         self.assertEqual(Upper(pool=['ab']).gen_sentence(comma=(0, 0), word_range=(2, 2)), 'AB AB.')
         self.assertEqual(Upper(pool=['iPhone']).gen_sentence(**self.shape), 'IPHONE.')
+        self.assertEqual(Lower(pool=['iPhone']).gen_sentence(**self.shape), 'iphone.')
+
+    def test_each_transform_goes_through_gen_word(self) -> None:
+        """``func``, and a sentence's capitalising, are passed to :meth:`gen_word`, not applied to what it returns."""
+        with mock.patch.object(lorem.LoremGenerator, 'gen_word', autospec=True, return_value='w') as gen_word:
+            self.assertEqual(next(lorem.word(func='upper')), 'w')
+            self.assertEqual(gen_word.call_args[1], {'func': 'upper', 'args': (), 'kwargs': {}})
+            self.assertEqual(lorem.get_word(count=1, func='upper'), 'w')
+            self.assertEqual(gen_word.call_args[1], {'func': 'upper', 'args': (), 'kwargs': {}})
+            gen_word.reset_mock()
+            self.assertEqual(lorem.LoremGenerator().gen_sentence(comma=(0, 0), word_range=(2, 2)), 'w w.')
+            self.assertEqual([call[1] for call in gen_word.call_args_list], [{'func': lorem.generator._capitalise}, {}])
 
     def test_a_patch(self) -> None:
         patches = (

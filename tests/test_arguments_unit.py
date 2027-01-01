@@ -6,6 +6,7 @@ from __future__ import annotations
 #: Test tier (#172): lorem's argument handling, on every Python it supports.
 __tier__ = 'ALL'
 
+import collections
 import functools
 import inspect
 import itertools
@@ -179,8 +180,17 @@ class TestBadInput(unittest.TestCase):
 
     def test_empty_pool(self) -> None:
         """A sized pool is refused on the call, an unsized one once drawn from, its :exc:`StopIteration` suppressed."""
+        class Empty:
+            """A pool with ``__len__`` and ``__iter__`` alone, which :class:`~collections.abc.Sized` matches."""
+
+            def __len__(self) -> int:
+                return 0
+
+            def __iter__(self) -> Iterator[str]:
+                return iter(())
+
         for func in GENERATORS + GETTERS:
-            for pool in ([], (), set(), {}):  # sized, not only sequences
+            for pool in ([], (), set(), {}, range(0), frozenset(), collections.deque(), {}.keys(), Empty()):
                 with self.subTest(func=func.__name__, pool=pool):
                     with self.assertRaisesRegex(ValueError, r'^pool must hold at least one word$'):
                         func(pool=pool)
