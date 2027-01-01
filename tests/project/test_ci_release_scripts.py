@@ -274,7 +274,7 @@ class TestReleaseTags(Scratch):
         self.assertIn("::error title=v1.0.1 is not this run's commit::v1.0.1 resolves to '{}'".format(self.first),
                       result.stdout)
 
-    def test_only_a_dispatch_passes_a_missing_tag(self):
+    def test_a_tag_push_and_a_check_with_no_event_need_the_tag(self):
         """A tag push, and the checks after ``github``, which pass no event, need the tag."""
         for env in ({}, {'LOREM_EVENT_NAME': 'push', 'LOREM_REF': 'refs/tags/v1.0.0'}):
             with self.subTest(env=env):
@@ -295,8 +295,9 @@ class TestReleaseTags(Scratch):
 
     def test_a_workflow_run_tagged_at_any_commit_releases_nothing(self):
         """``version_check``'s check outputs ``LOREM_TAG_EXISTS=true`` and passes, for a tag here or at another
-        commit, annotated or not, as every push after a release still reads the released version. On a dispatch or
-        a tag push the flag changes nothing: a tag elsewhere is refused, and no output is written."""
+        commit, annotated or not, as a push after a release that leaves ``__version__`` alone reads the released
+        version. On a dispatch or a tag push the flag changes nothing: a tag elsewhere is refused, and no output is
+        written."""
         for commit, message in ((self.run_sha, ('-m', 'v1.0.0')), (self.first, ('-m', 'v1.0.0')), (self.first, ())):
             with self.subTest(commit=commit, annotated=bool(message)):
                 self.git(*(('tag', '-f') + message + ('v1.0.0', commit)), cwd=self.origin)
@@ -325,6 +326,13 @@ class TestReleaseTags(Scratch):
             '::notice title=v1.0.1 is not tagged yet::v1.0.1 does not exist yet, so github creates it at '
             '{} once the release is approved.'.format(self.run_sha)])
         self.assertNotIn('refs/tags/v1.0.1', self.remote_refs())
+
+    def test_a_workflow_run_reads_each_tag_it_is_given(self):
+        """A tag that exists, at any commit, outputs ``LOREM_TAG_EXISTS=true`` after one that does not."""
+        self.tag_origin('v1.0.0', self.first)
+        result = self.tags('check', LOREM_TAGS='v1.0.1 v1.0.0', **FIRST)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(outputs(self.output), {'LOREM_TAG_EXISTS': 'true'})
 
     def test_a_workflow_run_that_cannot_read_origin_fails_and_outputs_nothing(self):
         """A tag it cannot see may exist, so a failed read is never taken for an untagged version, which would ask
