@@ -10,6 +10,8 @@ A major release, making the changes 1.4.0 warned for: every option keyword-only,
 
 - `word()`, `sentence()` and `paragraph()` draw a fresh word, sentence or paragraph on every `next()`, where an integer `count` repeated its items, and default to `count=None`. Words come a pass over a fresh shuffle of the pool at a time, in `LoremGenerator` and the `get_*` functions too, so seeded output changes once. A held `LoremGenerator` also follows a `random.seed()` from its next pass, where a reseed never reset the pool's order ([#205](https://github.com/JarryShaw/lorem/issues/205)).
 
+- `LoremGenerator` draws `dupe` copies of an iterator or generator `pool` on each pass, where 1.x drew one, so such a pool's seeded output changes for a `dupe` above 1 ([#223](https://github.com/JarryShaw/lorem/issues/223)).
+
 - A sentence takes exactly the number of commas `comma` draws, where each went in with even odds until one did not, and a `word_range` or `sentence_range` whose low bound is below 1 raises `ValueError`, where 1.4.0 warned ([#206](https://github.com/JarryShaw/lorem/issues/206)).
 
 - A `str` `pool` raises `TypeError` wherever a pool is taken, before any word is drawn, where 1.x drew its letters as words and 1.4.0 warned ([#207](https://github.com/JarryShaw/lorem/issues/207)).

@@ -7,7 +7,7 @@ __tier__ = 'ALL'
 
 import itertools
 import unittest
-from typing import Any, Callable, Iterator, List, Optional, TypeVar
+from typing import Callable, Iterator, List, Optional, TypeVar
 from unittest import mock
 
 import lorem
@@ -19,11 +19,6 @@ _T = TypeVar('_T')
 def islice(iterable: 'Iterator[_T]', stop: 'int') -> 'List[_T]':
     """Wrapper function for :func:`itertools.islice`."""
     return list(itertools.islice(iterable, stop))
-
-
-def shuffle(x: 'List[Any]',
-            random: 'Optional[Callable[[], float]]' = None) -> 'None':
-    """Mock :func:`random.shuffle`, but actually do nothing."""
 
 
 def randint(a: 'int', b: 'int') -> 'int':
@@ -39,22 +34,48 @@ def pool(self: 'lorem.LoremGenerator', dupe: 'int' = 1) -> 'Iterator[str]':
 class TestLorem(unittest.TestCase):
     """Unittest case for :mod:`lorem` module."""
 
-    # Mock :func:`random.shuffle`
-    mock_shuffle = mock.patch('random.shuffle', shuffle)
     # Mock :func:`random.randint`
     mock_randint = mock.patch('random.randint', randint)
 
-    # Mock :func:`lorem._gen_pool`.
+    # Mock :meth:`lorem.generator.LoremGenerator._gen_pool`.
     mock_pool = mock.patch('lorem.LoremGenerator._gen_pool', pool)
 
     def test_lorem_init(self) -> 'None':
-        """Test :func:`lorem.__init__`."""
-        iter_pool = ['lorem', 'ipsum']
-        with self.mock_shuffle:
-            inst = lorem.LoremGenerator(pool=iter_pool, dupe=2)
-            list_pool = islice(inst._pool, 10)
-        self.assertEqual(list_pool, ['lorem', 'ipsum', 'lorem', 'ipsum', 'lorem',
-                                     'ipsum', 'lorem', 'ipsum', 'lorem', 'ipsum'])
+        """Test :meth:`lorem.generator.LoremGenerator.__init__`: each pass holds ``dupe`` copies of any pool (#223)."""
+        words = ['lorem', 'ipsum']
+        shuffled = []  # type: List[List[str]]
+
+        def record(x: 'List[str]', random: 'Optional[Callable[[], float]]' = None) -> 'None':
+            """Mock :func:`random.shuffle`, recording the list and leaving it as given."""
+            shuffled.append(list(x))
+
+        for kind, make in (('list', list), ('iterator', iter)):
+            with self.subTest(pool=kind):
+                shuffled.clear()
+                with mock.patch('random.shuffle', record):
+                    inst = lorem.LoremGenerator(pool=make(words), dupe=2)
+                    list_pool = islice(inst._pool, 10)
+                self.assertEqual(list_pool, words * 5)
+                self.assertEqual(shuffled, [words * 2] * 3)
+
+        # The pool is read on the first draw, not on construction.
+        unread = iter(words)
+        lorem.LoremGenerator(pool=unread, dupe=2)
+        self.assertEqual(list(unread), words)
+
+    def test_dupe_before_pool(self) -> 'None':
+        """``dupe`` is checked before the pool is read: below 1 draws nothing, a float is refused (#223)."""
+        for dupe in (0, -1):
+            with self.subTest(dupe=dupe):
+                unread = iter(['lorem', 'ipsum'])
+                with self.assertRaisesRegex(ValueError, '^the word pool is empty$'):
+                    lorem.LoremGenerator(pool=unread, dupe=dupe).gen_word()
+                self.assertEqual(next(unread), 'lorem')
+
+        unread = iter(['lorem', 'ipsum'])
+        with self.assertRaisesRegex(TypeError, "^'float' object cannot be interpreted as an integer$"):
+            lorem.LoremGenerator(pool=unread, dupe=2.0).gen_word()  # type: ignore[arg-type]
+        self.assertEqual(next(unread), 'lorem')
 
     def test_gen_pool(self) -> 'None':
         """Test :func:`lorem.LoremGenerator._gen_pool`: each pass shuffles a fresh copy of the pool (#205)."""

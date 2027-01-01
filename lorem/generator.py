@@ -49,6 +49,9 @@ class LoremGenerator:
        Shuffles a fresh copy of the pool for each pass, so a :func:`random.seed` takes effect from the next
        pass, where it shuffled one copy in place, which a reseed never reached.
 
+       Draws ``dupe`` copies of an iterator or generator ``pool`` on each pass, where it drew one, so such a
+       pool's seeded output changes for a ``dupe`` above 1.
+
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
     .. versionremoved:: 2.0.0
@@ -75,8 +78,11 @@ class LoremGenerator:
 
         """
         words: list[str] = []
-        for _ in range(dupe):
+        # NOTE: read once and repeated, since one read uses up an iterator; range() refuses a non-integer
+        # dupe, and one below 1 leaves the pool unread, as the loop did (#223).
+        if range(dupe):
             words.extend(self._text)
+            words *= dupe
 
         while words:
             # NOTE: a fresh copy each pass, so a held generator follows a random.seed() from its next pass (#205).

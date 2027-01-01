@@ -34,6 +34,10 @@ Breaking Changes
   :func:`random.seed` from its next pass, where a reseed never reset the pool's order
   (:issue:`205`).
 
+* :class:`~lorem.generator.LoremGenerator` draws ``dupe`` copies of an iterator or
+  generator ``pool`` on each pass, where 1.x drew one, so such a pool's seeded output
+  changes for a ``dupe`` above 1 (:issue:`223`).
+
 * A sentence takes exactly the number of commas ``comma`` draws, where each went in
   with even odds until one did not, and a ``word_range`` or ``sentence_range`` whose
   low bound is below 1 raises :exc:`ValueError`, where 1.4.0 warned (:issue:`206`).
