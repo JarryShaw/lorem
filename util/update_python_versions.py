@@ -1043,7 +1043,7 @@ CLAIMS: dict[str, tuple[Claim, ...]] = {
     ),
 }
 
-#: ``"Programming Language :: Python :: 3.N",``, one line per CPython version the file lists.
+#: ``"Programming Language :: Python :: 3.N",``, one line per supported CPython version the file lists.
 CLASSIFIER = re.compile(r'^(?P<indent>[ \t]*)"Programming Language :: Python :: 3\.\d+",$', re.M)
 BUG_VERSIONS = re.compile(r'(Python Version: \[e\.g\. )([^\]\n]+)(\])')
 
