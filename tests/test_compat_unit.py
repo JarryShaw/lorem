@@ -2,9 +2,9 @@
 """#226: :mod:`lorem._compat` resolves lorem's hints before 3.10, and leaves them as strings from 3.10.
 
 * :class:`TestResolveAnnotations` -- each string hint of a module's functions, its classes' methods, static and
-  class methods included, and its properties' getters becomes its :mod:`typing` equivalent before 3.10, and stays
-  a string from 3.10, where :func:`typing.get_type_hints` evaluates it. A function another module defines is left
-  alone.
+  class methods included, and its properties' getters becomes its :mod:`typing` equivalent before 3.10, each union's
+  members in the order written, and stays a string from 3.10, where :func:`typing.get_type_hints` evaluates it. A
+  function another module defines is left alone.
 * :class:`TestThePackage` -- :file:`lorem/__init__.py` resolves each annotated module of :mod:`lorem`, so no hint of
   lorem's is a string before 3.10, and every one is from 3.10, as ``from __future__ import annotations`` keeps it.
 
@@ -37,7 +37,7 @@ SOURCE = '''\
 from __future__ import annotations
 
 import collections.abc
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
 
@@ -45,6 +45,10 @@ def function(a: int | None, b: list[str], c: tuple[int, ...], d: dict[str, Any],
              e: str | Callable[..., str] | None, f: collections.abc.Iterator[str],
              g: Callable[[int], str], h: None | int = None) -> Iterable[str]:
     return ()
+
+
+def lookup(keys: Sequence[str], table: Mapping[str, int]) -> list[int]:
+    return [table[key] for key in keys]
 
 
 class Class:
@@ -81,8 +85,9 @@ def probe(name: str = 'lorem_226_probe', source: str = SOURCE) -> types.ModuleTy
 
 
 def hints(module: types.ModuleType) -> dict[str, dict[str, object]]:
-    """The annotations of :data:`SOURCE`'s function, method and property getter in ``module``."""
+    """The annotations of :data:`SOURCE`'s functions, method and property getter in ``module``."""
     return {'function': dict(module.function.__annotations__),
+            'lookup': dict(module.lookup.__annotations__),
             'method': dict(module.Class.method.__annotations__),
             'prop': dict(module.Class.prop.fget.__annotations__)}
 
@@ -92,18 +97,21 @@ WRITTEN = {
     'function': {'a': 'int | None', 'b': 'list[str]', 'c': 'tuple[int, ...]', 'd': 'dict[str, Any]',
                  'e': 'str | Callable[..., str] | None', 'f': 'collections.abc.Iterator[str]',
                  'g': 'Callable[[int], str]', 'h': 'None | int', 'return': 'Iterable[str]'},
+    'lookup': {'keys': 'Sequence[str]', 'table': 'Mapping[str, int]', 'return': 'list[int]'},
     'method': {'value': 'set[int]', 'return': 'frozenset[int]'},
     'prop': {'return': 'type[int]'},
 }
 
 
 def resolved() -> dict[str, dict[str, object]]:
-    """:data:`SOURCE`'s annotations as the port evaluates them, into their :mod:`typing` equivalents."""
+    """:data:`SOURCE`'s annotations as the port evaluates them, into their :mod:`typing` equivalents, each union's
+    members in the order written."""
     return {
         'function': {'a': typing.Optional[int], 'b': typing.List[str], 'c': typing.Tuple[int, ...],
                      'd': typing.Dict[str, typing.Any], 'e': typing.Union[str, typing.Callable[..., str], None],
-                     'f': typing.Iterator[str], 'g': typing.Callable[[int], str], 'h': typing.Optional[int],
+                     'f': typing.Iterator[str], 'g': typing.Callable[[int], str], 'h': typing.Union[None, int],
                      'return': typing.Iterable[str]},
+        'lookup': {'keys': typing.Sequence[str], 'table': typing.Mapping[str, int], 'return': typing.List[int]},
         'method': {'value': typing.Set[int], 'return': typing.FrozenSet[int]},
         'prop': {'return': typing.Type[int]},
     }
@@ -140,7 +148,13 @@ class TestResolveAnnotations(unittest.TestCase):
         self.assertEqual(hints(module), WRITTEN)
         _compat.resolve_annotations(module)
         self.assertEqual(hints(module), WRITTEN if NATIVE else resolved())
-        for function in (module.function, module.Class.method, module.Class.prop.fget):
+        if not NATIVE:
+            # NOTE: typing.Union's == ignores member order, which __args__ keeps.
+            for key, expected in resolved().items():
+                for name, hint in expected.items():
+                    with self.subTest(function=key, hint=name):
+                        self.assertEqual(getattr(hints(module)[key][name], '__args__'), getattr(hint, '__args__'))
+        for function in (module.function, module.lookup, module.Class.method, module.Class.prop.fget):
             with self.subTest(function=function.__qualname__):
                 self.assertEqual(sorted(typing.get_type_hints(function)), sorted(function.__annotations__))
 
@@ -171,7 +185,7 @@ class TestResolveAnnotations(unittest.TestCase):
         vars(module)['borrowed'] = Iterator
         found = _compat._functions(module)  # pylint: disable=protected-access
         self.assertEqual(sorted(function.__qualname__ for function in found),
-                         ['Class.method', 'Class.prop', 'function'])
+                         ['Class.method', 'Class.prop', 'function', 'lookup'])
 
     def test_a_static_and_a_class_method_resolve(self) -> None:
         """Each is unwrapped to its function, as a property is to its getter."""
