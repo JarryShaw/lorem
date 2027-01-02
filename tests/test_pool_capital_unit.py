@@ -153,7 +153,7 @@ class TestCapital(unittest.TestCase):
     """A sentence's first word has its first letter capitalised and the rest as drawn, and nothing warns."""
 
     def test_first_letter_only(self) -> None:
-        # chr(0x1C6) capitalises to the title-case chr(0x1C5), as str.capitalize gives it.
+        # chr(0x1C6) capitalises to the title-case chr(0x1C5), as str.title gives it, and str.capitalize from 3.8.
         for word, start in (('iPhone', 'IPhone'), ('LOREM', 'LOREM'), ('lorem', 'Lorem'), ('Lorem', 'Lorem'),
                             ('x', 'X'), ('ip-Sum', 'Ip-Sum'), (chr(0x1C6) + 'unGla', chr(0x1C5) + 'unGla')):
             for name, call in SENTENCES.items():

@@ -71,9 +71,9 @@ NEWER_THAN_FLOOR = {
     '_interpreters': (3, 13), '_ios_support': (3, 13), '_math_integer': (3, 15), '_opcode_metadata': (3, 13),
     '_posixshmem': (3, 8), '_py_warnings': (3, 14), '_pydatetime': (3, 12), '_pylong': (3, 12), '_pyrepl': (3, 13),
     '_remote_debugging': (3, 14), '_sha2': (3, 12), '_statistics': (3, 8), '_suggestions': (3, 13),
-    '_sysconfig': (3, 13), '_tokenize': (3, 11), '_types': (3, 14), '_typing': (3, 11), '_zoneinfo': (3, 9),
-    '_zstd': (3, 14), 'annotationlib': (3, 14), 'compression': (3, 14), 'graphlib': (3, 9), 'profiling': (3, 15),
-    'tomllib': (3, 11), 'zoneinfo': (3, 9),
+    '_sysconfig': (3, 13), '_tokenize': (3, 11), '_types': (3, 14), '_typing': (3, 11), '_wmi': (3, 12),
+    '_zoneinfo': (3, 9), '_zstd': (3, 14), 'annotationlib': (3, 14), 'compression': (3, 14), 'graphlib': (3, 9),
+    'profiling': (3, 15), 'tomllib': (3, 11), 'zoneinfo': (3, 9),
 }
 
 #: A ``python_version`` comparison in a requirement's marker.
