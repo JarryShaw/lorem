@@ -74,8 +74,8 @@ Breaking Changes
   name it there, and their API reference entries move to the module pages. Patching
   ``lorem.LoremGenerator`` no longer changes what the functions draw; patch
   ``lorem.iterators.LoremGenerator`` instead. :mod:`lorem` no longer has any of the
-  modules or typing names it imported as attributes, such as ``random``, ``warnings``
-  or ``cast``, so patch ``random.randint`` rather than ``lorem.random.randint``.
+  modules or typing names it imported as attributes, such as ``random``, ``os`` or
+  ``Any``, so patch ``random.randint`` rather than ``lorem.random.randint``.
   ``lorem._TEXT`` is removed; the default pool is now :data:`lorem.generator._TEXT`
   (:issue:`220`, :pr:`221`).
 
@@ -102,7 +102,7 @@ Changed
   ``collections.abc.Iterable[str]``, where 1.4.0 gave :mod:`typing`'s aliases, such as
   ``typing.Tuple[int, int]``, which compare unequal to them. Before 3.10, :mod:`lorem`
   resolves them at import into their :mod:`typing` equivalents, so both give what
-  1.4.0 gave (:issue:`226`, :pr:`227`).
+  1.4.0 gave (:issue:`204`, :pr:`213`, :issue:`226`, :pr:`227`).
 
 Documentation
 -------------

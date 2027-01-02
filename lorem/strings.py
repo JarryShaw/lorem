@@ -146,7 +146,9 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
 
     .. versionchanged:: 1.2.0
 
-       Takes ``pool``, as its first parameter.
+       Takes ``pool``, as its first parameter. Draws its words from ``count`` copies of
+       ``pool``, where it drew them from ``count`` times as many copies as a ``word_range``
+       draw, so a sentence with the defaults no longer repeats a word.
 
     .. versionchanged:: 1.3.0
 

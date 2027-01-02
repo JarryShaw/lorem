@@ -316,6 +316,43 @@ class TestWhereAChangeGoes(unittest.TestCase):
                         "the released line or to 2.0.0 after its merge, or ``main``'s CI and release upkeep, "
                         '``develop`` for a minor or major release')
 
+    def test_maintenance_worker_base(self):
+        shipped()
+        text = section(self, PAGES / 'maintenance.rst', '\nThe Board Sweep\n', '\nLabel State Machines\n')
+        self.assertSays(text, "maintenance.rst's Board Sweep",
+                        "**A worker's**: check its base is ``main`` for a fix to the released line or to 2.0.0 after "
+                        "its merge, or ``main``'s CI and release upkeep, and ``develop`` for a minor or major release "
+                        '(:ref:`process`)')
+
+    def test_maintenance_pull_request_lifecycle(self):
+        # A node's <br/> breaks are its line wrapping, so they read as spaces.
+        shipped()
+        text = section(self, PAGES / 'maintenance.rst', '\nThe Pull Request Lifecycle\n',
+                       '.. _maintenance-direct-changes:').replace('<br/>', ' ')
+        self.assertSays(text, "maintenance.rst's Pull Request Lifecycle",
+                        "opens a pull request into main for a fix to the released line or to 2.0.0 after its merge, "
+                        "or main's CI and release upkeep, or into develop for a minor or major release, where CI runs",
+                        "opens the pull request into main for a fix to the released line or to 2.0.0 after its merge, "
+                        "or main's CI and release upkeep, or into develop for a minor or major release, from the "
+                        'repository template')
+
+    def test_maintenance_pull_request_target(self):
+        shipped()
+        text = section(self, PAGES / 'maintenance.rst', '**Verifying a worker**', '\nThe Decision Loop\n')
+        self.assertSays(text, "maintenance.rst's pull request bullet",
+                        '**The pull request** targets ``main`` for a fix to the released line or to 2.0.0 after its '
+                        "merge, or ``main``'s CI and release upkeep, and ``develop`` for a minor or major release "
+                        '(:ref:`process`)')
+
+    def test_maintenance_worker_brief(self):
+        shipped()
+        text = section(self, PAGES / 'maintenance.rst', '**A worker brief carries**',
+                       '\nFollowing DictDumper and PyPCAPKit\n')
+        self.assertSays(text, "maintenance.rst's worker brief",
+                        'the pull request from the template into ``main`` for a fix to the released line or to 2.0.0 '
+                        "after its merge, or ``main``'s CI and release upkeep, or into ``develop`` for a minor or "
+                        'major release (a direct change stops at its local commits)')
+
     def test_contributing_flow(self):
         if SDIST and not CONTRIBUTING.is_file():
             raise unittest.SkipTest('CONTRIBUTING.md is not shipped in the source distribution')

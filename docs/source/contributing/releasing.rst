@@ -73,7 +73,9 @@ A final release runs these steps in order (:issue:`130`):
    its tip until the merge, so that deleting the merged head branch leaves
    ``develop``.
 #. **At a minor or major release, the next line's milestone opens** unless it is open
-   already, with that line's scope issue in it.
+   already, with that line's scope issue in it. None is open for 2.1: until a 2.1.0 is
+   planned, milestone ``lorem v2.1`` and its scope issue stay closed (ruled on
+   :issue:`234`).
 #. **The version-bump push, which dates the release's changelog entry**
    (`The Version Bump`_), with the changelog pull requests, a follow-up's included,
    merged no later, **which starts Create Release once it passes Unit Tests on**

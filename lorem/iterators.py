@@ -150,7 +150,9 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     .. versionchanged:: 1.2.0
 
        Takes ``pool``, as its first parameter, and shuffles its ``count`` sentences
-       again on each pass after the first.
+       again on each pass after the first. Draws its words from ``count`` copies of
+       ``pool``, where it drew them from ``count`` times as many copies as a
+       ``word_range`` draw, so a sentence with the defaults no longer repeats a word.
 
     .. versionchanged:: 1.3.0
 
