@@ -229,7 +229,10 @@ direct push; **everything else, a feature included, targets** ``develop`` for th
 next minor, ``X.Y.0``, or major, ``N.0.0``, release. ``develop`` merges into ``main``
 only at a minor or major release (:ref:`release-lines`), and Sync Develop merges
 ``main`` into ``develop`` after every push to ``main`` (:issue:`137`,
-:doc:`../workflows`).
+:doc:`../workflows`). **A fix to 2.0.0 targets** ``main`` **after** ``develop``
+**has merged into it for that release**, a docs sweep's or test-suite audit's
+included, so it ships in 2.0.0, and Sync Develop carries it to ``develop``. Ruled on
+:pr:`235`; no issue holds the ruling.
 
 **A pull request into** ``develop`` **is linked to its issues, and they are closed,
 by hand.** GitHub acts on a closing keyword only in a pull request into the default

@@ -106,12 +106,13 @@ only once that sweep's enumeration has returned.
    sweep it clears, swap the label and dispatch. Strip state and ``review:`` labels
    from closed items.
 #. **A new pull request**: the coordinator gives it its type label (:ref:`process`)
-   once it opens, whoever opened it -- Sync Develop from ``sync/main`` and Python
-   Versions from ``bot/python-versions`` included -- except Dependabot's, which take
-   no type label, only the labels Dependabot puts on them. **A worker's**: check its
-   base is ``main`` for a fix to the released line or ``main``'s CI and release
-   upkeep, and ``develop`` for a minor or major release (:ref:`process`), its head
-   sha, and that its diff touches only the files its brief gave it; set its
+   once it opens, whoever opened it -- Sync Develop from ``sync/main``, Python
+   Versions from ``bot/python-versions`` and Issue and PR Kinds from
+   ``bot/issue-pr-kinds`` included -- except Dependabot's, which take no type label,
+   only the labels Dependabot puts on them. **A worker's**: check its base is ``main``
+   for a fix to the released line or to 2.0.0 after its merge, or ``main``'s CI and
+   release upkeep, and ``develop`` for a minor or major release (:ref:`process`), its
+   head sha, and that its diff touches only the files its brief gave it; set its
    milestone; link each issue it closes (`Label State Machines`_); set
    ``review: running`` for the cross-review begun on the worker's first sha,
    dispatching one on its head where none was begun. **A fix round's squashed push**,
@@ -228,14 +229,14 @@ The Pull Request Lifecycle
 
    flowchart TD
        accTitle: Pull request lifecycle, issue to cross-review or direct push
-       accDescr: Flowchart: from a pending issue, a dispatched worker's commits go on top in its own worktree, each sha sent before its report. A change that may go straight to main or develop goes to the coordinator, which verifies it and either pushes it straight to the branch it targets, closing any issue, or sends it back to the worker. For any other change, once the Actions queue is under 20, the coordinator checks merge-tree, rebasing only on a conflict, and the worker squashes its commits, pushes its branch and opens a pull request into main for a fix to the released line or main's CI and release upkeep, or into develop for a minor or major release, where CI runs. The coordinator verifies it, then labels and links the pull request, whose cross-review began on the first sha, unless new tests that neither fail on the base nor, where the behaviour already holds, catch a named mutation send it back to the original worker, which adds commits on top in its kept worktree. The cross-review, CI and that fix round continue in the next flowchart.
+       accDescr: Flowchart: from a pending issue, a dispatched worker's commits go on top in its own worktree, each sha sent before its report. A change that may go straight to main or develop goes to the coordinator, which verifies it and either pushes it straight to the branch it targets, closing any issue, or sends it back to the worker. For any other change, once the Actions queue is under 20, the coordinator checks merge-tree, rebasing only on a conflict, and the worker squashes its commits, pushes its branch and opens a pull request into main for a fix to the released line or to 2.0.0 after its merge, or main's CI and release upkeep, or into develop for a minor or major release, where CI runs. The coordinator verifies it, then labels and links the pull request, whose cross-review began on the first sha, unless new tests that neither fail on the base nor, where the behaviour already holds, catch a named mutation send it back to the original worker, which adds commits on top in its kept worktree. The cross-review, CI and that fix round continue in the next flowchart.
 
        I["Issue labelled pending"] --> D["Dispatch a worker<br/>issue becomes wip"]
        D --> W["Worker: commits on<br/>top in its worktree,<br/>new tests, each sha<br/>sent, then a report"]
        W --> K{"May it go straight<br/>to main or develop?"}
        K -->|no| Q{"Actions queue<br/>under 20?"}
        Q -->|no| H["Worker reports held"] --> Q
-       Q -->|yes| P["Coordinator checks<br/>merge-tree, rebasing<br/>only on a conflict;<br/>worker squashes, pushes<br/>its branch and opens<br/>the pull request<br/>into main for a fix<br/>to the released line<br/>or main's CI and<br/>release upkeep, or<br/>into develop for a<br/>minor or major release,<br/>from the repository<br/>template"]
+       Q -->|yes| P["Coordinator checks<br/>merge-tree, rebasing<br/>only on a conflict;<br/>worker squashes, pushes<br/>its branch and opens<br/>the pull request<br/>into main for a fix<br/>to the released line<br/>or to 2.0.0 after<br/>its merge, or main's<br/>CI and release upkeep,<br/>or into develop for a<br/>minor or major release,<br/>from the repository<br/>template"]
        P --> V{"Coordinator verifies<br/>the diff and the tests;<br/>do the new tests fail<br/>on the base, or catch<br/>a named mutation<br/>where the behaviour<br/>already holds?"}
        K -->|yes| V
        V -->|"no, a pull request"| FX["The original worker<br/>adds commits on top<br/>in its kept worktree"]
@@ -250,7 +251,7 @@ From the cross-review to the merge:
 
    flowchart TD
        accTitle: Pull request lifecycle, cross-review to merge
-       accDescr: Flowchart, continuing the previous one from its cross-review, CI and fix round: a NEEDS CHANGES verdict on the pushed patch, which labels the pull request review: needs-changes and cancels its CI runs, or a red job other than a test-ktlo or platforms leg sends it back to the original worker, which adds commits on top in its kept worktree. A delta review by the resumed previous reviewer, of 12 to 15 min, begins on the round's first sha and returns the next verdict, while the commits are squashed, pushed under a queue of 40 and verified by the coordinator. A delta verdict that lands before the push is held for it, the label staying the round's verdict until then. Where a delta verdict is held for the push's patch, its git patch-id --stable matching, the label goes straight to it. Otherwise the push puts the pull request at review: running to wait on the delta review's verdict while that review is still running, and at review: pending once it has ended, so the next wave reviews the head. Either verdict landing on a pushed head, on a stack the pushed patch does not match, puts it at review: pending too. GOOD TO GO on the pushed patch with every job but the test-ktlo and platforms legs green is reported ready, the owner merges and the steps after a merge follow.
+       accDescr: Flowchart, continuing the previous one from its cross-review, CI and fix round: a NEEDS CHANGES verdict on the pushed patch, which labels the pull request review: needs-changes and cancels its CI runs, or a red job other than a test-ktlo, platforms or Compat (KTLO) leg sends it back to the original worker, which adds commits on top in its kept worktree. A delta review by the resumed previous reviewer, of 12 to 15 min, begins on the round's first sha and returns the next verdict, while the commits are squashed, pushed under a queue of 40 and verified by the coordinator. A delta verdict that lands before the push is held for it, the label staying the round's verdict until then. Where a delta verdict is held for the push's patch, its git patch-id --stable matching, the label goes straight to it. Otherwise the push puts the pull request at review: running to wait on the delta review's verdict while that review is still running, and at review: pending once it has ended, so the next wave reviews the head. Either verdict landing on a pushed head, on a stack the pushed patch does not match, puts it at review: pending too. GOOD TO GO on the pushed patch with every job but the test-ktlo, platforms and Compat (KTLO) legs green is reported ready, the owner merges and the steps after a merge follow.
 
        R["Labels, milestone,<br/>issue links, then<br/>review: running for<br/>the cross-review on<br/>another model, begun<br/>on the first sha"] --> VD{"Verdict"}
        VD -->|"NEEDS CHANGES<br/>on the pushed patch"| NC["review: needs-changes,<br/>its CI runs cancelled"]
@@ -267,7 +268,7 @@ From the cross-review to the merge:
        PE --> VD
        VD -->|"either verdict landing<br/>on a pushed head, on<br/>a stack the pushed<br/>patch does not match"| PE
        VD -->|"GOOD TO GO<br/>on the pushed patch"| GG["review: good-to-go"]
-       GG --> RDY{"Every job but the<br/>test-ktlo and<br/>platforms legs<br/>green at the head?"}
+       GG --> RDY{"Every job but the<br/>test-ktlo, platforms<br/>and Compat (KTLO)<br/>legs green at the head?"}
        CI["CI runs"] --> RDY
        RDY -->|no| FX
        RDY -->|yes| M["Reported ready;<br/>the owner merges"]
@@ -284,42 +285,42 @@ under :file:`util/`, or only a mix of these, and nothing of the changelog
 already has, its wording or a claim the entry gets wrong, with :file:`CHANGELOG.md`
 regenerated from the page, and nothing but comments in :file:`.github/`, packaging or
 configuration, is a *direct change* unless it needs the owner's review, as a rule the
-owner has not ruled on does. An entry added to the changelog, or moved between kinds
-or sections, goes through the release's central changelog pull request, or a
-follow-up one once that has merged (:ref:`release-lines`). A change to comments
-qualifies where only comment lines change
-and the file parses the same, a workflow's ``run:`` script compared without its
+owner has not ruled on does. An entry added to the changelog for a change it does not
+yet record, or moved between kinds or sections, goes through the release's central
+changelog pull request, or a follow-up one once that has merged (:ref:`release-lines`);
+splitting an entry into bullets in its own section, or adding a citation it lacks,
+fixes its wording. A change to comments qualifies where only comment lines change and
+the file parses the same, a workflow's ``run:`` script compared without its
 comment lines. A direct change needs no issue and no pull request: the coordinator
 alone pushes it straight to the branch it targets, ``main`` for a fix to the released
-line or ``main``'s CI and release upkeep, ``develop`` for a minor or major release,
-first checking that no open pull request edits the same hunk, and closes any issue it
-covers; every other change goes through a pull request. Sync Develop carries a push to
-``main`` into ``develop`` (:doc:`workflows`). A red ``main`` is fixed on the same sweep
-(`The Board Sweep`_): straight to it where the fix is a direct change, freeze or not,
-and through a pull request otherwise. Every other direct push to ``main`` waits out
-:ref:`the release freeze <release-freeze>`, which does not hold ``develop``. A direct
-push lands as one commit per logical change, never a stack of worker or fix commits,
-its squashed tree checked against the verified tree. All of ``tests/project/`` runs
-first, with what ``project-tests`` installs, not only the docs tests, and the Docs
-build (:doc:`testing`) where Sphinx renders the change. Where it touches
-:file:`lorem/`, ``make pycodestyle`` runs
-too, with ``RUN=`` outside pipenv, and where it touches a workflow, ``actionlint``, as
-Lint runs it, since a comment in a ``run:`` script can hold a shellcheck directive:
-each is a blocking step of Lint, and no push runs Lint, so a finding of either would
-turn the next pull request's ``Lint`` red. Lint lints nothing under :file:`util/`, so
-before the push a script there is checked by its tests in ``tests/project/`` alone.
-For a direct change that adds a test, the proof that it fails without its fix, or
-catches a named mutation (:ref:`test-coverage`), goes in its worker's report, since no
-pull request carries it.
+line or to 2.0.0 after its merge, or ``main``'s CI and release upkeep, ``develop`` for
+a minor or major release, first checking that no open pull request edits the same
+hunk, and closes any issue it covers; every other change goes through a pull request.
+Sync Develop carries a push to ``main`` into ``develop`` (:doc:`workflows`). A red
+``main`` is fixed on the same sweep (`The Board Sweep`_): straight to it where the fix
+is a direct change, freeze or not, and through a pull request otherwise. Every other
+direct push to ``main`` waits out :ref:`the release freeze <release-freeze>`, which
+does not hold ``develop``. A direct push lands as one commit per logical change, never
+a stack of worker or fix commits, its squashed tree checked against the verified tree.
+All of ``tests/project/`` runs first, with what ``project-tests`` installs, not only
+the docs tests, and the Docs build (:doc:`testing`) where Sphinx renders the change.
+Where it touches :file:`lorem/`, ``make pycodestyle`` runs too, with ``RUN=`` outside
+pipenv, and where it touches a workflow, ``actionlint``, as Lint runs it, since a
+comment in a ``run:`` script can hold a shellcheck directive: each is a blocking step
+of Lint, and no push runs Lint, so a finding of either would turn the next pull
+request's ``Lint`` red. Lint lints nothing under :file:`util/`, so before the push a
+script there is checked by its tests in ``tests/project/`` alone. For a direct change
+that adds a test, the proof that it fails without its fix, or catches a named mutation
+(:ref:`test-coverage`), goes in its worker's report, since no pull request carries it.
 
 *  **Verifying a worker** means reading its diff with three dots against the merge
    base, re-running its tests from inside its tree, and watching the new tests fail
    on the base, or catch a named mutation where the behaviour already holds, as
    :ref:`test-coverage` asks.
-*  **The pull request** targets ``main`` for a fix to the released line or ``main``'s
-   CI and release upkeep, and ``develop`` for a minor or major release
-   (:ref:`process`), follows :file:`.github/PULL_REQUEST_TEMPLATE.md` verbatim,
-   ticking only what holds and exactly one commit type, and ends with a
+*  **The pull request** targets ``main`` for a fix to the released line or to 2.0.0
+   after its merge, or ``main``'s CI and release upkeep, and ``develop`` for a minor or
+   major release (:ref:`process`), follows :file:`.github/PULL_REQUEST_TEMPLATE.md`
+   verbatim, ticking only what holds and exactly one commit type, and ends with a
    ``Closes #N`` line per issue, which a pull request into ``develop`` keeps for the
    reader rather than for GitHub.
 *  **At push time the work is checked against its base branch's head** with
@@ -432,8 +433,9 @@ After a Merge
    The branch of one closed unmerged is deleted through the REST API, one branch per
    call. ``main``, ``develop``, ``gh-pages``, ``stable`` and ``rtd/*`` are never
    deleted, nor a branch an open pull request heads, which deleting it closes, such as
-   ``sync/main``, or ``bot/python-versions`` once its workflow has opened a pull
-   request from the branch of one closed unmerged (:doc:`workflows`).
+   ``sync/main``, or ``bot/issue-pr-kinds`` or ``bot/python-versions`` once its
+   workflow has opened a pull request from the branch of one closed unmerged
+   (:doc:`workflows`).
 
 **The coordinator cancels no run on a pull request**, as a cancelled run leaves a red
 mark on its commit. **A** ``review: needs-changes`` **pull request is the exception**,
@@ -498,14 +500,14 @@ subject ending ``(#N)``, or ``(#A, #B)`` for a pair, later commits, a fix round'
 included, going on top until whoever pushes squashes them into it just before the
 push, so a delta review reads a fix round's alone, the queue threshold before the
 push and the pull request from the template into ``main`` for a fix to the released
-line or ``main``'s CI and release upkeep, or into ``develop`` for a minor or major
-release (a direct change stops at its local commits), and no label, link, comment or
-sub-agent, and no changelog edit outside the release's central changelog pull
-request, a follow-up one once that has merged, or a direct change fixing a nit in it;
-the files each parallel worker owns,
-which are off limits; and what to report: each commit's sha as soon as it exists, so
-the cross-review starts on it while the worker finishes verifying, then the report,
-once the work is checked against the reviewer's checklist the brief carries.
+line or to 2.0.0 after its merge, or ``main``'s CI and release upkeep, or into
+``develop`` for a minor or major release (a direct change stops at its local
+commits), and no label, link, comment or sub-agent, and no changelog edit outside the
+release's central changelog pull request, a follow-up one once that has merged, or a
+direct change fixing a nit in it; the files each parallel worker owns, which are off
+limits; and what to report: each commit's sha as soon as it exists, so the cross-review
+starts on it while the worker finishes verifying, then the report, once the work is
+checked against the reviewer's checklist the brief carries.
 
 **A reviewer brief carries**: the head sha and the tree to read, read-only; a model
 other than the author's; the load-bearing claims, ranked, with an instruction to
@@ -547,8 +549,8 @@ Failure Modes and Their Guards
    * - A watermark moved to the coordinator's own post skipped rulings
      - per-comment handled ids (`The Board Sweep`_)
    * - A pull request merged with a red job
-     - job-level checks before ready, a red ``test-ktlo`` or ``platforms`` leg fixed
-       in a change of its own (`The Board Sweep`_)
+     - job-level checks before ready, a red ``test-ktlo``, ``platforms`` or Compat
+       (KTLO) leg fixed in a change of its own (`The Board Sweep`_)
    * - Cancelled Project Status runs left the board stale
      - never-cancelled list (`After a Merge`_)
    * - Superseded runs held the queue above the push threshold

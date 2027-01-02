@@ -6,9 +6,9 @@ Release Process
    The **operational contract** for cutting a release: what a maintainer touches by
    hand, and what is left to Create Release, :file:`.github/workflows/create-release.yml`.
 
-   **The manual steps are the central changelog pull request, the docs sweep, the
-   version bump, the release's approval and, at a minor or major release, the
-   test-suite audit and merging** ``develop`` **into** ``main`` **from a**
+   **The manual steps are the central changelog pull request and any follow-up one,
+   the docs sweep, the version bump, the release's approval and, at a minor or major
+   release, the test-suite audit and merging** ``develop`` **into** ``main`` **from a**
    ``merge/develop-X.Y.0`` **copy**, with the milestones opened and closed around
    them. A patch release adds turning ``PATCH_PLANNED`` on as its scope issue is filed
    and off once it is published, unless another is planned. Create Release publishes
@@ -52,19 +52,21 @@ A final release runs these steps in order (:issue:`130`):
    .. _sweep-rounds:
 
    It runs in rounds over the scope the release's scope issue sets, each on
-   ``develop``'s tip, ``main``'s for a patch release, once the previous round's fixes
-   have landed, and each reviewing those fixes too. The rounds end at the first one
-   that finds nothing, or once two rounds in a row find only nits, whose nits are
-   fixed before the release goes on. A finding is **substantive** when the package,
-   CI, a workflow, a bot or the release does the wrong thing; when a user page,
-   docstring or changelog entry states wrongly what a typical call does; when it is a
-   security exposure; or when its fix needs the owner's decision or a change to the
-   repository's settings. Any other finding, such as an edge case worded loosely, a
-   comment, help text or a missing test pin, is a **nit**.
+   ``develop``'s tip, ``main``'s for a patch release and for 2.0.0 from ``develop``'s
+   merge into ``main`` (:ref:`process`), once the previous round's fixes have landed,
+   and each reviewing those fixes too. The rounds end at the first one that finds
+   nothing, or once two rounds in a row find only nits, whose nits are fixed before the
+   release goes on. A finding is **substantive** when the package, CI, a workflow, a
+   bot or the release does the wrong thing; when a user page, docstring or changelog
+   entry states wrongly what a typical call does; when it is a security exposure; or
+   when its fix needs the owner's decision or a change to the repository's settings.
+   Any other finding, such as an edge case worded loosely, a comment, help text or a
+   missing test pin, is a **nit**.
 #. **At a minor or major release, a test-suite audit** runs beside the docs sweep.
-   Its changes land in ``develop`` before ``develop`` merges into ``main``, each
-   keeping the coverage of what it touches, and drop a test only where a named
-   mutation shows another still catches what it guarded (:ref:`test-coverage`).
+   Its changes land in ``develop`` before ``develop`` merges into ``main``, or in
+   ``main`` after it for 2.0.0 (:ref:`process`), each keeping the coverage of what it
+   touches, and drop a test only where a named mutation shows another still catches
+   what it guarded (:ref:`test-coverage`).
 #. **At a minor or major release,** ``develop`` **merges into** ``main``, once
    everything the scope issue lists as holding before that merge does. The merge's
    pull request is opened from ``merge/develop-X.Y.0``, a copy of ``develop`` kept at
@@ -73,12 +75,12 @@ A final release runs these steps in order (:issue:`130`):
 #. **At a minor or major release, the next line's milestone opens** unless it is open
    already, with that line's scope issue in it.
 #. **The version-bump push, which dates the release's changelog entry**
-   (`The Version Bump`_), with the changelog pull request merged no later, **which
-   starts Create Release once it passes Unit Tests on** ``main``, **then the
-   approval**, which the run asks for once its Conda Dry Run of that commit has
-   passed (:issue:`203`). Pushing the ``v<version>`` tag on that commit, or
-   dispatching Create Release on ``main``, starts Create Release by hand. A Unit
-   Tests start whose ``v<version>`` is tagged already, at any commit, releases
+   (`The Version Bump`_), with the changelog pull requests, a follow-up's included,
+   merged no later, **which starts Create Release once it passes Unit Tests on**
+   ``main``, **then the approval**, which the run asks for once its Conda Dry Run of
+   that commit has passed (:issue:`203`). Pushing the ``v<version>`` tag on that
+   commit, or dispatching Create Release on ``main``, starts Create Release by hand. A
+   Unit Tests start whose ``v<version>`` is tagged already, at any commit, releases
    nothing.
 
    .. _release-freeze:

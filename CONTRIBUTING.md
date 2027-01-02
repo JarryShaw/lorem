@@ -18,7 +18,9 @@ repository's documentation wins where the two differ.
 
 - Create a topic branch from `develop`, which carries the next minor or major release, or from
   `main`, the released line, for a fix to it or the upkeep `main` needs to keep CI and the release
-  running. A patch release ships only those, so a feature starts from `develop`.
+  running. A patch release ships only those, so a feature starts from `develop`. A fix to 2.0.0
+  starts from `main` too once `develop` has merged into it for that release (*Branches* in
+  `docs/source/contributing/conventions/process.rst`).
 - Make commits of logical units, and add a test case if the change fixes a bug or adds functionality.
 - Run the tests and make sure they pass (see below).
 - Describe a user-visible change in the pull request, and leave its changelog entry to the
@@ -58,9 +60,9 @@ page may keep flat bullets led by their kind, `* **Fixed** -- …` (*Changelog E
 `docs/source/contributing/conventions/process.rst`).
 
 **Pull requests add no changelog entry of their own.** The maintainer writes a release's entries in
-one changelog pull request, because pull requests that each edit the same file conflict on every
-merge. Describe the user-visible change in your pull request, and keep `docs/source/changelog/` and
-`CHANGELOG.md` out of the diff.
+one central changelog pull request, and those of work merging after it in a follow-up one, because
+pull requests that each edit the same file conflict on every merge. Describe the user-visible
+change in your pull request, and keep `docs/source/changelog/` and `CHANGELOG.md` out of the diff.
 
 **`CHANGELOG.md` is generated — never edit it by hand.** `util/changelog_md.py` derives it from the
 newest entry, the first in that toctree, for the source distribution and other readers of Markdown:

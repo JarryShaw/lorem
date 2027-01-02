@@ -167,8 +167,9 @@ given in a pull request's review by the issue that pull request closes**, as
 ``ruled in review of <PR> (:issue:`N`)``. Where it closes several, cite the one the
 ruling concerns. Where it closes none, cite the pull request
 with ``:pr:`` and say that no issue holds the ruling. The changelog and
-:file:`tests/` are exempt: a changelog entry cites its issue and its pull request, so
-a reader can find the change.
+:file:`tests/` are exempt: a changelog entry cites its issue and its pull request, or
+the pull request alone where no issue holds the change, so a reader can find the
+change.
 
 Accuracy
 ~~~~~~~~
