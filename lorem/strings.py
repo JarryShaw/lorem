@@ -52,7 +52,7 @@ def get_word(count: int | tuple[int, int] = 1, *,
             function that takes the original :obj:`str` and returns the modified :obj:`str`.
         args: Additional positional arguments for ``func``.
         kwargs: Additional keyword arguments for ``func``.
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
 
     Returns:
         Random words.
@@ -63,7 +63,8 @@ def get_word(count: int | tuple[int, int] = 1, *,
             :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words, or ``count`` is a tuple whose high bound is below its low one.
+            no words or an empty or whitespace-only entry, or ``count`` is a tuple whose high bound is below its
+            low one.
 
     .. versionadded:: 1.0.0
 
@@ -97,13 +98,16 @@ def get_word(count: int | tuple[int, int] = 1, *,
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
+       Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, where it drew the entry as a
+       word.
+
     """
     if not isinstance(count, tuple):
         count = _count(count, 0)
     _refuse_str(pool)
     # NOTE: count is drawn after the other checks, so a refused range or str pool leaves random's state alone (#237).
     count = _draw_count(count)
-    text = sep.join(itertools.islice(_word(count, func, args, kwargs, pool), count))
+    text = sep.join(itertools.islice(_word(count, func, args, kwargs, pool, immediate=True), count))
     return text
 
 
@@ -131,7 +135,7 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
 
     Returns:
         Random sentences.
@@ -142,8 +146,12 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
             :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words, or ``count`` is a tuple whose high bound is below its low one, or ``comma``'s low bound is
-            below 0, or ``word_range``'s low bound is below 1.
+            no words or an empty or whitespace-only entry, or ``count`` is a tuple whose high bound is below its
+            low one, or ``comma``'s low bound is below 0, or ``word_range``'s low bound is below 1, or
+            ``comma``'s or ``word_range``'s high bound is below its low one, which :func:`random.randint` raises
+            when the range is drawn. A range that is not a pair of integers goes to :func:`random.randint` as
+            given, so before 3.12 an integral float low bound raises no :exc:`ValueError` however low, as in
+            ``comma=(-1.0, 2)`` or ``word_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
     .. versionadded:: 1.0.0
 
@@ -176,6 +184,9 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
+       Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, where it drew the entry as a
+       word.
+
        Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
        :meth:`str.capitalize` gave ``Iphone``.
 
@@ -188,7 +199,7 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
     # NOTE: count is drawn after the other checks, so a refused range or str pool leaves random's state alone (#237).
     count = _draw_count(count)
     if count:
-        text = sep.join(itertools.islice(_sentence(comma, word_range, pool), count))
+        text = sep.join(itertools.islice(_sentence(comma, word_range, pool, immediate=True), count))
     else:
         text = sep.join(())
     return text
@@ -230,7 +241,7 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
         sentence_range: Random range for number of sentences in each paragraph. The function will use
             :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
             must be at least 1.
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
 
     Returns:
         Random paragraphs.
@@ -241,8 +252,13 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
             :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words, or ``count`` is a tuple whose high bound is below its low one, or ``comma``'s low bound is
-            below 0, or ``word_range``'s or ``sentence_range``'s low bound is below 1.
+            no words or an empty or whitespace-only entry, or ``count`` is a tuple whose high bound is below its
+            low one, or ``comma``'s low bound is below 0, or ``word_range``'s or ``sentence_range``'s low bound
+            is below 1, or ``comma``'s, ``word_range``'s or ``sentence_range``'s high bound is below its low one,
+            which :func:`random.randint` raises when the range is drawn. A range that is not a pair of integers
+            goes to :func:`random.randint` as given, so before 3.12 an integral float low bound raises no
+            :exc:`ValueError` however low, as in ``comma=(-1.0, 2)``, ``word_range=(0.0, 3)`` or
+            ``sentence_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
     .. versionadded:: 1.0.0
 
@@ -275,6 +291,9 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
+       Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, where it drew the entry as a
+       word.
+
        Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
        :meth:`str.capitalize` gave ``Iphone``.
 
@@ -288,7 +307,7 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
     # NOTE: count is drawn after the other checks, so a refused range or str pool leaves random's state alone (#237).
     count = _draw_count(count)
     if count:
-        text = sep.join(itertools.islice(_paragraph(comma, word_range, sentence_range, pool), count))
+        text = sep.join(itertools.islice(_paragraph(comma, word_range, sentence_range, pool, immediate=True), count))
     else:
         text = sep.join(())
     return text

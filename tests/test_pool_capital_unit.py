@@ -6,6 +6,8 @@
 first, which :meth:`str.capitalize` lowercased. lorem warns nothing, and draws through its public methods, so an
 override or a patch of one is used.
 
+2.0.0 also refuses a pool entry that is empty or whitespace only, which 1.4.0 drew as a word (#238).
+
 """
 
 from __future__ import annotations
@@ -15,9 +17,12 @@ __tier__ = 'ALL'
 
 import inspect
 import itertools
+import operator
+import random
+import re
 import unittest
 import warnings
-from typing import Any, Callable, Dict, Iterator, List, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Tuple
 from unittest import mock
 
 import lorem
@@ -304,6 +309,230 @@ class TestDocs(unittest.TestCase):
         doc = ' '.join(inspect.getdoc(lorem.LoremGenerator).split())
         self.assertIn('.. versionremoved:: 2.0.0 The ``pool`` property.', doc)
         self.assertIn('TypeError: If ``pool`` is a :obj:`str`.', doc)
+
+
+#: Each pool holding an entry that is empty or whitespace only, with the entry refused (#238).
+BLANK = ((('',), ''), ((' ',), ' '), (('a', ''), ''), (('a', '\t'), '\t'))
+
+#: Each kind of container, which can be read again, so a call scans it.
+CONTAINERS = {
+    'list': list,
+    'tuple': tuple,
+    'frozenset': frozenset,
+    'dict': dict.fromkeys,
+    'values': lambda words: dict(enumerate(words)).values(),
+}  # type: Dict[str, Callable[[Tuple[str, ...]], Iterable[str]]]
+
+#: Each function taking ``pool``: the generators, which draw on :func:`next`, and the ``get_*`` functions.
+GENERATORS = {'word': lorem.word, 'sentence': lorem.sentence, 'paragraph': lorem.paragraph}
+GETTERS = {'get_word': lorem.get_word, 'get_sentence': lorem.get_sentence, 'get_paragraph': lorem.get_paragraph}
+
+#: Each draw of a :class:`lorem.LoremGenerator`.
+DRAWS = {
+    'gen_word': lambda generator: generator.gen_word(),
+    'gen_sentence': lambda generator: generator.gen_sentence(comma=(0, 2), word_range=(4, 8)),
+    'gen_paragraph': lambda generator: generator.gen_paragraph(comma=(0, 2), word_range=(4, 8),
+                                                               sentence_range=(5, 10)),
+}  # type: Dict[str, Callable[[lorem.LoremGenerator], str]]
+
+#: A call of each callable taking ``pool``, and what it gives for a pool whose only word is ``b``.
+ONE_WORD = {
+    'LoremGenerator': (lambda pool: lorem.LoremGenerator(pool=pool).gen_word(), 'b'),
+    'word': (lambda pool: next(lorem.word(pool=pool)), 'b'),
+    'sentence': (lambda pool: next(lorem.sentence(comma=(0, 0), word_range=(1, 1), pool=pool)), 'B.'),
+    'paragraph': (lambda pool: next(lorem.paragraph(comma=(0, 0), word_range=(1, 1), sentence_range=(1, 1),
+                                                    pool=pool)), 'B.'),
+    'get_word': (lambda pool: lorem.get_word(count=2, pool=pool), 'b b'),
+    'get_sentence': (lambda pool: lorem.get_sentence(comma=(0, 0), word_range=(1, 1), pool=pool), 'B.'),
+    'get_paragraph': (lambda pool: lorem.get_paragraph(comma=(0, 0), word_range=(1, 1), sentence_range=(1, 1),
+                                                       pool=pool), 'B.'),
+}  # type: Dict[str, Tuple[Callable[[Iterable[str]], str], str]]
+
+
+def refusing(entry: str) -> str:
+    """The message refusing ``entry``."""
+    return r'^pool must hold only words, not {}$'.format(re.escape(repr(entry)))
+
+
+class OneShot:
+    """A sized pool that can be read only once, as its :meth:`__iter__` returns one shared iterator."""
+
+    def __init__(self, words: Tuple[str, ...]) -> None:
+        self.size = len(words)
+        self.words = iter(words)
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __iter__(self) -> Iterator[str]:
+        return self.words
+
+
+class Noisy:
+    """A sized pool that draws from :mod:`random` as it is read, so reading it twice changes seeded output."""
+
+    def __init__(self, words: Tuple[str, ...]) -> None:
+        self.words = words
+
+    def __len__(self) -> int:
+        return len(self.words)
+
+    def __iter__(self) -> Iterator[str]:
+        for word in self.words:
+            random.random()  # nosec: B311
+            yield word
+
+
+def unread(pool: Iterable[str]) -> int:
+    """How many entries of ``pool`` are left to read."""
+    return operator.length_hint(pool.words if isinstance(pool, OneShot) else pool)
+
+
+class TestBlankEntry(unittest.TestCase):
+    """A ``pool`` entry that is empty or whitespace only raises :exc:`ValueError` where an empty pool does (#238).
+
+    A sequence, set or mapping raises on the call, before anything is drawn. Any other pool, and a
+    :class:`lorem.LoremGenerator`'s, raises on the first draw, which reads it, so a pool that can be read only once
+    still draws (#206). The first draw scans the pool again, unless a ``get_*`` function drew it at once.
+
+    """
+
+    def test_every_callable(self) -> None:
+        """The cases below take every public callable with a ``pool`` parameter."""
+        found = {name for name in lorem.__all__ if 'pool' in inspect.signature(getattr(lorem, name)).parameters}
+        self.assertEqual(found, set(GENERATORS) | set(GETTERS) | {'LoremGenerator'})
+        self.assertEqual(set(ONE_WORD), found)
+
+    def test_a_container_on_the_call(self) -> None:
+        for name, func in dict(GENERATORS, **GETTERS).items():
+            for pool, entry in BLANK:
+                for kind, make in CONTAINERS.items():
+                    with self.subTest(name=name, pool=pool, kind=kind):
+                        random.seed(0)
+                        state = random.getstate()
+                        with self.assertRaisesRegex(ValueError, refusing(entry)):
+                            func(pool=make(pool))
+                        self.assertEqual(random.getstate(), state)
+
+    def test_any_other_pool_on_the_first_draw(self) -> None:
+        """A generator reads it on its first :func:`next`, and a ``get_*`` function within the call."""
+        for pool, entry in BLANK:
+            for make in (iter, OneShot):
+                for name, func in GENERATORS.items():
+                    with self.subTest(name=name, pool=pool, kind=make.__name__):
+                        words = make(pool)
+                        items = func(pool=words)
+                        self.assertEqual(unread(words), len(pool))
+                        with self.assertRaisesRegex(ValueError, refusing(entry)):
+                            next(items)
+                for name, func in GETTERS.items():
+                    with self.subTest(name=name, pool=pool, kind=make.__name__):
+                        random.seed(0)
+                        state = random.getstate()
+                        with self.assertRaisesRegex(ValueError, refusing(entry)):
+                            func(pool=make(pool))
+                        self.assertEqual(random.getstate(), state)
+
+    def test_a_container_changed_after_the_call(self) -> None:
+        """A generator's first :func:`next` scans the pool again, as it may have changed since the call."""
+        for pool, entry in BLANK:
+            for name, func in GENERATORS.items():
+                with self.subTest(name=name, pool=pool):
+                    words = ['a']
+                    items = func(pool=words)
+                    words[:] = pool
+                    with self.assertRaisesRegex(ValueError, refusing(entry)):
+                        next(items)
+
+    def test_a_generator_on_its_first_draw(self) -> None:
+        """:class:`lorem.LoremGenerator` reads its pool on its first draw, as it does an empty one, and each later
+        draw raises the same."""
+        for pool, entry in BLANK:
+            for make in (list, iter, OneShot):
+                for name, draw in DRAWS.items():
+                    with self.subTest(name=name, pool=pool, kind=make.__name__):
+                        words = make(pool)
+                        generator = lorem.LoremGenerator(pool=words, dupe=2)
+                        self.assertEqual(unread(words), len(pool))
+                        for _ in range(2):
+                            with self.assertRaisesRegex(ValueError, refusing(entry)):
+                                draw(generator)
+
+    def test_a_pool_read_once_draws(self) -> None:
+        """A sized pool that can be read only once draws on every callable, since only the draw reads it."""
+        for name, (call, expected) in ONE_WORD.items():
+            with self.subTest(name=name):
+                self.assertEqual(call(OneShot(('b',))), expected)
+
+    def test_a_pool_drawing_random_is_read_once(self) -> None:
+        """A sized pool drawing from :mod:`random` as it is read keeps its seeded output: it gives what a list gives
+        after as many draws, as only the draw reads it."""
+        words = ('a', 'b', 'c', 'd', 'e')
+        for name, call in POOLED.items():
+            with self.subTest(name=name):
+                random.seed(0)
+                drawn = call(pool=Noisy(words))
+                random.seed(0)
+                for _ in words:
+                    random.random()  # nosec: B311
+                self.assertEqual(drawn, call(pool=list(words)))
+
+    def test_each_scan(self) -> None:
+        """The default pool is never scanned and an iterator once, by the first draw. A list is scanned on the call
+        and again by the first :func:`next` of a generator, once by a ``get_*`` function, which draws at once, and
+        once by a :class:`lorem.LoremGenerator`'s first draw."""
+        words = lorem.generator._TEXT  # pylint: disable=protected-access
+        lists = dict.fromkeys(GENERATORS, (1, 1))
+        lists.update(dict.fromkeys(GETTERS, (1, 0)), LoremGenerator=(0, 1))
+        self.assertEqual(set(lists), set(POOLED))
+        for name, call in POOLED.items():
+            for kind, make, scans in (('default', None, (0, 0)), ('list', list, lists[name]), ('iter', iter, (0, 1))):
+                with self.subTest(name=name, pool=kind):
+                    with mock.patch('lorem._checks._check_words') as on_call, \
+                            mock.patch('lorem.generator._check_words') as on_draw:
+                        call(**({} if make is None else {'pool': make(words)}))
+                    self.assertEqual((on_call.call_count, on_draw.call_count), scans)
+
+    def test_words_still_draw(self) -> None:
+        """A space inside an entry, and the default pool, draw as before; an entry that is not a :obj:`str` is
+        left for ``func``, beside a blank one still refused."""
+        self.assertEqual(lorem.get_word(count=2, pool=['a b']), 'a b a b')
+        self.assertEqual(lorem.get_sentence(comma=(0, 0), word_range=(2, 2), pool=iter(['a b'])), 'A b a b.')
+        self.assertEqual(next(lorem.word(pool=('a b',))), 'a b')
+        self.assertEqual(lorem.LoremGenerator(pool=['a b']).gen_word(), 'a b')
+        for name, call in POOLED.items():
+            with self.subTest(name=name):
+                self.assertTrue(call())
+        self.assertEqual(lorem.get_word(count=2, func=str, pool=[7]), '7 7')  # type: ignore[list-item]
+        drawn = lorem.get_word(count=2, sep='|', func=str, pool=[7, 'a b'])  # type: ignore[list-item]
+        self.assertEqual(set(drawn.split('|')), {'7', 'a b'})
+        with self.assertRaisesRegex(ValueError, refusing(' ')):
+            lorem.get_word(func=str, pool=[7, ' '])  # type: ignore[list-item]
+
+    def test_a_zero_count_reads_no_pool(self) -> None:
+        """A call that draws nothing raises nothing, as for an empty pool."""
+        self.assertEqual(list(itertools.islice(lorem.word(count=0, pool=['']), 1)), [])
+        for name, func in GETTERS.items():
+            with self.subTest(name=name):
+                self.assertEqual(func(count=0, pool=['']), '')
+
+    def test_documented(self) -> None:
+        """Each ``pool`` says it, and each callable's ``versionchanged:: 2.0.0`` note names the refusal."""
+        notes = dict.fromkeys(list(GENERATORS.values()) + list(GETTERS.values()),
+                              'Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`')
+        notes.update(dict.fromkeys((lorem.LoremGenerator.gen_word, lorem.LoremGenerator.gen_sentence,
+                                    lorem.LoremGenerator.gen_paragraph),
+                                   'Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool'))
+        for target, text in notes.items():
+            doc = inspect.getdoc(target)
+            with self.subTest(target=target.__qualname__):
+                _, _, note = doc.partition('.. versionchanged:: 2.0.0')
+                self.assertIn(text, ' '.join(note.split('\n.. ')[0].split()))
+                self.assertIn('an empty or whitespace-only entry', ' '.join(doc.partition('Raises:')[2].split()))
+        for target in list(GENERATORS.values()) + list(GETTERS.values()) + [lorem.LoremGenerator]:
+            with self.subTest(target=target.__qualname__):
+                self.assertIn('pool: List of words to be used as random word pool, none of them empty or whitespace '
+                              'only.', ' '.join(inspect.getdoc(target).split()))
 
 
 if __name__ == '__main__':

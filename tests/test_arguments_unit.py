@@ -311,27 +311,49 @@ class TestBadInput(unittest.TestCase):
                 self.assertEqual(random.getstate(), state)
 
     def test_range_randint_draws_from(self) -> None:
-        """A range that is no pair of integers goes to :func:`random.randint` as given, which raises on the draw."""
-        for param in ('comma', 'word_range'):
-            for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), (3, 1), [0]):
-                with self.subTest(param=param, value=value):
-                    sentences = lorem.sentence(**{param: value})
-                    with self.assertRaises((TypeError, ValueError)):
-                        next(sentences)
-                    with self.assertRaises((TypeError, ValueError)):
-                        lorem.get_sentence(**{param: value})
-            with self.subTest(param=param, value='iterator'):
-                bounds = iter((-1, 2))
-                lorem.sentence(**{param: bounds})
-                self.assertEqual(list(bounds), [-1, 2])  # unread
+        """A range that is no pair of integers, or a pair whose high bound is below its low one, goes to
+        :func:`random.randint` as given, which raises on the draw, on :func:`next` for an iterator (#206).
+
+        Such a pair raises that :exc:`ValueError`, not the low-bound refusal, even where its high bound is below the
+        least low bound.
+
+        """
+        sentence = ('comma', 'word_range')
+        paragraph = sentence + ('sentence_range',)
+        calls = (
+            ('sentence', lorem.sentence, sentence, True),
+            ('paragraph', lorem.paragraph, paragraph, True),
+            ('get_sentence', lorem.get_sentence, sentence, False),
+            ('get_paragraph', lorem.get_paragraph, paragraph, False),
+            ('gen_sentence', functools.partial(lorem.LoremGenerator().gen_sentence, comma=(0, 2), word_range=(4, 8)),
+             sentence, False),
+            ('gen_paragraph', functools.partial(lorem.LoremGenerator().gen_paragraph, comma=(0, 2), word_range=(4, 8),
+                                                sentence_range=(5, 10)), paragraph, False),
+        )
+        inverted = ((3, 1), (3, 0), (3, -1))
+        for name, func, params, lazy in calls:
+            for param in params:
+                for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), [0]) + inverted:
+                    with self.subTest(name=name, param=param, value=value):
+                        draw = functools.partial(func, **{param: value})
+                        if lazy:
+                            draw = functools.partial(next, draw())
+                        with self.assertRaises(ValueError if value in inverted else (TypeError, ValueError)) as caught:
+                            draw()
+                        self.assertNotIn('low bound', str(caught.exception))
+                if lazy:
+                    with self.subTest(name=name, param=param, value='iterator'):
+                        bounds = iter((-1, 2))
+                        func(**{param: bounds})
+                        self.assertEqual(list(bounds), [-1, 2])  # unread
 
     def test_accepted_input_unchanged(self) -> None:
         """Input 1.3.0.post3 accepted gives what it gave there."""
-        self.assertEqual(list(lorem.word(count=0)), [])
-        self.assertEqual(list(lorem.word(count=-1, pool=[])), [])
+        self.assertEqual(list(itertools.islice(lorem.word(count=0), 1)), [])
+        self.assertEqual(list(itertools.islice(lorem.word(count=-1, pool=[]), 1)), [])
         self.assertEqual(lorem.get_word(count=0), '')
         self.assertEqual(lorem.get_paragraph(count=(0, 0)), '')
-        self.assertEqual(list(lorem.word(count=0, pool=[])), [])
+        self.assertEqual(list(itertools.islice(lorem.word(count=0, pool=[]), 1)), [])
         for func in GETTERS:
             with self.subTest(func=func.__name__):
                 self.assertEqual(func(count=0, sep=b''), b'')
@@ -349,7 +371,7 @@ class TestBadInput(unittest.TestCase):
 
         kwargs = {'comma': (0, 0), 'word_range': (1, 1), 'sentence_range': (1, 1)}
         self.assertEqual(list(itertools.islice(lorem.word(count=Index(2), pool=['x']), 3)), ['x'] * 3)
-        self.assertEqual(list(lorem.word(count=Index(0), pool=['x'])), [])
+        self.assertEqual(list(itertools.islice(lorem.word(count=Index(0), pool=['x']), 1)), [])
         self.assertEqual(next(lorem.sentence(count=Index(1), comma=(0, 0), word_range=(1, 1), pool=['x'])), 'X.')
         self.assertEqual(next(lorem.paragraph(count=Index(1), pool=['x'], **kwargs)), 'X.')
         self.assertEqual(lorem.get_word(count=Index(2), pool=['x']), 'x x')
