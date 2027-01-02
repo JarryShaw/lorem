@@ -238,7 +238,37 @@ class TestBadInput(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, r"^word_range's"):
                     func(word_range=(0, 1), sentence_range=(0, 1))
 
-    def test_a_bad_count_raises_before_a_range(self) -> None:
+    def test_comma_range_below_zero(self) -> None:
+        """A ``comma`` whose low bound is below 0 is refused on the call, like the other ranges (#237).
+
+        Each callable taking one raises before it draws, a ``get_*`` function whatever its count, and
+        ``comma`` first, in parameter order. A range starting at 0 still draws.
+
+        """
+        generator = lorem.LoremGenerator(pool=['x'])
+        calls = (
+            ('sentence', lorem.sentence),
+            ('paragraph', lorem.paragraph),
+            ('get_sentence', lorem.get_sentence),
+            ('get_sentence', functools.partial(lorem.get_sentence, count=0)),
+            ('get_paragraph', lorem.get_paragraph),
+            ('get_paragraph', functools.partial(lorem.get_paragraph, count=0)),
+            ('gen_sentence', functools.partial(generator.gen_sentence, word_range=(1, 1))),
+            ('gen_paragraph', functools.partial(generator.gen_paragraph, word_range=(1, 1),
+                                                sentence_range=(1, 1))),
+        )
+        for name, func in calls:
+            for value in ((-1, 2), (-2, -1), [-1, 0]):
+                with self.subTest(name=name, value=value):
+                    state = random.getstate()
+                    with self.assertRaisesRegex(ValueError, r"^comma's low bound must be at least 0, not {}$".format(
+                            value[0])):
+                        func(comma=value)
+                    self.assertEqual(random.getstate(), state)
+        with self.assertRaisesRegex(ValueError, r"^comma's"):
+            lorem.sentence(comma=(-1, 2), word_range=(0, 1))
+        self.assertEqual(lorem.get_sentence(comma=(0, 0), word_range=(1, 1), pool=['x']), 'X.')
+
         """``count`` comes first in parameter order, so a bad one raises before a range whose low bound is below 1."""
         for name, func, counts in (
                 ('sentence', lorem.sentence, ((0, ValueError), ('3', TypeError))),
