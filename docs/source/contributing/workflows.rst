@@ -298,6 +298,8 @@ request run, which fails safe: anything it cannot classify is code.
    ``test``'s ``latest`` leg alone, which measures coverage as on any other diff, and
    skips ``test-ktlo``.
 
+.. _ktlo-tier:
+
 The KTLO Tier
 ~~~~~~~~~~~~~
 
@@ -309,7 +311,35 @@ each of its steps does, so a failed leg fails no run and ``KTLO summary``, from
 :file:`util/leg_summary.py`, names every failed step as a warning rather than only
 the first. A leg runs on the runner the tier file names, or ``ubuntu-latest``; the
 weekly job drops an end-of-life version setup-python builds for no hosted image
-(:issue:`185`).
+(:issue:`185`). No job needs ``test-ktlo``, or Create Release's ``pypi-ktlo``
+(`Create Release`_), so neither ``required-checks`` nor a release step waits on a
+KTLO leg (:issue:`225`).
+
+A leg below the checked-out tree's ``requires-python`` is skipped by name
+(:issue:`225`, after PyPCAPKit's): Sync Develop merges ``main`` into ``develop``,
+and the two lines' floors need not agree, so the tier file may list a version below
+the floor of the tree a leg checked out. :file:`util/python_floor.py` compares the
+leg's ``major.minor.micro`` with that floor as pip does and, below it, writes a
+notice naming both and a line of the job summary, and sets ``below``, so the leg
+skips its install and its tests and the job succeeds. Its step, ``Check the tree's
+Python floor``, runs ahead of the install or the tests of each job on a matrix
+Python:
+
+*  ``test`` and ``test-ktlo``, Python Compatibility's ``compatibility`` and Create
+   Release's ``pypi-ktlo``, on the leg's own interpreter; and
+*  the ``conda-test`` jobs of Create Release and Conda Dry Run, whose install creates
+   the leg's interpreter, on conda's base Python, with ``--python-version`` naming the
+   leg's.
+
+Where it cannot read the floor or the leg's version, it warns and sets
+``below=false``, so the install runs as before. It needs Python 3.7 or later: a 3.5
+or 3.6 leg fails this step with a ``SyntaxError`` instead of skipping, which on a
+KTLO leg blocks nothing. It runs before anything is installed, so it keeps to the
+util floor's grammar and standard library, reading the TOML and the specifier
+itself. ``Compile the util scripts`` waits on the interpreter check rather than the
+install, so it still runs on a leg the floor check skips.
+:file:`tests/project/test_ci_workflows.py` pins the steps, and
+:file:`tests/project/test_ci_scripts.py` the verdict and the fail-open cases.
 
 Coverage
 ~~~~~~~~
@@ -404,7 +434,9 @@ compiles :file:`lorem/` with ``PYTHONWARNINGS=error::SyntaxWarning`` and imports
 :mod:`lorem` from outside the checkout, failing on the checkout's copy, and
 ``Compile the util scripts`` compiles :file:`util/` with each leg's own parser: every
 script on a supported leg, and on a KTLO leg those that run there,
-:file:`util/_actions.py`, :file:`util/cap_file_size.py` and :file:`util/leg_summary.py`.
+:file:`util/_actions.py`, :file:`util/cap_file_size.py`, :file:`util/leg_summary.py`
+and :file:`util/python_floor.py`. A leg below the tree's floor installs and verifies
+nothing (`The KTLO Tier`_).
 
 A supported leg is ``Compat Python 3.N``, a required context. A KTLO leg is
 ``Compat Python 3.N (KTLO)``, and each of its steps continues on error, so its check
@@ -639,9 +671,11 @@ asks for no approval; the release steps are on :doc:`releasing`. Its release tes
 calls Unit Tests with ``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job
 calls Conda Dry Run (`Conda Dry Run`_), and its ``github`` job needs both, so the
 ``github-release`` approval is requested only once both have passed (:issue:`203`). No
-job publishes before that approval. Every job but ``conda-test``, which installs the
-package ``conda-build`` built, checks out ``github.sha``, and each publisher first
-checks that the tags it publishes under name that commit. ``tag``, declaring
+job publishes before that approval. Every job checks out ``github.sha``,
+``conda-test`` only the files its floor check reads, so it tests the package
+``conda-build`` built, and each publisher first checks that the tags it publishes
+under name that commit. ``pypi-ktlo`` installs and imports the wheel ``pypi``
+built on each KTLO version, and no job needs it (`The KTLO Tier`_). ``tag``, declaring
 ``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance deploy key,
 and no job pushes a branch. ``pypi`` declares ``pypi``, which PyPI's trusted publisher
 matches, and ``conda`` declares ``anaconda``. Spending the release App's token,

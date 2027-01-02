@@ -170,10 +170,11 @@ class TestTheWorkflowShape(unittest.TestCase):
                                                                   "&& steps.checkout.outcome == 'success' "
                                                                   "&& (matrix.container || steps.setup.outcome == "
                                                                   "'success') }}"))
-        self.assertEqual({step['id']: step['if'] for step in chained}, {
+        self.assertEqual({step['id']: step['if'] for step in chained}, dict({
             name: "${{ steps.%s.outcome == 'success' }}" % gate for name, gate in
-            (('download', 'python'), ('pick', 'download'), ('install', 'pick'), ('verify', 'install'),
-             ('compile-util', 'python'))})
+            (('floor', 'python'), ('pick', 'download'), ('install', 'pick'), ('verify', 'install'),
+             ('compile-util', 'python'))},
+            download="${{ steps.python.outcome == 'success' && steps.floor.outputs.below != 'true' }}"))
         self.assertEqual([step['name'] for step in (ktlo, name, upload)], list(REPORTING))
         self.assertEqual(ktlo['if'], '${{ !cancelled() && matrix.ktlo == true }}')
         for step in (name, upload):

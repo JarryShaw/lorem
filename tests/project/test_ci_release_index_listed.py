@@ -40,6 +40,8 @@ URL = 'https://pypi.org/simple/python-lorem/'
 WHEEL = 'python_lorem-1.4.0-py3-none-any.whl'
 SDIST = 'python_lorem-1.4.0.tar.gz'
 CHECKS = ('Check PyPI lists the files', 'Check TestPyPI lists the files')
+#: The last step, handing the wheel to the KTLO legs (#225), capped as the TestPyPI upload is.
+KTLO_WHEEL = 'Upload the wheel for the KTLO legs'
 #: Each check's annotation level: the TestPyPI one is non-blocking, so it warns.
 LEVELS = {CHECKS[0]: 'error', CHECKS[1]: 'warning'}
 #: The fewest minutes the ``pypi`` job may keep beside the capped steps', for the other steps, which take under one.
@@ -403,7 +405,8 @@ class TestTheSteps(Patched):
             with self.subTest(step=name):
                 self.assertEqual(cap * 60 - self.index_listed.DEADLINE, 60)
         upload = self.step('Publish package to TestPyPI')['timeout-minutes']
-        self.assertGreaterEqual(self.job['timeout-minutes'] - sum(caps) - upload, REST)
+        ktlo = self.step(KTLO_WHEEL)['timeout-minutes']
+        self.assertGreaterEqual(self.job['timeout-minutes'] - sum(caps) - upload - ktlo, REST)
 
     def test_a_stalled_testpypi_upload_fails_before_the_github_upload(self):
         # A job past its cap is cancelled, which continue-on-error does not contain; a step past its own fails.
@@ -414,7 +417,10 @@ class TestTheSteps(Patched):
         self.assertIs(step['continue-on-error'], True)
         self.assertLess(self.names.index(step['name']), self.names.index('Upload package to GitHub Release'))
         others = [entry for entry in self.steps if entry is not step and entry.get('name') not in CHECKS]
-        self.assertEqual([entry.get('name') for entry in others if 'timeout-minutes' in entry], [])
+        self.assertEqual([entry.get('name') for entry in others if 'timeout-minutes' in entry], [KTLO_WHEEL])
+        # The KTLO legs' wheel (#225), last and non-blocking, fails its step past its cap too.
+        wheel = self.step(KTLO_WHEEL)
+        self.assertEqual((self.names.index(KTLO_WHEEL), wheel['continue-on-error']), (len(self.steps) - 1, True))
 
     def test_only_the_pypi_check_fails_the_job(self):
         self.assertEqual(set(self.step(CHECKS[0])) - {'name', 'env', 'run', 'timeout-minutes'}, set())

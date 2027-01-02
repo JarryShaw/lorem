@@ -197,11 +197,25 @@ jobs:
             exit 1
           fi
 
+      # #225: as in unit-tests.yml's `test` job, a leg below the tree's floor
+      # installs and verifies nothing. It still compiles the util scripts that
+      # run on it, as this step's own script is one.
+      - name: Check the tree's Python floor
+        id: floor
+        if: ${{ steps.python.outcome == 'success' }}
+        continue-on-error: ${{ matrix.ktlo == true }}
+        timeout-minutes: ${{ matrix.ktlo && 1 || 10 }}
+        shell: bash
+        env:
+          LEG: Python ${{ matrix.python-version }}${{ matrix.ktlo && ' (KTLO, non-blocking)' || '' }}
+          JOB_SUMMARY_COPY: ${{ runner.temp }}/job-summary.md
+        run: python util/python_floor.py
+
       # By pattern: a re-run of the failed legs alone runs no `wheel`, so its
       # wheel is an earlier attempt's upload (#190).
       - name: Download the wheel
         id: download
-        if: ${{ steps.python.outcome == 'success' }}
+        if: ${{ steps.python.outcome == 'success' && steps.floor.outputs.below != 'true' }}
         continue-on-error: ${{ matrix.ktlo == true }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -286,7 +300,7 @@ jobs:
           KTLO: ${{ matrix.ktlo == true }}
         run: |
           if [ "$KTLO" = true ]; then
-            set -- util/_actions.py util/cap_file_size.py util/leg_summary.py
+            set -- util/_actions.py util/cap_file_size.py util/leg_summary.py util/python_floor.py
           else
             set -- util
           fi

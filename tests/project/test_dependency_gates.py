@@ -57,6 +57,7 @@ STDLIB = {
     '_pyio': 'an implementation shipping no pure-Python io',
     'ensurepip': 'a build leaving it out, as Debian\'s does',
     'resource': 'Windows',
+    'tomllib': 'a Python before 3.11, as the ALL tier runs on (#225)',
 }
 #: The jobs running :file:`tests/project`, by id.
 JOBS = ('project-tests', 'gate')

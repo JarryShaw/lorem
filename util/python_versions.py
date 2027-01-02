@@ -15,9 +15,10 @@ output per name below to ``$GITHUB_OUTPUT``. So it is standard library only:
 ``test-latest``
     ``test``'s ``latest`` leg alone, for a test-only pull request.
 ``test-ktlo``
-    unit-tests.yml's ``test-ktlo``: each KTLO version, CPython's then PyPy's, as
-    a leg carrying ``ktlo: true``, with ``os`` where it needs an older image than
-    ``ubuntu-latest`` and ``container`` where it runs in an image of its own.
+    unit-tests.yml's ``test-ktlo``, and create-release.yml's ``pypi-ktlo``: each
+    KTLO version, CPython's then PyPy's, as a leg carrying ``ktlo: true``, with
+    ``os`` where it needs an older image than ``ubuntu-latest`` and ``container``
+    where it runs in an image of its own.
 ``compatibility``
     python-compatibility.yml's ``compatibility``: CPython's supported tier as the
     axis, each CPython KTLO version added by ``include`` as ``test-ktlo`` spells it.

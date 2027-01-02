@@ -71,6 +71,7 @@ RUNS = {
     'util/leg_summary.py': (['--help'], {}),
     'util/milestone.py': (['--help'], {}),
     'util/project_status.py': (['--help'], {}),
+    'util/python_floor.py': (['--help'], {}),
     'util/python_versions.py': (['--help'], {}),
     'util/release_conda.py': (['--help'], {}),
     'util/release_status.py': (['--help'], {}),
