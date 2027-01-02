@@ -7,9 +7,9 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jarryshaw.github.io/lorem/changelog.html" />
 <meta property="og:site_name" content="lorem" />
-<meta property="og:description" content="All notable changes to lorem are recorded here, newest first. CHANGELOG.md at the repository root carries only the newest. 1.4.0(2026-12-31) – count=None for fresh text, warnings ahead of 2.0.0, ba..." />
-<meta name="description" content="All notable changes to lorem are recorded here, newest first. CHANGELOG.md at the repository root carries only the newest. 1.4.0(2026-12-31) – count=None for fresh text, warnings ahead of 2.0.0, ba..." />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="1.4.0 – 2026-12-31" href="changelog/1.4.0.html"><link rel="prev" title="Lorem Ipsum Generator" href="lorem.html">
+<meta property="og:description" content="All notable changes to lorem are recorded here, newest first. CHANGELOG.md at the repository root carries only the newest. 2.0.0(unreleased) – The changes 1.4.0 warned for, fresh text on every draw..." />
+<meta name="description" content="All notable changes to lorem are recorded here, newest first. CHANGELOG.md at the repository root carries only the newest. 2.0.0(unreleased) – The changes 1.4.0 warned for, fresh text on every draw..." />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="2.0.0 – unreleased" href="changelog/2.0.0.html"><link rel="prev" title="Strings" href="lorem/strings.html">
         <link rel="canonical" href="https://jarryshaw.github.io/lorem/changelog.html">
         <link rel="prefetch" href="_static/Lorem.svg" as="image">
 
@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul class="current">
-<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Changelog</a><input aria-label="Toggle navigation of Changelog" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Changelog</a><input aria-label="Toggle navigation of Changelog" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="contributing/testing.html">Testing</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="contributing/conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="contributing/conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="contributing/conventions/process.html">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contributing/conventions/documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contributing/conventions/test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contributing/conventions/public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="contributing/conventions/package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="contributing/releasing.html">Release Process</a></li>
@@ -308,13 +315,16 @@ release that follows it includes it, so 1.3.0.post1 to 1.3.0.post3 go on
 1.4.0’s.</p>
 </div>
 <ul class="simple">
+<li><p><strong>2.0.0</strong> (unreleased) – The changes 1.4.0 warned for, fresh text on every draw,
+exactly the commas drawn, public modules for the class and the functions, and
+Python 3.7 or later. <a class="reference internal" href="changelog/2.0.0.html"><span class="doc">Full changelog</span></a>.</p></li>
 <li><p><strong>1.4.0</strong> (2026-12-31) – <code class="docutils literal notranslate"><span class="pre">count=None</span></code> for fresh text, warnings ahead of 2.0.0,
 bad counts and empty pools refused on the call, <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">lorem</span></code> on 3.5, and one
 typed wheel. <a class="reference internal" href="changelog/1.4.0.html"><span class="doc">Full changelog</span></a>.</p></li>
 <li><p><strong>1.3.0</strong> (2023-04-23) – <code class="docutils literal notranslate"><span class="pre">pool</span></code> after the other parameters again,
 <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> packaging, and a conda package. <a class="reference internal" href="changelog/1.3.0.html"><span class="doc">Full changelog</span></a>.</p></li>
 <li><p><strong>1.2.0</strong> (2022-11-01) – A word pool per call, and
-<a class="reference internal" href="lorem.html#lorem.LoremGenerator" title="lorem.LoremGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoremGenerator</span></code></a>. <a class="reference internal" href="changelog/1.2.0.html"><span class="doc">Full changelog</span></a>.</p></li>
+<a class="reference internal" href="lorem/generator.html#lorem.generator.LoremGenerator" title="lorem.generator.LoremGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoremGenerator</span></code></a>. <a class="reference internal" href="changelog/1.2.0.html"><span class="doc">Full changelog</span></a>.</p></li>
 <li><p><strong>1.1.2</strong> (2020-02-15) – Sphinx documentation. <a class="reference internal" href="changelog/1.1.2.html"><span class="doc">Full changelog</span></a>.</p></li>
 <li><p><strong>1.1.1</strong> (2019-10-06) – A typing fix. <a class="reference internal" href="changelog/1.1.1.html"><span class="doc">Full changelog</span></a>.</p></li>
 <li><p><strong>1.1.0</strong> (2019-10-06) – Generators that yield without end, and
@@ -330,23 +340,23 @@ typed wheel. <a class="reference internal" href="changelog/1.4.0.html"><span cla
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="changelog/1.4.0.html">
+          <a class="next-page" href="changelog/2.0.0.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">1.4.0 – 2026-12-31</div>
+                <div class="title">2.0.0 – unreleased</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="lorem.html">
+          <a class="prev-page" href="lorem/strings.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Lorem Ipsum Generator</div>
+                <div class="title">Strings</div>
                 
               </div>
             </a>
@@ -354,7 +364,7 @@ typed wheel. <a class="reference internal" href="changelog/1.4.0.html"><span cla
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

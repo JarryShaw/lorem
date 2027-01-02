@@ -9,7 +9,7 @@
 <meta property="og:site_name" content="lorem" />
 <meta property="og:description" content="How a public function or class of lorem takes its arguments: the module’s functions, LoremGenerator and its methods. The owner ruled on#173 that lorem adopts DictDumper’s public-signature rules, wa..." />
 <meta name="description" content="How a public function or class of lorem takes its arguments: the module’s functions, LoremGenerator and its methods. The owner ruled on#173 that lorem adopts DictDumper’s public-signature rules, wa..." />
-<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Release Process" href="../releasing.html"><link rel="prev" title="Testing a Change" href="test-coverage.html">
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Package Layout" href="package-layout.html"><link rel="prev" title="Testing a Change" href="test-coverage.html">
         <link rel="canonical" href="https://jarryshaw.github.io/lorem/contributing/conventions/public-signatures.html">
         <link rel="prefetch" href="../../_static/Lorem.svg" as="image">
 
@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../testing.html">Testing</a></li>
-<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="process.html">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../releasing.html">Release Process</a></li>
@@ -294,10 +301,10 @@
         <article role="main" id="furo-main-content">
           <section id="public-signatures">
 <span id="id1"></span><h1>Public Signatures<a class="headerlink" href="#public-signatures" title="Link to this heading">¶</a></h1>
-<p>How a public function or class of <a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> takes its arguments: the module’s
-functions, <a class="reference internal" href="../../lorem.html#lorem.LoremGenerator" title="lorem.LoremGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoremGenerator</span></code></a> and its methods. The owner ruled on
-<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/173">#173</a> that lorem adopts DictDumper’s public-signature rules, warning in a
-minor release first, and on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a> that 2.0.0 enforces them.</p>
+<p>How a public function or class of <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> takes its arguments: the module’s
+functions, <a class="reference internal" href="../../lorem/generator.html#lorem.generator.LoremGenerator" title="lorem.generator.LoremGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoremGenerator</span></code></a> and its methods. The owner
+ruled on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/173">#173</a> that lorem adopts DictDumper’s public-signature rules,
+warning in a minor release first, and on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a> that 2.0.0 enforces them.</p>
 <section id="the-rules">
 <h2>The Rules<a class="headerlink" href="#the-rules" title="Link to this heading">¶</a></h2>
 <ol class="arabic simple">
@@ -309,7 +316,7 @@ deprecate passing it by position (<a class="extlink-issue reference external" hr
 accepted and ignored. <code class="docutils literal notranslate"><span class="pre">kwargs</span></code> is data, the keywords handed to <code class="docutils literal notranslate"><span class="pre">func</span></code>, not a
 way to pass more options to the call.</p></li>
 </ol>
-<p>The rules give these shapes, which 2.0.0 enforces:</p>
+<p>The rules give these shapes:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">get_word</span><span class="p">(</span><span class="n">count</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sep</span><span class="o">=</span><span class="s1">' '</span><span class="p">,</span> <span class="n">func</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(),</span> <span class="n">kwargs</span><span class="o">=</span><span class="p">{},</span> <span class="n">pool</span><span class="o">=</span><span class="n">_TEXT</span><span class="p">)</span>
 <span class="n">LoremGenerator</span><span class="p">(</span><span class="n">pool</span><span class="o">=</span><span class="n">_TEXT</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dupe</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">generator</span><span class="o">.</span><span class="n">gen_sentence</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="p">)</span>
@@ -321,17 +328,14 @@ way to pass more options to the call.</p></li>
 <p><strong>The primary input is what the call is about</strong>:</p>
 <ul class="simple">
 <li><p><strong>A function’s is</strong> <code class="docutils literal notranslate"><span class="pre">count</span></code>, how many words, sentences or paragraphs it makes.
-There <code class="docutils literal notranslate"><span class="pre">pool</span></code> is an option, keyword-only on every function but
-<a class="reference internal" href="../../lorem.html#lorem.get_word" title="lorem.get_word"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_word()</span></code></a>, where it is the last parameter.</p></li>
-<li><p><a class="reference internal" href="../../lorem.html#lorem.LoremGenerator" title="lorem.LoremGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoremGenerator</span></code></a>’s <strong>is</strong> <code class="docutils literal notranslate"><span class="pre">pool</span></code>, the words it is built on, as
-DictDumper’s constructor takes the file it writes; <code class="docutils literal notranslate"><span class="pre">dupe</span></code> is an option. So
-<code class="docutils literal notranslate"><span class="pre">LoremGenerator(words)</span></code> stays a valid call.</p></li>
+<code class="docutils literal notranslate"><span class="pre">pool</span></code> is an option there, like every parameter after <code class="docutils literal notranslate"><span class="pre">count</span></code>.</p></li>
+<li><p><a class="reference internal" href="../../lorem/generator.html#lorem.generator.LoremGenerator" title="lorem.generator.LoremGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoremGenerator</span></code></a>’s <strong>is</strong> <code class="docutils literal notranslate"><span class="pre">pool</span></code>, the words it is built
+on, as DictDumper’s constructor takes the file it writes; <code class="docutils literal notranslate"><span class="pre">dupe</span></code> is an option.
+So <code class="docutils literal notranslate"><span class="pre">LoremGenerator(words)</span></code> stays a valid call.</p></li>
 <li><p><strong>A</strong> <code class="docutils literal notranslate"><span class="pre">gen_*</span></code> <strong>method has none after</strong> <code class="docutils literal notranslate"><span class="pre">self</span></code>: it draws from the
 generator’s own pool, and its parameters are the options that follow <code class="docutils literal notranslate"><span class="pre">count</span></code>
 on the matching function.</p></li>
 </ul>
-<p>The module’s own calls already pass by keyword everything the rules make
-keyword-only, so 2.0.0 changes none of them.</p>
 </section>
 <section id="incompatible-changes">
 <h2>Incompatible Changes<a class="headerlink" href="#incompatible-changes" title="Link to this heading">¶</a></h2>
@@ -339,21 +343,19 @@ keyword-only, so 2.0.0 changes none of them.</p>
 outright: lorem has public dependants (<a class="reference internal" href="process.html#process"><span class="std std-ref">Running the Repository</span></a>), so a call that works keeps
 working through the minor release that warns. For <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/173">#173</a> and <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>:</p>
 <ul class="simple">
-<li><p><strong>1.4.0 warns.</strong> Each signature stays as it was, positional parameters included,
-for <a class="reference external" href="https://docs.python.org/3/library/inspect.html#inspect.signature" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">inspect.signature()</span></code></a> and a type checker alike. A call passing a parameter
-after the primary input by position works as before and emits a
-<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#DeprecationWarning" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">DeprecationWarning</span></code></a> naming the function and each such parameter, at the
-caller’s line. So Python shows it by default for a call in <code class="docutils literal notranslate"><span class="pre">__main__</span></code> from 3.7
-(<span class="target" id="index-0"></span><a class="pep reference external" href="https://peps.python.org/pep-0565/"><strong>PEP 565</strong></a>), and under a test runner; Python 3.5 and 3.6 hide it unless warnings
-are enabled, as with <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-W</span> <span class="pre">default</span></code>. A call that does not bind raises its
-<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TypeError</span></code></a> with no warning, so <code class="docutils literal notranslate"><span class="pre">-W</span> <span class="pre">error</span></code> leaves that exception as it was.</p></li>
+<li><p><strong>1.4.0 warned</strong> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/179">#179</a>): a call passing a parameter after the primary
+input by position worked as before and emitted a <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#DeprecationWarning" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">DeprecationWarning</span></code></a>
+naming the function and each such parameter, at the caller’s line.</p></li>
 <li><p><strong>2.0.0 refuses</strong> such a call with <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TypeError</span></code></a> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/180">#180</a>), in the major
 release that also carries the draw-model fixes and the end-of-life drop
-(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>).</p></li>
+(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>). Each signature takes those parameters keyword-only, so Python
+raises the error before the call draws anything, and warns nothing.</p></li>
 </ul>
-<p><code class="file docutils literal notranslate"><span class="pre">tests/test_signatures_unit.py</span></code> pins each signature, the warning and the line
-it names, that a keyword call or one that does not bind warns nothing, and that each
-docstring’s <code class="docutils literal notranslate"><span class="pre">deprecated</span></code> note names the parameters its callable warns for.</p>
+<p><code class="file docutils literal notranslate"><span class="pre">tests/test_signatures_unit.py</span></code> pins each signature and the <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TypeError</span></code></a>
+a call passing a parameter after the primary input by position raises, and that
+each docstring’s <code class="docutils literal notranslate"><span class="pre">versionchanged</span></code> note names the parameters 2.0.0 makes
+keyword-only. It also walks the signature of every public callable, so a new one
+taking such a parameter by position fails there.</p>
 </section>
 </section>
 
@@ -362,12 +364,12 @@ docstring’s <code class="docutils literal notranslate"><span class="pre">depre
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="../releasing.html">
+          <a class="next-page" href="package-layout.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Release Process</div>
+                <div class="title">Package Layout</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -386,7 +388,7 @@ docstring’s <code class="docutils literal notranslate"><span class="pre">depre
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="conventions/process.html">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="conventions/documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="conventions/test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="conventions/public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="conventions/package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="releasing.html">Release Process</a></li>
@@ -298,7 +305,7 @@
 <p class="admonition-title">Important</p>
 <p>The workflows under <code class="file docutils literal notranslate"><span class="pre">.github/workflows/</span></code> trigger each other, and no single
 <code class="docutils literal notranslate"><span class="pre">on:</span></code> block shows what another workflow’s completion starts. This page is the
-repository-wide picture; the release pipeline, job by job, is on
+repository-wide picture; the release process, step by step, is on
 <a class="reference internal" href="releasing.html"><span class="doc">Release Process</span></a>. Each workflow’s header comment, and the docstring of the
 <code class="file docutils literal notranslate"><span class="pre">util/</span></code> script it runs, is the authority on its details. lorem’s CI is
 ported from DictDumper’s (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/137">#137</a>).</p>
@@ -518,9 +525,8 @@ cancel a run in progress, and Milestone and Project Status queue every run with
 <code class="docutils literal notranslate"><span class="pre">develop</span></code> and requires a pull request, which needs no approval but every review
 thread resolved, and these checks, on a branch up to date with its base:
 <code class="docutils literal notranslate"><span class="pre">Required</span> <span class="pre">checks</span> <span class="pre">passed</span></code>, one <code class="docutils literal notranslate"><span class="pre">Compat</span> <span class="pre">Python</span> <span class="pre">3.N</span></code> per supported CPython, and
-<code class="docutils literal notranslate"><span class="pre">Lint</span></code>. Ruleset <code class="docutils literal notranslate"><span class="pre">30924138</span></code>, <code class="docutils literal notranslate"><span class="pre">main</span></code>, carries the same rules but the checks, which
-it takes once the merge of <code class="docutils literal notranslate"><span class="pre">develop</span></code> brings this CI to <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/131">#131</a>). A
-deploy key, such as the maintenance one, the admin role and the agent App
+<code class="docutils literal notranslate"><span class="pre">Lint</span></code>. Ruleset <code class="docutils literal notranslate"><span class="pre">30924138</span></code>, <code class="docutils literal notranslate"><span class="pre">main</span></code>, carries the same rules and checks. A deploy
+key, such as the maintenance one, the admin role and the agent App
 (<a class="reference internal" href="maintenance.html#maintenance-workflow"><span class="std std-ref">Maintenance Workflow</span></a>) bypass both. Rulesets <code class="docutils literal notranslate"><span class="pre">30924140</span></code>, <code class="docutils literal notranslate"><span class="pre">main</span> <span class="pre">history</span></code>,
 and <code class="docutils literal notranslate"><span class="pre">30924142</span></code>, <code class="docutils literal notranslate"><span class="pre">develop</span> <span class="pre">history</span></code>, refuse a force-push or a deletion of their
 branch too, and only a deploy key and the admin role bypass them, so the agent App can
@@ -551,12 +557,14 @@ contexts to change.</p>
 <section id="unit-tests">
 <h2>Unit Tests<a class="headerlink" href="#unit-tests" title="Link to this heading">¶</a></h2>
 <p><strong>Unit Tests</strong> runs the suite on every push to <code class="docutils literal notranslate"><span class="pre">main</span></code> and <code class="docutils literal notranslate"><span class="pre">develop</span></code> and every pull
-request into either. Each leg runs <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">unittest</span> <span class="pre">discover</span> <span class="pre">-s</span> <span class="pre">tests</span> <span class="pre">-t</span> <span class="pre">.</span> <span class="pre">-v</span></code>
-from the checkout with nothing installed, as the suite needs only the standard
-library (<a class="reference internal" href="testing.html"><span class="doc">Testing</span></a>). Every step that runs the tests runs them under
-<code class="file docutils literal notranslate"><span class="pre">util/cap_file_size.py</span></code>, which caps each file they write at 2 GiB, so a test
-writing without bound errors rather than filling the runner’s disk (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/166">#166</a>);
-the Windows leg runs without it, as Windows has no <code class="docutils literal notranslate"><span class="pre">RLIMIT_FSIZE</span></code>.</p>
+request into either. Each leg but the coverage one runs
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">unittest</span> <span class="pre">discover</span> <span class="pre">-s</span> <span class="pre">tests</span> <span class="pre">-t</span> <span class="pre">.</span> <span class="pre">-v</span></code> from the checkout with nothing
+installed, as the suite needs only the standard library (<a class="reference internal" href="testing.html"><span class="doc">Testing</span></a>); the
+coverage leg installs coverage alone and runs the same discovery under
+<code class="docutils literal notranslate"><span class="pre">coverage</span> <span class="pre">run</span> <span class="pre">--parallel-mode</span></code> (<a class="reference internal" href="#coverage">Coverage</a>). Every step that runs the tests
+runs them under <code class="file docutils literal notranslate"><span class="pre">util/cap_file_size.py</span></code>, which caps each file they write at
+2 GiB, so a test writing without bound errors rather than filling the runner’s disk
+(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/166">#166</a>); the Windows leg runs without it, as Windows has no <code class="docutils literal notranslate"><span class="pre">RLIMIT_FSIZE</span></code>.</p>
 <section id="test-tiers-on-each-leg">
 <span id="unit-tests-tiers"></span><h3>Test Tiers on Each Leg<a class="headerlink" href="#test-tiers-on-each-leg" title="Link to this heading">¶</a></h3>
 <p>A leg off <code class="docutils literal notranslate"><span class="pre">latest</span></code> runs the <code class="docutils literal notranslate"><span class="pre">ALL</span></code> test tier alone, and every other job running
@@ -608,16 +616,43 @@ skips <code class="docutils literal notranslate"><span class="pre">test-ktlo</sp
 </ul>
 </section>
 <section id="the-ktlo-tier">
-<h3>The KTLO Tier<a class="headerlink" href="#the-ktlo-tier" title="Link to this heading">¶</a></h3>
+<span id="ktlo-tier"></span><h3>The KTLO Tier<a class="headerlink" href="#the-ktlo-tier" title="Link to this heading">¶</a></h3>
 <p><code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code> sorts each version into a tier
 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/132">#132</a>): <code class="docutils literal notranslate"><span class="pre">supported</span></code>, which <code class="docutils literal notranslate"><span class="pre">test</span></code> runs and which blocks, and <code class="docutils literal notranslate"><span class="pre">ktlo</span></code>, the
 end-of-life versions lorem also runs on, which <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> runs and which never
 blocks. <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> is outside <code class="docutils literal notranslate"><span class="pre">required-checks</span></code>, and it continues on error, as
 each of its steps does, so a failed leg fails no run and <code class="docutils literal notranslate"><span class="pre">KTLO</span> <span class="pre">summary</span></code>, from
 <code class="file docutils literal notranslate"><span class="pre">util/leg_summary.py</span></code>, names every failed step as a warning rather than only
-the first. A leg runs on the runner the tier file names, or <code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code>; a
-version setup-python builds for no hosted image runs in its <code class="docutils literal notranslate"><span class="pre">python:&lt;version&gt;</span></code>
-container.</p>
+the first. A leg runs on the runner the tier file names, or <code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code>; the
+weekly job drops an end-of-life version setup-python builds for no hosted image
+(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>). No job needs <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code>, or Create Release’s <code class="docutils literal notranslate"><span class="pre">pypi-ktlo</span></code>
+(<a class="reference internal" href="#create-release">Create Release</a>), so neither <code class="docutils literal notranslate"><span class="pre">required-checks</span></code> nor a release step waits on a
+KTLO leg (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/225">#225</a>).</p>
+<p>A leg below the checked-out tree’s <code class="docutils literal notranslate"><span class="pre">requires-python</span></code> is skipped by name
+(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/225">#225</a>, after PyPCAPKit’s): Sync Develop merges <code class="docutils literal notranslate"><span class="pre">main</span></code> into <code class="docutils literal notranslate"><span class="pre">develop</span></code>,
+and the two lines’ floors need not agree, so the tier file may list a version below
+the floor of the tree a leg checked out. <code class="file docutils literal notranslate"><span class="pre">util/python_floor.py</span></code> compares the
+leg’s <code class="docutils literal notranslate"><span class="pre">major.minor.micro</span></code> with that floor as pip does and, below it, writes a
+notice naming both and a line of the job summary, and sets <code class="docutils literal notranslate"><span class="pre">below</span></code>, so the leg
+skips its install and its tests and the job succeeds. Its step, <code class="docutils literal notranslate"><span class="pre">Check</span> <span class="pre">the</span> <span class="pre">tree's</span>
+<span class="pre">Python</span> <span class="pre">floor</span></code>, runs ahead of the install or the tests of each job on a matrix
+Python:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">test</span></code> and <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code>, Python Compatibility’s <code class="docutils literal notranslate"><span class="pre">compatibility</span></code> and Create
+Release’s <code class="docutils literal notranslate"><span class="pre">pypi-ktlo</span></code>, on the leg’s own interpreter; and</p></li>
+<li><p>the <code class="docutils literal notranslate"><span class="pre">conda-test</span></code> jobs of Create Release and Conda Dry Run, whose install creates
+the leg’s interpreter, on conda’s base Python, with <code class="docutils literal notranslate"><span class="pre">--python-version</span></code> naming the
+leg’s.</p></li>
+</ul>
+<p>Where it cannot read the floor or the leg’s version, it warns and sets
+<code class="docutils literal notranslate"><span class="pre">below=false</span></code>, so the install runs as before. It needs Python 3.7 or later: a 3.5
+or 3.6 leg fails this step with a <code class="docutils literal notranslate"><span class="pre">SyntaxError</span></code> instead of skipping, which on a
+KTLO leg blocks nothing. It runs before anything is installed, so it keeps to the
+util floor’s grammar and standard library, reading the TOML and the specifier
+itself. <code class="docutils literal notranslate"><span class="pre">Compile</span> <span class="pre">the</span> <span class="pre">util</span> <span class="pre">scripts</span></code> waits on the interpreter check rather than the
+install, so it still runs on a leg the floor check skips.
+<code class="file docutils literal notranslate"><span class="pre">tests/project/test_ci_workflows.py</span></code> pins the steps, and
+<code class="file docutils literal notranslate"><span class="pre">tests/project/test_ci_scripts.py</span></code> the verdict and the fail-open cases.</p>
 </section>
 <section id="coverage">
 <h3>Coverage<a class="headerlink" href="#coverage" title="Link to this heading">¶</a></h3>
@@ -639,11 +674,13 @@ through it.</p>
 <p>The modules under <code class="file docutils literal notranslate"><span class="pre">tests/project/</span></code> are <code class="docutils literal notranslate"><span class="pre">LATEST</span></code>, but for the few that test
 what runs on the older Pythons too (<a class="reference internal" href="testing.html#test-tiers"><span class="std std-ref">Test Tiers</span></a>), so <code class="docutils literal notranslate"><span class="pre">test</span></code>’s <code class="docutils literal notranslate"><span class="pre">latest</span></code> leg
 runs them with the unit tests. Those reading a workflow need PyYAML, the isort check
-isort, the bump-version and Get Version tests packaging, and the tests of the Sphinx
-build and of furo’s and Jinja2’s templates the pins of <code class="file docutils literal notranslate"><span class="pre">docs/requirements.txt</span></code>;
-no test leg installs these, so they skip there. <code class="docutils literal notranslate"><span class="pre">project-tests</span></code> runs
-<code class="file docutils literal notranslate"><span class="pre">tests/project/</span></code> once more, on <code class="docutils literal notranslate"><span class="pre">latest</span></code> with PyYAML, packaging, isort and
-those pins, on every diff, and <code class="docutils literal notranslate"><span class="pre">required-checks</span></code> needs it.
+isort, the bump-version and Get Version tests packaging, the tests that measure
+with <code class="file docutils literal notranslate"><span class="pre">util/coverage_report.py</span></code> coverage, and the tests of the Sphinx build and of
+furo’s and Jinja2’s templates the pins of <code class="file docutils literal notranslate"><span class="pre">docs/requirements.txt</span></code>; the test legs
+install none of these but coverage, on the coverage leg, so the rest skip there.
+<code class="docutils literal notranslate"><span class="pre">project-tests</span></code> runs <code class="file docutils literal notranslate"><span class="pre">tests/project/</span></code> once more, on <code class="docutils literal notranslate"><span class="pre">latest</span></code> with PyYAML,
+packaging, isort, coverage and those pins, on every diff, and <code class="docutils literal notranslate"><span class="pre">required-checks</span></code>
+needs it.
 <code class="docutils literal notranslate"><span class="pre">gate-only:</span> <span class="pre">true</span></code>, the input a calling workflow passes, runs the <code class="docutils literal notranslate"><span class="pre">gate</span></code> job alone
 instead: the full suite, with the same installs, on <code class="docutils literal notranslate"><span class="pre">latest</span></code>. GitHub Pages calls it so
 on a scheduled or manual run, and
@@ -698,10 +735,12 @@ version of both tiers, on every push to <code class="docutils literal notranslat
 into either and every Saturday. <code class="docutils literal notranslate"><span class="pre">wheel</span></code> builds the one wheel, on <code class="docutils literal notranslate"><span class="pre">latest</span></code>, and each
 <code class="docutils literal notranslate"><span class="pre">compatibility</span></code> leg installs it with <code class="docutils literal notranslate"><span class="pre">--no-index</span> <span class="pre">--no-deps</span></code>. <code class="docutils literal notranslate"><span class="pre">Verify</span> <span class="pre">package</span></code>
 compiles <code class="file docutils literal notranslate"><span class="pre">lorem/</span></code> with <code class="docutils literal notranslate"><span class="pre">PYTHONWARNINGS=error::SyntaxWarning</span></code> and imports
-<a class="reference internal" href="../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> from outside the checkout, failing on the checkout’s copy, and
+<a class="reference internal" href="../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> from outside the checkout, failing on the checkout’s copy, and
 <code class="docutils literal notranslate"><span class="pre">Compile</span> <span class="pre">the</span> <span class="pre">util</span> <span class="pre">scripts</span></code> compiles <code class="file docutils literal notranslate"><span class="pre">util/</span></code> with each leg’s own parser: every
 script on a supported leg, and on a KTLO leg those that run there,
-<code class="file docutils literal notranslate"><span class="pre">util/_actions.py</span></code>, <code class="file docutils literal notranslate"><span class="pre">util/cap_file_size.py</span></code> and <code class="file docutils literal notranslate"><span class="pre">util/leg_summary.py</span></code>.</p>
+<code class="file docutils literal notranslate"><span class="pre">util/_actions.py</span></code>, <code class="file docutils literal notranslate"><span class="pre">util/cap_file_size.py</span></code>, <code class="file docutils literal notranslate"><span class="pre">util/leg_summary.py</span></code>
+and <code class="file docutils literal notranslate"><span class="pre">util/python_floor.py</span></code>. A leg below the tree’s floor installs and verifies
+nothing (<a class="reference internal" href="#the-ktlo-tier">The KTLO Tier</a>).</p>
 <p>A supported leg is <code class="docutils literal notranslate"><span class="pre">Compat</span> <span class="pre">Python</span> <span class="pre">3.N</span></code>, a required context. A KTLO leg is
 <code class="docutils literal notranslate"><span class="pre">Compat</span> <span class="pre">Python</span> <span class="pre">3.N</span> <span class="pre">(KTLO)</span></code>, and each of its steps continues on error, so its check
 run passes and <code class="docutils literal notranslate"><span class="pre">KTLO</span> <span class="pre">summary</span></code> names each failed step as a warning (<a class="reference internal" href="#the-ktlo-tier">The KTLO
@@ -911,23 +950,25 @@ meant for <code class="docutils literal notranslate"><span class="pre">stable</s
 <section id="create-release">
 <h2>Create Release<a class="headerlink" href="#create-release" title="Link to this heading">¶</a></h2>
 <p><strong>Create Release</strong> publishes a release from a <code class="docutils literal notranslate"><span class="pre">v*</span></code> tag push, from Unit Tests passing
-on a push to <code class="docutils literal notranslate"><span class="pre">main</span></code>, or from a dispatch on <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/138">#138</a>). Off a tag push
-its <code class="docutils literal notranslate"><span class="pre">github</span></code> job creates the <code class="docutils literal notranslate"><span class="pre">v*</span></code> tag at the run’s commit once approved, and a
-<code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> releases only an untagged version, so a push leaving
-<code class="docutils literal notranslate"><span class="pre">__version__</span></code> alone skips the gate and asks for no approval; the pipeline, job by
-job, is on <a class="reference internal" href="releasing.html"><span class="doc">Release Process</span></a>. Its release test gate calls Unit Tests with
-<code class="docutils literal notranslate"><span class="pre">gate-only</span></code> (<a class="reference internal" href="#project-tests">Project Tests</a>), its <code class="docutils literal notranslate"><span class="pre">conda-dry-run</span></code> job calls Conda Dry Run
-(<a class="reference internal" href="#conda-dry-run">Conda Dry Run</a>), and its <code class="docutils literal notranslate"><span class="pre">github</span></code> job needs both, so the <code class="docutils literal notranslate"><span class="pre">github-release</span></code>
-approval is requested only once both have passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). No job publishes
-before that approval. Every job but <code class="docutils literal notranslate"><span class="pre">conda-test</span></code>, which
-installs the package <code class="docutils literal notranslate"><span class="pre">conda-build</span></code> built, checks out <code class="docutils literal notranslate"><span class="pre">github.sha</span></code>, and each
-publisher first checks that the tags it publishes under name that commit. <code class="docutils literal notranslate"><span class="pre">tag</span></code>,
-declaring <code class="docutils literal notranslate"><span class="pre">conda-tag</span></code>, pushes <code class="docutils literal notranslate"><span class="pre">conda-&lt;version&gt;+0</span></code> alone through the maintenance
-deploy key, and no job pushes a branch. <code class="docutils literal notranslate"><span class="pre">pypi</span></code> declares <code class="docutils literal notranslate"><span class="pre">pypi</span></code>, which PyPI’s
-trusted publisher matches, and <code class="docutils literal notranslate"><span class="pre">conda</span></code> declares <code class="docutils literal notranslate"><span class="pre">anaconda</span></code>. Spending the release
-App’s token, <code class="docutils literal notranslate"><span class="pre">github</span></code>’s release fires <code class="docutils literal notranslate"><span class="pre">release</span></code>, which Project Status on Release
-listens for. One run per tag, or on <code class="docutils literal notranslate"><span class="pre">main</span></code> for a dispatch or a <code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> that
-goes ahead, runs at a time, and none is cancelled in progress.</p>
+on a push to <code class="docutils literal notranslate"><span class="pre">main</span></code>, or from a dispatch on <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/138">#138</a>). On a dispatch or
+a <code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> its <code class="docutils literal notranslate"><span class="pre">github</span></code> job creates a missing <code class="docutils literal notranslate"><span class="pre">v*</span></code> tag at the run’s commit
+once approved, and a <code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> releases only an untagged version, so a push to
+<code class="docutils literal notranslate"><span class="pre">main</span></code> whose <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> is tagged already skips the gate and the dry run and
+asks for no approval; the release steps are on <a class="reference internal" href="releasing.html"><span class="doc">Release Process</span></a>. Its release test gate
+calls Unit Tests with <code class="docutils literal notranslate"><span class="pre">gate-only</span></code> (<a class="reference internal" href="#project-tests">Project Tests</a>), its <code class="docutils literal notranslate"><span class="pre">conda-dry-run</span></code> job
+calls Conda Dry Run (<a class="reference internal" href="#conda-dry-run">Conda Dry Run</a>), and its <code class="docutils literal notranslate"><span class="pre">github</span></code> job needs both, so the
+<code class="docutils literal notranslate"><span class="pre">github-release</span></code> approval is requested only once both have passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). No
+job publishes before that approval. Every job checks out <code class="docutils literal notranslate"><span class="pre">github.sha</span></code>,
+<code class="docutils literal notranslate"><span class="pre">conda-test</span></code> only the files its floor check reads, so it tests the package
+<code class="docutils literal notranslate"><span class="pre">conda-build</span></code> built, and each publisher first checks that the tags it publishes
+under name that commit. <code class="docutils literal notranslate"><span class="pre">pypi-ktlo</span></code> installs and imports the wheel <code class="docutils literal notranslate"><span class="pre">pypi</span></code>
+built on each KTLO version, and no job needs it (<a class="reference internal" href="#the-ktlo-tier">The KTLO Tier</a>). <code class="docutils literal notranslate"><span class="pre">tag</span></code>, declaring
+<code class="docutils literal notranslate"><span class="pre">conda-tag</span></code>, pushes <code class="docutils literal notranslate"><span class="pre">conda-&lt;version&gt;+0</span></code> alone through the maintenance deploy key,
+and no job pushes a branch. <code class="docutils literal notranslate"><span class="pre">pypi</span></code> declares <code class="docutils literal notranslate"><span class="pre">pypi</span></code>, which PyPI’s trusted publisher
+matches, and <code class="docutils literal notranslate"><span class="pre">conda</span></code> declares <code class="docutils literal notranslate"><span class="pre">anaconda</span></code>. Spending the release App’s token,
+<code class="docutils literal notranslate"><span class="pre">github</span></code>’s release fires <code class="docutils literal notranslate"><span class="pre">release</span></code>, which Project Status on Release listens for.
+One run per tag, or on <code class="docutils literal notranslate"><span class="pre">main</span></code> for a dispatch or a <code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> that goes ahead,
+runs at a time, and none is cancelled in progress.</p>
 </section>
 <section id="conda-dry-run">
 <h2>Conda Dry Run<a class="headerlink" href="#conda-dry-run" title="Link to this heading">¶</a></h2>
@@ -942,16 +983,17 @@ workflow uploads into its caller’s run, so its package is the
 <code class="docutils literal notranslate"><span class="pre">conda-dry-run-package-&lt;attempt&gt;</span></code> artifact, apart from the
 <code class="docutils literal notranslate"><span class="pre">conda-package-&lt;attempt&gt;</span></code> that Create Release’s conda jobs upload and read.
 <code class="file docutils literal notranslate"><span class="pre">tests/project/test_ci_conda_dry_run.py</span></code> holds each job to Create Release’s, so
-an edit to one goes in both, and fails anything that tags, pushes, uploads, posts or
-refers to a secret or the job’s token, a job naming an environment or passing on
-secrets, and a scope beyond <code class="docutils literal notranslate"><span class="pre">contents:</span> <span class="pre">read</span></code>.</p>
+an edit to one goes in both, and fails anything that tags, pushes, uploads to an
+index or a release, posts or refers to a secret or the job’s token, a job naming an
+environment or passing on secrets, and a scope beyond <code class="docutils literal notranslate"><span class="pre">contents:</span> <span class="pre">read</span></code>.</p>
 <p>Called, it sees Create Release’s <code class="docutils literal notranslate"><span class="pre">github</span></code> context, so it builds the commit that run
 releases, and its concurrency group keys on that run’s id. A dispatch runs it alone,
 on the commit to be tagged. It also runs on a pull request into any branch that
 changes a file its jobs read: <code class="file docutils literal notranslate"><span class="pre">conda/</span></code>, the <code class="file docutils literal notranslate"><span class="pre">LICENSE</span></code> the recipe names,
-<code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, <code class="file docutils literal notranslate"><span class="pre">lorem/__init__.py</span></code>, whose <code class="docutils literal notranslate"><span class="pre">__version__</span></code> the package
-is built and tested at, either workflow, <code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code>, and
-the <code class="file docutils literal notranslate"><span class="pre">util/</span></code> scripts the jobs run with <code class="file docutils literal notranslate"><span class="pre">util/_actions.py</span></code>, which they
+<code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, the package’s modules (<code class="file docutils literal notranslate"><span class="pre">lorem/*.py</span></code>), which it builds
+and the test imports, with <code class="file docutils literal notranslate"><span class="pre">lorem/__init__.py</span></code> holding the <code class="docutils literal notranslate"><span class="pre">__version__</span></code> the
+package is built and tested at, either workflow, <code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code>,
+and the <code class="file docutils literal notranslate"><span class="pre">util/</span></code> scripts the jobs run with <code class="file docutils literal notranslate"><span class="pre">util/_actions.py</span></code>, which they
 import. No ruleset requires its checks: a pull request it does not run on would wait
 on them.</p>
 </section>
@@ -1038,7 +1080,7 @@ environment holding it.</p>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

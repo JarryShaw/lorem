@@ -15,8 +15,9 @@ Release Process
    the release, started by the bump's push once it passes Unit Tests on ``main``, by a
    pushed ``v<version>`` tag, or by a dispatch on ``main``. Every publisher waits for
    a reviewer of the ``github-release`` environment to approve the run, which Create
-   Release asks for only once its test gate and its Conda Dry Run have passed. Off a
-   tag push the approved run creates the ``v<version>`` tag at the commit it releases.
+   Release asks for only once its test gate and its Conda Dry Run have passed. On a
+   dispatch or a ``workflow_run`` the approved run creates a missing ``v<version>``
+   tag at the commit it releases.
 
 .. _release-lines:
 
@@ -81,9 +82,13 @@ A final release runs these steps in order (:issue:`130`):
 
    **The release freeze** holds ``main`` from the bump until the release has started:
    nothing else lands on it, so the release ships the commit the docs sweep checked.
-   If the bump leaves ``main`` red, its fix goes straight to it where it is
-   :ref:`a direct change <maintenance-direct-changes>` and through a pull request
-   otherwise, and the freeze restarts from that fix.
+   If the bump leaves ``main`` red, reject the approval its run asks for, if it asks
+   for one, since the next run on ``main`` waits behind it. The fix goes straight to
+   ``main`` where it is :ref:`a direct change <maintenance-direct-changes>` and
+   through a pull request otherwise, and the freeze restarts from that fix. Where the
+   commit is not at fault for a failed test gate or dry run, re-run that run's failed
+   jobs, which test the same commit, and reject the approval a later commit's run
+   asks for meanwhile, since an ended run does not hold it back.
 #. **At a minor or major release, the line's milestone closes once the release is
    published.**
 #. **At a patch release,** ``PATCH_PLANNED`` **turns off once the release is
@@ -143,7 +148,12 @@ entry, where a version's line is out of step with its page's title, and a stale
 **An** ``X.Y.0`` **release's commit also moves the supported versions in**
 :file:`SECURITY.md`: its ``current stable`` row names the new ``X.Y.x`` line, and its
 ``no longer patched`` row the line before it and older. A patch release leaves the
-table as it is.
+table as it is. **2.0.0's commit keeps a 1.4.x row** (`The 1.x Line`_): its note
+becomes ``security fixes only``, and its ``YYYY-MM-DD`` the date 12 months after the
+bump's. The first final release on or after that date moves 1.4.x into the ``no
+longer patched`` row. ``RepositoryCitationTests`` in
+:file:`tests/project/test_bump_version.py` fails any release from 2.0.0 on whose row
+keeps the placeholder, names another date or leaves early.
 
 **A pre-release's bump dates no changelog entry and moves no** :file:`SECURITY.md`
 **row**, since a pre-release has no page of its own (:doc:`/changelog`). Once it is
@@ -153,6 +163,45 @@ Release's publication, and :ref:`a direct change <maintenance-direct-changes>` t
 the pinned copy in :file:`tests/project/test_pages_versions.py`, or GitHub Pages'
 version switch links it to a page Read the Docs never builds
 (`Documentation Hosting`_).
+
+The 1.x Line
+------------
+
+**1.4.x gets security fixes only, for 12 months after 2.0.0 ships** (:issue:`185`),
+and a user on a Python older than 2.0.0's floor pins ``python-lorem<2``, as
+:file:`README.md`, :file:`SECURITY.md` and the :doc:`front page </index>` say.
+
+**A** ``maint/1.x`` **branch is cut only when an accepted report needs a 1.4.N
+release**, from the newest ``v1.4.N`` tag. No workflow names ``maint/1.x``, so before
+that release:
+
+#. **CI's branch filters.** Unit Tests and Python Compatibility filter ``push`` and
+   ``pull_request`` to ``main`` and ``develop``, CodeQL both and Lint
+   ``pull_request``, so neither a push to ``maint/1.x`` nor a pull request into it
+   runs them. A ``push`` or ``pull_request`` run reads the workflow files of the
+   commit it tests, so ``maint/1.x``'s copies change.
+#. **The other branch filters**, in Create Release, Sync Develop, Stable Branch, Unit
+   Tests Re-run and GitHub Pages: each takes ``maint/1.x`` or is shown to skip it. A
+   ``workflow_run`` runs ``main``'s copy of its file, so the ``workflow_run`` filters
+   of Unit Tests Re-run and GitHub Pages change there.
+#. **Their test pins** under :file:`tests/project/`, ``BRANCHES`` in
+   :file:`tests/project/test_workflow_hardening.py` among them.
+#. **The table on** :doc:`workflows`, under *At a Glance*, which
+   :file:`tests/project/test_workflows_at_a_glance.py` holds to the files.
+#. **The release starts from a pushed** ``v1.4.N`` **tag.** Create Release's
+   ``workflow_run`` start goes ahead only for a push run of ``main``, as
+   ``python-versions``'s ``if:`` checks, and ``version_check`` refuses a dispatch off
+   ``main``. A tag's ``push`` runs the tagged commit's copy of
+   :file:`create-release.yml`, so ``maint/1.x``'s copy sets ``make_latest: false`` on
+   ``github``'s "Create Release" step, or GitHub marks 1.4.N its latest release over
+   2.x.
+#. **Its milestones, by hand.** Milestone runs ``main``'s :file:`util/milestone.py`
+   against ``main``'s ``__version__`` whatever a pull request's base, so a pull
+   request into ``maint/1.x`` and the issue it fixes get the 2.x line's milestone.
+   Both move to ``lorem v1.4`` by hand. Later runs keep it, since Milestone replaces
+   a milestone only on a pull request into ``main`` while ``PATCH_PLANNED`` is on,
+   and on the issues it closes. A pull request closed unmerged, or an issue closed as
+   not planned or as a duplicate, loses it, as any item does.
 
 The Release App
 ---------------
@@ -185,12 +234,12 @@ Versions', Issue and PR Kinds' and Sync Develop's ``pr`` and Stable Branch's
    the trailer alone while it is unset; and by which Create Release releases nothing
    on the push of a ``v*`` tag the App creates.
 #. The release App as a bypass actor of the *release tags* ruleset, an entry of its
-   own: off a tag push, ``github`` creates the ``v*`` tag with the App's token, and
-   the ruleset leaves creating one to its bypass actors. Another App on that list,
-   the agent App included, does not stand in for it, nor does the ``GITHUB_TOKEN``
-   fallback; a run on a tag push creates no tag. The App is the *stable* ruleset's
-   only bypass actor too, as ``mirror`` moves ``stable`` with its token
-   (:doc:`workflows`).
+   own: on a dispatch or a ``workflow_run``, ``github`` creates the ``v*`` tag with
+   the App's token, and the ruleset leaves creating one to its bypass actors. Another
+   App on that list, the agent App included, does not stand in for it, nor does the
+   ``GITHUB_TOKEN`` fallback; a run on a tag push creates no tag. The App is the
+   *stable* ruleset's only bypass actor too, as ``mirror`` moves ``stable`` with its
+   token (:doc:`workflows`).
 #. The App's private key as the ``RELEASE_APP_PRIVATE_KEY`` secret of each
    environment below, the same value in each, since an environment's secrets reach
    only the jobs naming it:
@@ -242,11 +291,12 @@ Settings no test can check, which Create Release's header comment repeats:
 *  **Create each environment before the first tag**, ``github-release`` with its
    required reviewer: an ``environment:`` naming one that does not exist creates
    it with no protection rules, and its job runs unapproved.
-*  **Leave each one's** *Deployment branches and tags* **at** *No restriction*:
-   these jobs run on the ``v*`` tag, and on ``main`` off a tag push, and a policy not
-   listing it fails the job rather than holding it for approval. ``conda-tag`` keeps
-   it too, though Sync Develop's ``merge`` names it on ``main`` alone: the
-   ``main``-only policy ``release-app`` has (`The Release App`_) would fail ``tag``.
+*  **Leave each one's** *Deployment branches and tags* **at** *No restriction*: these
+   jobs run on the ``v*`` tag, and on ``main`` for a dispatch or a ``workflow_run``,
+   and a policy not listing it fails the job rather than holding it for approval.
+   ``conda-tag`` keeps it too, though Sync Develop's ``merge`` names it on ``main``
+   alone: the ``main``-only policy ``release-app`` has (`The Release App`_) would fail
+   ``tag``.
 
 .. _documentation-hosting:
 
@@ -277,10 +327,9 @@ joins ``UNBUILT`` in :file:`util/pages_versions.py`.
 **Read the Docs** serves https://lorem.jarryshaw.me/, building each version from the
 :file:`.readthedocs.yaml` in its own tree: ``latest`` from the Read the Docs
 project's default branch, ``develop``, and ``stable`` from the ``stable`` branch
-where one exists, and otherwise from the newest release tag. It is to build each
-final or ``.postN`` release tag, the tags ``AUTOMATED_RELEASE`` in
-:file:`docs/source/conf.py` matches, once the project is reconnected to GitHub
-(:issue:`131`).
+where one exists, and otherwise from the newest release tag. It builds each final or
+``.postN`` release tag, the tags ``AUTOMATED_RELEASE`` in :file:`docs/source/conf.py`
+matches (:issue:`131`).
 A tag whose tree carries no :file:`.readthedocs.yaml`, or one Read the Docs can no
 longer build, is built from an ``rtd/<tag>`` branch instead: the tag plus a
 :file:`.readthedocs.yaml` matched to that tag's own toolchain, served under the tag's

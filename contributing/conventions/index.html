@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jarryshaw.github.io/lorem/contributing/conventions/index.html" />
 <meta property="og:site_name" content="lorem" />
-<meta property="og:description" content="Running the Repository, Writing the Documentation, Testing a Change, Public Signatures." />
-<meta name="description" content="Running the Repository, Writing the Documentation, Testing a Change, Public Signatures." />
+<meta property="og:description" content="Running the Repository, Writing the Documentation, Testing a Change, Public Signatures, Package Layout." />
+<meta name="description" content="Running the Repository, Writing the Documentation, Testing a Change, Public Signatures, Package Layout." />
 <link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Running the Repository" href="process.html"><link rel="prev" title="Testing" href="../testing.html">
         <link rel="canonical" href="https://jarryshaw.github.io/lorem/contributing/conventions/index.html">
         <link rel="prefetch" href="../../_static/Lorem.svg" as="image">
@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../testing.html">Testing</a></li>
-<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="process.html">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../releasing.html">Release Process</a></li>
@@ -296,7 +303,7 @@
 <h1>House Conventions<a class="headerlink" href="#house-conventions" title="Link to this heading">¶</a></h1>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
-<p>The pages below record <strong>design rulings</strong> for <a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>: decisions not
+<p>The pages below record <strong>design rulings</strong> for <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>: decisions not
 derivable from the code, which a maintainer or an automated contributor would
 otherwise rediscover from a closed issue thread. Each ruling names where it was
 settled. lorem adopts DictDumper’s and PyPCAPKit’s conventions for 1.4.0
@@ -308,8 +315,10 @@ page of the same name.</p>
 <li><p><a class="reference internal" href="documentation.html#documentation"><span class="std std-ref">Writing the Documentation</span></a> – the prose itself, on these pages and in the API
 reference, rather than any code at all;</p></li>
 <li><p><a class="reference internal" href="test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a> – what the test suite has to prove;</p></li>
-<li><p><a class="reference internal" href="public-signatures.html#public-signatures"><span class="std std-ref">Public Signatures</span></a> – how a public function or class of <a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>
-takes its arguments.</p></li>
+<li><p><a class="reference internal" href="public-signatures.html#public-signatures"><span class="std std-ref">Public Signatures</span></a> – how a public function or class of <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>
+takes its arguments;</p></li>
+<li><p><a class="reference internal" href="package-layout.html#package-layout"><span class="std std-ref">Package Layout</span></a> – which modules of <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> are public, and what
+<code class="file docutils literal notranslate"><span class="pre">lorem/__init__.py</span></code> holds.</p></li>
 </ul>
 <p><strong>A ruling that stays in its thread is a ruling that gets rediscovered.</strong> So a
 question answered in a way the code cannot express on its own – a
@@ -322,6 +331,7 @@ that covers it in the same change that implements it.</p>
 <li class="toctree-l1"><a class="reference internal" href="documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l1"><a class="reference internal" href="public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l1"><a class="reference internal" href="package-layout.html">Package Layout</a></li>
 </ul>
 </div>
 </section>
@@ -355,7 +365,7 @@ that covers it in the same change that implements it.</p>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

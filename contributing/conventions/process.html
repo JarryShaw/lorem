@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../testing.html">Testing</a></li>
-<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../releasing.html">Release Process</a></li>
@@ -301,23 +308,36 @@ quoted</strong>; the issue named beside it, or the pull request whose review gav
 the original wording.</p>
 <section id="supported-pythons">
 <h2>Supported Pythons<a class="headerlink" href="#supported-pythons" title="Link to this heading">¶</a></h2>
-<p><strong>lorem keeps its committed floor</strong>, <code class="docutils literal notranslate"><span class="pre">requires-python</span> <span class="pre">=</span> <span class="pre">&quot;&gt;=3.5&quot;</span></code> in
-<code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, <strong>and the code that keeps the older Pythons working</strong>, since
-lorem has public dependants. Ruled on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>.</p>
+<p><strong>lorem requires Python 3.7 or later</strong>, <code class="docutils literal notranslate"><span class="pre">requires-python</span> <span class="pre">=</span> <span class="pre">&quot;&gt;=3.7&quot;</span></code> in
+<code class="file docutils literal notranslate"><span class="pre">pyproject.toml</span></code>: the lowest its grammar allows, as <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">__future__</span> <span class="pre">import</span>
+<span class="pre">annotations</span></code> needs 3.7 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/226">#226</a>). <strong>No syntax is backported to reach the
+floor</strong>: a runtime API newer than it goes through <code class="file docutils literal notranslate"><span class="pre">lorem/_compat.py</span></code>, behind a
+<a class="reference external" href="https://docs.python.org/3/library/sys.html#sys.version_info" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">sys.version_info</span></code></a> branch, as the <code class="docutils literal notranslate"><span class="pre">typing.get_type_hints</span></code> port does, so the
+hints resolve on every Python lorem installs on. Every annotated module imports
+<code class="docutils literal notranslate"><span class="pre">annotations</span></code> from <a class="reference external" href="https://docs.python.org/3/library/__future__.html#module-__future__" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">__future__</span></code></a>. A source build needs 3.10, as setuptools 84
+does, so 3.7 to 3.9 install the wheel, and the classifiers name the blocking tier
+alone. <strong>Dropping the end-of-life Pythons is a major release’s change</strong>: 1.x kept a
+3.5 floor, with its shims, for lorem’s public dependants (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>), and 2.0.0
+raises it (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>).</p>
 <p>CI runs the Pythons lorem supports in two tiers, as PyPCAPKit’s <code class="docutils literal notranslate"><span class="pre">main</span></code> does
 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/132">#132</a>):</p>
 <ul class="simple">
 <li><p><strong>The blocking tier</strong>, <code class="docutils literal notranslate"><span class="pre">supported</span></code> in <code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code>,
 holds the Pythons that are not end-of-life, CPython 3.11 to 3.15 and PyPy 3.12. A
 failure there fails the run.</p></li>
-<li><p><strong>The KTLO tier</strong>, <em>keep the lights on</em>, runs the end-of-life Pythons, CPython
-3.5 to 3.10 and PyPy 3.8 to 3.11. They are still built and tested, but never
-block, so a failure there marks neither a commit nor a pull request red. So the
-suite stays plain <a class="reference external" href="https://docs.python.org/3/library/unittest.html#module-unittest" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">unittest</span></code></a>, and its <code class="docutils literal notranslate"><span class="pre">ALL</span></code> tier runs on 3.5
+<li><p><strong>The KTLO tier</strong>, <em>keep the lights on</em>, runs the end-of-life Pythons,
+CPython 3.7 to 3.10 and PyPy 3.8 to 3.11. They are still built and tested, but
+never block, so a failure there marks neither a commit nor a pull request red. So
+the suite stays plain <a class="reference external" href="https://docs.python.org/3/library/unittest.html#module-unittest" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">unittest</span></code></a>, and its <code class="docutils literal notranslate"><span class="pre">ALL</span></code> tier runs on 3.7
 (<a class="reference internal" href="../testing.html#test-tiers"><span class="std std-ref">Test Tiers</span></a>, <a class="reference internal" href="test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a>).</p></li>
 </ul>
-<p><strong>Dropping the end-of-life Pythons is a major release’s change</strong>: 2.0.0, which
-follows 1.4.0, drops them (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>).</p>
+<p><strong>An end-of-life Python at or above the floor stays a KTLO leg until 3.0.0</strong>, and
+2.x keeps 2.0.0’s floor. A leg leaves earlier only once setup-python can no longer
+build it, as PyPCAPKit allows. Ruled on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>, and on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/211">#211</a> as
+DictDumper’s option B: the tier lists only end-of-life versions at or above the
+floor. Its machinery is PyPCAPKit’s (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/225">#225</a>): no job needs a KTLO job, and a
+leg below the floor of the tree it checked out skips its install and its tests by
+name (<a class="reference internal" href="../workflows.html#ktlo-tier"><span class="std std-ref">The KTLO Tier</span></a>).</p>
 <p>Python Versions proposes each change to <code class="file docutils literal notranslate"><span class="pre">.github/python-versions.toml</span></code>
 (<a class="reference internal" href="../workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p>
 </section>
@@ -468,11 +488,16 @@ not “how big is this change” but <strong>“can a caller observe the differe
 changing their code”</strong>. A breaking change’s commit carries the mark too: its subject
 is <code class="docutils literal notranslate"><span class="pre">type(scope)!:</span></code>, with one <code class="docutils literal notranslate"><span class="pre">BREAKING-CHANGE:</span></code> footer per break
 (<code class="docutils literal notranslate"><span class="pre">CONTRIBUTING.md</span></code>).</p>
-<p><strong>1.4.0 is a minor release and takes no breaking change</strong> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>).</p>
-<p><strong>What a call returns under a given</strong> <a class="reference external" href="https://docs.python.org/3/library/random.html#random.seed" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">random.seed()</span></code></a> <strong>is part of the 1.x
-contract</strong>, so a change to it is breaking, however small. A fix that would change
-seeded output waits for 2.0.0 or comes behind an opt-in keyword. Ruled on
-<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/132">#132</a>.</p>
+<p><strong>A minor or patch release takes no breaking change</strong>; a breaking change waits for the
+next major release (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/130">#130</a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a>).</p>
+<p><strong>What a call returns under a given</strong> <a class="reference external" href="https://docs.python.org/3/library/random.html#random.seed" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">random.seed()</span></code></a> <strong>is part of the 2.x
+contract</strong>, on the same Python, with an ordered pool and a deterministic <code class="docutils literal notranslate"><span class="pre">func</span></code>, so
+a change to it is breaking, however small. A fix that would change seeded output
+waits for 3.0.0 or comes behind an opt-in keyword. CPython does not promise
+<a class="reference external" href="https://docs.python.org/3/library/random.html#random.shuffle" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">random.shuffle()</span></code></a> or <a class="reference external" href="https://docs.python.org/3/library/random.html#random.randint" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">random.randint()</span></code></a> across its versions, and a
+<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code></a> pool draws in an order that varies with <code class="docutils literal notranslate"><span class="pre">PYTHONHASHSEED</span></code>, so neither
+is covered. A generator already drawn from follows a new seed only from its next
+pass over the pool. Ruled on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/132">#132</a> for 1.x and on <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/185">#185</a> for 2.x.</p>
 <p><strong>Raising another exception from a call that could not succeed is not breaking</strong>, as
 for a bad count meeting <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code></a> up front (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/132">#132</a>). The change is still
 recorded, on the function and on the release’s changelog page
@@ -640,7 +665,7 @@ files: both are tracking metadata that changes as work moves.</p>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

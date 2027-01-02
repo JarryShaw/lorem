@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul class="current">
-<li class="toctree-l1 current has-children"><a class="reference internal" href="../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../contributing/testing.html">Testing</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../contributing/conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../contributing/conventions/index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../contributing/conventions/process.html">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../contributing/conventions/documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../contributing/conventions/test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../contributing/conventions/public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../contributing/conventions/package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../contributing/releasing.html">Release Process</a></li>
@@ -301,15 +308,16 @@ Preceded by the <code class="docutils literal notranslate"><span class="pre">v0.
 Includes <code class="docutils literal notranslate"><span class="pre">0.1.0rc1</span></code> to <code class="docutils literal notranslate"><span class="pre">0.1.0rc3</span></code> (2019-09-27), pre-releases on PyPI that no
 tag or GitHub Release marks, dated by their PyPI upload, in UTC.</p>
 <ul class="simple">
-<li><p><strong>Added</strong> – <a class="reference internal" href="../lorem.html#lorem.word" title="lorem.word"><code class="xref py py-func docutils literal notranslate"><span class="pre">word()</span></code></a>, <a class="reference internal" href="../lorem.html#lorem.sentence" title="lorem.sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">sentence()</span></code></a> and
-<a class="reference internal" href="../lorem.html#lorem.paragraph" title="lorem.paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">paragraph()</span></code></a> yield <code class="docutils literal notranslate"><span class="pre">count</span></code> random words, sentences or paragraphs,
-and <a class="reference internal" href="../lorem.html#lorem.get_word" title="lorem.get_word"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_word()</span></code></a>, <a class="reference internal" href="../lorem.html#lorem.get_sentence" title="lorem.get_sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_sentence()</span></code></a> and
-<a class="reference internal" href="../lorem.html#lorem.get_paragraph" title="lorem.get_paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_paragraph()</span></code></a> join them with <code class="docutils literal notranslate"><span class="pre">sep</span></code>, taking <code class="docutils literal notranslate"><span class="pre">count</span></code> as a number
-or as a <code class="docutils literal notranslate"><span class="pre">(min,</span> <span class="pre">max)</span></code> range. <code class="docutils literal notranslate"><span class="pre">func</span></code> filters each word, by the name of a
+<li><p><strong>Added</strong> – <a class="reference internal" href="../lorem/iterators.html#lorem.iterators.word" title="lorem.iterators.word"><code class="xref py py-func docutils literal notranslate"><span class="pre">word()</span></code></a>, <a class="reference internal" href="../lorem/iterators.html#lorem.iterators.sentence" title="lorem.iterators.sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">sentence()</span></code></a> and
+<a class="reference internal" href="../lorem/iterators.html#lorem.iterators.paragraph" title="lorem.iterators.paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">paragraph()</span></code></a> yield <code class="docutils literal notranslate"><span class="pre">count</span></code> random words, sentences or
+paragraphs, and <a class="reference internal" href="../lorem/strings.html#lorem.strings.get_word" title="lorem.strings.get_word"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_word()</span></code></a>, <a class="reference internal" href="../lorem/strings.html#lorem.strings.get_sentence" title="lorem.strings.get_sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_sentence()</span></code></a>
+and <a class="reference internal" href="../lorem/strings.html#lorem.strings.get_paragraph" title="lorem.strings.get_paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_paragraph()</span></code></a> join them with <code class="docutils literal notranslate"><span class="pre">sep</span></code>, taking <code class="docutils literal notranslate"><span class="pre">count</span></code> as
+a number or as a <code class="docutils literal notranslate"><span class="pre">(min,</span> <span class="pre">max)</span></code> range. <code class="docutils literal notranslate"><span class="pre">func</span></code> filters each word, by the name of a
 <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> method or by a callable.</p></li>
-<li><p><strong>Changed</strong> – <a class="reference internal" href="../lorem.html#lorem.get_sentence" title="lorem.get_sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_sentence()</span></code></a> and <a class="reference internal" href="../lorem.html#lorem.get_paragraph" title="lorem.get_paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_paragraph()</span></code></a> take
-<code class="docutils literal notranslate"><span class="pre">sep</span></code> second, after <code class="docutils literal notranslate"><span class="pre">count</span></code>, where <code class="docutils literal notranslate"><span class="pre">v0.1.0</span></code> took it last, and <code class="docutils literal notranslate"><span class="pre">args</span></code>
-defaults to an empty tuple, where it was a list.</p></li>
+<li><p><strong>Changed</strong> – <a class="reference internal" href="../lorem/strings.html#lorem.strings.get_sentence" title="lorem.strings.get_sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_sentence()</span></code></a> and
+<a class="reference internal" href="../lorem/strings.html#lorem.strings.get_paragraph" title="lorem.strings.get_paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_paragraph()</span></code></a> take <code class="docutils literal notranslate"><span class="pre">sep</span></code> second, after <code class="docutils literal notranslate"><span class="pre">count</span></code>, where
+<code class="docutils literal notranslate"><span class="pre">v0.1.0</span></code> took it last, and <code class="docutils literal notranslate"><span class="pre">args</span></code> defaults to an empty tuple, where it was a
+list.</p></li>
 <li><p><strong>Changed</strong> – The package requires Python 3.5 or later, where <code class="docutils literal notranslate"><span class="pre">v0.1.0</span></code>
 declared 3.3, and carries type annotations.</p></li>
 </ul>
@@ -344,7 +352,7 @@ declared 3.3, and carries type annotations.</p></li>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../testing.html">Testing</a></li>
-<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="process.html">Running the Repository</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Writing the Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="test-coverage.html">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../releasing.html">Release Process</a></li>
@@ -295,7 +302,7 @@
           <section id="writing-the-documentation">
 <span id="documentation"></span><h1>Writing the Documentation<a class="headerlink" href="#writing-the-documentation" title="Link to this heading">¶</a></h1>
 <p>Rules for the documentation itself: the reStructuredText under <code class="file docutils literal notranslate"><span class="pre">docs/source/</span></code>,
-the <a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> docstrings the API reference renders from, and the Markdown files
+the <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> docstrings the API reference renders from, and the Markdown files
 outside it. As on <a class="reference internal" href="process.html#process"><span class="std std-ref">Running the Repository</span></a>, every ruling is <strong>paraphrased rather than quoted</strong>.</p>
 <section id="concision">
 <h2>Concision<a class="headerlink" href="#concision" title="Link to this heading">¶</a></h2>
@@ -320,6 +327,17 @@ a clause. A <strong>finite verb</strong> makes a heading a sentence and earns a 
 infinitive phrase is a noun phrase and needs only re-casing, so <em>Running the tests</em>
 becomes <em>Running the Tests</em>. A heading must also describe its section; check that on
 any rewrite.</p>
+<p><strong>A module docstring’s</strong> <code class="docutils literal notranslate"><span class="pre">=</span></code> <strong>title underline runs six past the title.</strong> The title
+is measured as written, inline markup included, and every module under
+<code class="file docutils literal notranslate"><span class="pre">lorem/</span></code>, private ones included, opens on a Title Case one. Ruled on
+<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/220">#220</a>; <code class="file docutils literal notranslate"><span class="pre">tests/project/test_docs_module_title_underline_unit.py</span></code> fails on
+a module there without one, or on an underline of any other length.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="sd">"""Lorem Ipsum Generator</span>
+<span class="sd">===========================</span>
+
+<span class="sd">"""</span>
+</pre></div>
+</div>
 </section>
 <section id="renaming-a-heading">
 <h2>Renaming a Heading<a class="headerlink" href="#renaming-a-heading" title="Link to this heading">¶</a></h2>
@@ -327,7 +345,7 @@ any rewrite.</p>
 length; a rewrite rarely does.</p>
 <p><strong>A heading is a link target, so a rename is a repository-wide sweep</strong>, not a
 <code class="file docutils literal notranslate"><span class="pre">docs/source/</span></code> one: <code class="docutils literal notranslate"><span class="pre">.rst</span></code> prose, <code class="docutils literal notranslate"><span class="pre">:ref:</span></code> and <code class="docutils literal notranslate"><span class="pre">:doc:</span></code> link text, toctree
-entries, implicit <code class="docutils literal notranslate"><span class="pre">`Text`_</span></code> references, <a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> docstrings, <code class="file docutils literal notranslate"><span class="pre">tests/</span></code> and
+entries, implicit <code class="docutils literal notranslate"><span class="pre">`Text`_</span></code> references, <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> docstrings, <code class="file docutils literal notranslate"><span class="pre">tests/</span></code> and
 the Markdown files. <strong>Derive the old headings from the pre-change file, not from the
 diff</strong>, which drops any heading whose underline is outside the hunk.</p>
 <p>The documentation builds with <code class="docutils literal notranslate"><span class="pre">-W</span> <span class="pre">-n</span></code> (<a class="reference internal" href="../testing.html"><span class="doc">Testing</span></a>), so a dead
@@ -351,7 +369,7 @@ to each.</p></li>
 <p><strong>Neither Mermaid nor draw.io is the default</strong>: draw each diagram in whichever lays
 its shape out better, judged on the render. <strong>A diagram whose nodes link to pages
 stays Mermaid</strong>, which links a node to a page on the built site where an SVG
-embedded as an image cannot, as the call flow on <a class="reference internal" href="../../lorem.html"><span class="doc">Lorem Ipsum Generator</span></a> does. <strong>A README
+embedded as an image cannot, as the call flow on <a class="reference internal" href="../../lorem/index.html"><span class="doc">Lorem Ipsum Generator</span></a> does. <strong>A README
 diagram is a draw.io export</strong>, since PyPI shows a Mermaid block as code; it is
 committed as its source, <code class="file docutils literal notranslate"><span class="pre">docs/source/_static/diagrams/&lt;name&gt;.drawio</span></code>, beside
 its SVG export, with a dark twin for furo’s dark mode.</p>
@@ -454,7 +472,14 @@ filename – and re-check each against the diff since the merge base.</p>
 <p><strong>A</strong> <code class="docutils literal notranslate"><span class="pre">..</span> <span class="pre">module::</span></code> <strong>target must name a module that imports.</strong> A dangling one adds
 a module-index entry for a module that does not exist and a cross-reference target
 that resolves to nothing. <code class="file docutils literal notranslate"><span class="pre">tests/project/test_docs_config.py</span></code> fails on one
-naming anything but <a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>, and on a page documenting the test suite.</p>
+naming anything but a public module of <a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>, and on a page documenting the
+test suite.</p>
+<p><strong>Every public module has a page of its own</strong>, and a private one, which defines no
+public function or class, has none (<a class="reference internal" href="package-layout.html#package-layout"><span class="std std-ref">Package Layout</span></a>). <strong>Prose names the real
+defining module, not a re-export</strong>, with a <code class="docutils literal notranslate"><span class="pre">~</span></code> role such as
+<code class="docutils literal notranslate"><span class="pre">:func:`~lorem.iterators.word`</span></code>, which renders as the bare name. The same test
+fails on a public module with no directive, and on a private one defining a public
+function or class.</p>
 <p><strong>Under a</strong> <code class="docutils literal notranslate"><span class="pre">..</span> <span class="pre">module::</span></code>, <strong>a hand-written</strong> <code class="docutils literal notranslate"><span class="pre">..</span> <span class="pre">data::</span></code> <strong>or</strong> <code class="docutils literal notranslate"><span class="pre">..</span> <span class="pre">function::</span></code>
 <strong>takes the bare name.</strong> The module directive supplies the prefix, so a dotted name
 there registers the prefix twice.</p>
@@ -471,9 +496,9 @@ docstring carries no</strong> <code class="docutils literal notranslate"><span c
 instead.</p>
 <p><strong>A private name is documented only if something public links to it</strong>: a role in a
 public docstring, or on a user page, any page under <code class="file docutils literal notranslate"><span class="pre">docs/source/</span></code> outside
-<code class="file docutils literal notranslate"><span class="pre">contributing/</span></code>. So <a class="reference internal" href="../../lorem.html"><span class="doc">Lorem Ipsum Generator</span></a> documents <a class="reference internal" href="../../lorem.html#lorem._TEXT" title="lorem._TEXT"><code class="xref py py-data docutils literal notranslate"><span class="pre">lorem._TEXT</span></code></a>, the default
-<code class="docutils literal notranslate"><span class="pre">pool</span></code> every function names, with <code class="docutils literal notranslate"><span class="pre">:no-value:</span></code>, since its value is the whole word
-list.</p>
+<code class="file docutils literal notranslate"><span class="pre">contributing/</span></code>. So <a class="reference internal" href="../../lorem/generator.html"><span class="doc">Generator</span></a> documents
+<a class="reference internal" href="../../lorem/generator.html#lorem.generator._TEXT" title="lorem.generator._TEXT"><code class="xref py py-data docutils literal notranslate"><span class="pre">lorem.generator._TEXT</span></code></a>, the default <code class="docutils literal notranslate"><span class="pre">pool</span></code> every function names, with
+<code class="docutils literal notranslate"><span class="pre">:no-value:</span></code>, since its value is the whole word list.</p>
 </section>
 <section id="version-directives">
 <h2>Version Directives<a class="headerlink" href="#version-directives" title="Link to this heading">¶</a></h2>
@@ -490,11 +515,12 @@ with its date, the release <code class="docutils literal notranslate"><span clas
 after it, since a directive may name the release in progress before its page exists;
 never a pre-release, a development release or a version that never shipped.
 <strong>An object keeps the first such release that shipped it, wherever it has moved
-since.</strong> <strong>A name shipped with a leading underscore and made public without it counts
-as new in the release that publishes it, not the one that first shipped it</strong>, since
-its underscore kept it out of the public contract, even where a release documented
-it: it carries no <code class="docutils literal notranslate"><span class="pre">versionchanged</span></code> for that release or an earlier one and no
-earlier <code class="docutils literal notranslate"><span class="pre">versionadded</span></code>.</p>
+since</strong>, and each move is recorded once, on the page of the module it moved to, which
+carries no other <code class="docutils literal notranslate"><span class="pre">versionadded</span></code> for that release. <strong>A name shipped with a leading
+underscore and made public without it counts as new in the release that publishes it,
+not the one that first shipped it</strong>, since its underscore kept it out of the public
+contract, even where a release documented it: it carries no <code class="docutils literal notranslate"><span class="pre">versionchanged</span></code> for
+that release or an earlier one and no earlier <code class="docutils literal notranslate"><span class="pre">versionadded</span></code>.</p>
 </section>
 <section id="format-and-mechanics">
 <h2>Format and Mechanics<a class="headerlink" href="#format-and-mechanics" title="Link to this heading">¶</a></h2>
@@ -555,7 +581,7 @@ PyPI resolves no relative link and should show released files.</p></li>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

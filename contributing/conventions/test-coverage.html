@@ -222,11 +222,17 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../lorem.html">Lorem Ipsum Generator</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../lorem/index.html">Lorem Ipsum Generator</a><input aria-label="Toggle navigation of Lorem Ipsum Generator" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/generator.html">Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/iterators.html">Iterators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../lorem/strings.html">Strings</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../changelog.html">Changelog</a><input aria-label="Toggle navigation of Changelog" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog/2.0.0.html">2.0.0 – unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.4.0.html">1.4.0 – 2026-12-31</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.3.0.html">1.3.0 – 2023-04-23</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../changelog/1.2.0.html">1.2.0 – 2022-11-01</a></li>
@@ -240,11 +246,12 @@
 <p class="caption" role="heading"><span class="caption-text">Contributing</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../testing.html">Testing</a></li>
-<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">House Conventions</a><input aria-label="Toggle navigation of House Conventions" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="process.html">Running the Repository</a></li>
 <li class="toctree-l2"><a class="reference internal" href="documentation.html">Writing the Documentation</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Testing a Change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="public-signatures.html">Public Signatures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="package-layout.html">Package Layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../releasing.html">Release Process</a></li>
@@ -301,9 +308,8 @@
 <p><strong>The suite is plain</strong> <a class="reference external" href="https://docs.python.org/3/library/unittest.html#module-unittest" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">unittest</span></code></a> <strong>and needs nothing but the standard
 library</strong>; a check that needs a third-party package skips without it, saying why. An
 <code class="docutils literal notranslate"><span class="pre">ALL</span></code> module, with every helper it imports, runs on every CI leg, the KTLO tier’s
-Python 3.5 included (<a class="reference internal" href="../testing.html#test-tiers"><span class="std std-ref">Test Tiers</span></a>, <a class="reference internal" href="process.html#process"><span class="std std-ref">Running the Repository</span></a>), so it is Python 3.5 syntax
-– no f-strings, no variable annotations, no <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">__future__</span> <span class="pre">import</span> <span class="pre">annotations</span></code>.
-A <code class="docutils literal notranslate"><span class="pre">LATEST</span></code> module runs on <code class="docutils literal notranslate"><span class="pre">latest</span></code> alone and may use any syntax <code class="docutils literal notranslate"><span class="pre">latest</span></code> parses.</p>
+included (<a class="reference internal" href="../testing.html#test-tiers"><span class="std std-ref">Test Tiers</span></a>, <a class="reference internal" href="process.html#process"><span class="std std-ref">Running the Repository</span></a>), so it is Python 3.7 syntax. A
+<code class="docutils literal notranslate"><span class="pre">LATEST</span></code> module runs on <code class="docutils literal notranslate"><span class="pre">latest</span></code> alone and may use any syntax <code class="docutils literal notranslate"><span class="pre">latest</span></code> parses.</p>
 <ul class="simple">
 <li><p><strong>A defect gets a test that names it</strong>: the case cites its issue, as <code class="docutils literal notranslate"><span class="pre">(#134)</span></code> in
 the test’s docstring, and asserts the behaviour the issue asks for.</p></li>
@@ -338,7 +344,7 @@ python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w">
 </div>
 <p>A pin under <code class="file docutils literal notranslate"><span class="pre">tests/project/</span></code> proves the same against the base branch’s tree,
 exported with <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">archive</span></code>, since what it pins is usually text rather than
-<a class="reference internal" href="../../lorem.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>.</p>
+<a class="reference internal" href="../../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>.</p>
 <p><strong>A test of behaviour that already holds has no fix to take out, so it is shown to
 catch a named mutation instead</strong>: a deliberate break in what the test pins. The test
 fails on the mutated tree and passes on the unmutated one. Report both runs where the
@@ -404,7 +410,7 @@ python<span class="w"> </span>-m<span class="w"> </span>coverage<span class="w">
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2019-2026, Jarry Shaw
+                Copyright &#169; 2019-2027, Jarry Shaw
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             
