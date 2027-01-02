@@ -91,7 +91,7 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
        Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, on the call for a sequence,
-       set or mapping (on iteration for any other iterable), where it drew the entry as a word.
+       set, mapping or mapping view (on iteration for any other iterable), where it drew the entry as a word.
 
     """
     if count is not None:
@@ -203,13 +203,13 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
        ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
        :obj:`None`, where an integer ``count`` repeated its sentences. Places exactly the number of commas
        ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
-       ``comma`` whose low bound is below 0, where a draw below 0 placed none, and for a ``word_range`` whose low
-       bound is below 1, where it warned.
+       ``comma`` of two integers whose low bound is below 0, where a draw below 0 placed none, and for a
+       ``word_range`` of two integers whose low bound is below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
        Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, on the call for a sequence,
-       set or mapping (on iteration for any other iterable), where it drew the entry as a word.
+       set, mapping or mapping view (on iteration for any other iterable), where it drew the entry as a word.
 
        Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
        :meth:`str.capitalize` gave ``Iphone``.
@@ -315,13 +315,13 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
        ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
        :obj:`None`, where an integer ``count`` repeated its paragraphs. Places exactly the number of commas
        ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
-       ``comma`` whose low bound is below 0, where a draw below 0 placed none, and for a ``word_range`` or
-       ``sentence_range`` whose low bound is below 1, where it warned.
+       ``comma`` of two integers whose low bound is below 0, where a draw below 0 placed none, and for a
+       ``word_range`` or ``sentence_range`` of two integers whose low bound is below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
        Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, on the call for a sequence,
-       set or mapping (on iteration for any other iterable), where it drew the entry as a word.
+       set, mapping or mapping view (on iteration for any other iterable), where it drew the entry as a word.
 
        Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
        :meth:`str.capitalize` gave ``Iphone``.
