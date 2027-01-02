@@ -14,9 +14,11 @@ A major release: Python 3.7 or later, where 1.4.0 allowed 3.5, and the changes 1
 
 - `LoremGenerator` draws `dupe` copies of an iterator or generator `pool` on each pass, where 1.x drew one, so such a pool's seeded output changes for a `dupe` above 1 ([#223](https://github.com/JarryShaw/lorem/issues/223), [#224](https://github.com/JarryShaw/lorem/pull/224)).
 
-- A sentence takes exactly the number of commas `comma` draws, where each went in with even odds until one did not, and a `word_range` or `sentence_range` whose low bound is below 1 raises `ValueError`, where 1.4.0 warned, as does a `comma` whose low bound is below 0, which 1.4.0 accepted without a warning ([#206](https://github.com/JarryShaw/lorem/issues/206), [#215](https://github.com/JarryShaw/lorem/pull/215), [#237](https://github.com/JarryShaw/lorem/issues/237), [#239](https://github.com/JarryShaw/lorem/pull/239)).
+- A sentence takes exactly the number of commas `comma` draws, where each went in with even odds until one did not, and a `word_range` or `sentence_range` of two integers whose low bound is below 1 raises `ValueError`, where 1.4.0 warned, as does a `comma` of two integers whose low bound is below 0, which 1.4.0 accepted without a warning ([#206](https://github.com/JarryShaw/lorem/issues/206), [#215](https://github.com/JarryShaw/lorem/pull/215), [#237](https://github.com/JarryShaw/lorem/issues/237), [#239](https://github.com/JarryShaw/lorem/pull/239)).
 
 - A `str` `pool` raises `TypeError` wherever a pool is taken, before any word is drawn, where 1.x drew its letters as words and 1.4.0 warned ([#207](https://github.com/JarryShaw/lorem/issues/207), [#216](https://github.com/JarryShaw/lorem/pull/216)).
+
+- A `pool` entry that is empty or whitespace only raises `ValueError` wherever an empty pool does, on the call for a sequence, set, mapping or mapping view and on the first draw for any other iterable or a `LoremGenerator`'s pool, where 1.4.0 accepted it without a warning and drew it as a word ([#238](https://github.com/JarryShaw/lorem/issues/238), [#251](https://github.com/JarryShaw/lorem/pull/251)).
 
 - `LoremGenerator.pool`, which warned on reading in 1.4.0, is removed and the word pool is private, so `gen_word()` no longer draws from a `pool` a subclass defines ([#207](https://github.com/JarryShaw/lorem/issues/207), [#216](https://github.com/JarryShaw/lorem/pull/216)).
 
