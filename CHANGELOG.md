@@ -6,7 +6,7 @@ A major release, making the changes 1.4.0 warned for: every option keyword-only,
 
 - Every parameter after the first, `count` or `LoremGenerator`'s `pool`, is keyword-only, as is every parameter of `gen_word()`, `gen_sentence()` and `gen_paragraph()`: passing one by position, as in `get_word(3, '-')` or `LoremGenerator(words, 2)`, raises `TypeError`, where 1.4.0 warned ([#180](https://github.com/JarryShaw/lorem/issues/180)).
 
-- lorem requires Python 3.7 or later, where 1.4.0 allowed 3.5; an older Python keeps `python-lorem<2` ([#204](https://github.com/JarryShaw/lorem/issues/204), [#226](https://github.com/JarryShaw/lorem/issues/226)).
+- lorem requires Python 3.7 or later, where 1.4.0 allowed 3.5; an older Python keeps `python-lorem<2`. A source build needs Python 3.10 or later, so 3.7 to 3.9 install the wheel, where 1.4.0's source distribution built on 3.7 and later ([#204](https://github.com/JarryShaw/lorem/issues/204), [#226](https://github.com/JarryShaw/lorem/issues/226)).
 
 - `word()`, `sentence()` and `paragraph()` draw a fresh word, sentence or paragraph on every `next()`, where an integer `count` repeated its items, and default to `count=None`. Words come a pass over a fresh shuffle of the pool at a time, in `LoremGenerator` and the `get_*` functions too, so seeded output changes once. A held `LoremGenerator` also follows a `random.seed()` from its next pass, where a reseed never reset the pool's order ([#205](https://github.com/JarryShaw/lorem/issues/205)).
 
@@ -43,6 +43,8 @@ A major release, making the changes 1.4.0 warned for: every option keyword-only,
 - A release asks for its approval only once its test gate and its own Conda Dry Run, of the commit it releases, have passed, where a maintainer dispatched a dry run on `main` by hand before approving ([#203](https://github.com/JarryShaw/lorem/issues/203)).
 
 - CI blocks on Python 3.11 to 3.15 and PyPy 3.12, and tests Python 3.7 to 3.10 and PyPy 3.8 to 3.11 without blocking, where it tested Python 3.5 and 3.6 too ([#204](https://github.com/JarryShaw/lorem/issues/204), [#226](https://github.com/JarryShaw/lorem/issues/226)).
+
+- A CI leg on Python 3.7 or later below its tree's `requires-python` skips its install and its tests with a notice naming both, where CI left it to fail, and a release installs and imports its wheel on each Python CI tests without blocking ([#225](https://github.com/JarryShaw/lorem/issues/225)).
 
 ---
 
