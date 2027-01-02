@@ -1,6 +1,6 @@
 ## 2.0.0 -- unreleased
 
-A major release, making the changes 1.4.0 warned for: every option keyword-only, `str` pools and ranges below 1 refused, `LoremGenerator.pool` private, and only a sentence's first letter capitalised. Every `next()` draws fresh text and a sentence takes exactly the commas `comma` draws, so seeded output changes, once: what a call returns under a given `random.seed()` then holds across 2.x, on the same Python with an ordered pool and a deterministic `func`. `lorem` still exports `LoremGenerator` and the functions, which now live in the public modules `lorem.generator`, `lorem.iterators` and `lorem.strings`, and requires Python 3.7 or later.
+A major release, making the changes 1.4.0 warned for: every option keyword-only, `str` pools and ranges below 1 refused, `LoremGenerator.pool` private, and only a sentence's first letter capitalised. Every `next()` draws fresh text and a sentence takes exactly the commas `comma` draws, so seeded output changes, once: what a call returns under a given `random.seed()` then holds across 2.x, on the same Python with an ordered pool and a deterministic `func`. `lorem` still exports `LoremGenerator` and the functions, which now live in the public modules `lorem.generator`, `lorem.iterators` and `lorem.strings`, and requires Python 3.7 or later. Includes `2.0.0rc1` (2027-01-02), a pre-release, dated by its GitHub Release's publication, in UTC.
 
 ### Breaking Changes
 
