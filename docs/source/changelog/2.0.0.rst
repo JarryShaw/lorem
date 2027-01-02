@@ -23,7 +23,9 @@ Breaking Changes
   where 1.4.0 warned (:issue:`180`).
 
 * lorem requires Python 3.7 or later, where 1.4.0 allowed 3.5; an older Python keeps
-  ``python-lorem<2`` (:issue:`204`, :issue:`226`).
+  ``python-lorem<2``. A source build needs Python 3.10 or later, so 3.7 to 3.9 install
+  the wheel, where 1.4.0's source distribution built on 3.7 and later
+  (:issue:`204`, :issue:`226`).
 
 * :func:`~lorem.iterators.word`, :func:`~lorem.iterators.sentence` and
   :func:`~lorem.iterators.paragraph` draw a fresh word, sentence or paragraph on every
@@ -111,3 +113,8 @@ Project Infrastructure
 * CI blocks on Python 3.11 to 3.15 and PyPy 3.12, and tests Python 3.7 to 3.10 and
   PyPy 3.8 to 3.11 without blocking, where it tested Python 3.5 and 3.6 too
   (:issue:`204`, :issue:`226`).
+
+* A CI leg on Python 3.7 or later below its tree's ``requires-python`` skips its
+  install and its tests with a notice naming both, where CI left it to fail, and a
+  release installs and imports its wheel on each Python CI tests without blocking
+  (:issue:`225`).
