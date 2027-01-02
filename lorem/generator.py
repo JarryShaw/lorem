@@ -24,6 +24,8 @@ from lorem._pool import TEXT
 __all__ = ['LoremGenerator']
 
 #: The original lorem ipsum text pool.
+#:
+#: .. versionadded:: 1.0.0
 _TEXT = TEXT
 
 
