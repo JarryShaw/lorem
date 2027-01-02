@@ -13,8 +13,9 @@ name: Conda Dry Run
 # `conda-package-<attempt>`.
 # tests/project/test_ci_conda_dry_run.py holds each job to Create Release's, so
 # an edit to one goes in both, and an `if:` on a job or step in neither but
-# that filter and the checkout's second attempt, which runs only when the first
-# fails. Nothing, in a step or outside one, tags, pushes, uploads to an index
+# that filter, the checkout's second attempt, which runs only when the first
+# fails, and the floor check's (#225), which skips a leg below the tree's floor
+# by name. Nothing, in a step or outside one, tags, pushes, uploads to an index
 # or a release, posts or refers to a secret or the job's token (by name, by
 # index or whole), no job names an environment or passes on secrets, and each
 # only reads. The checkouts and setup-python read the token through their
@@ -22,15 +23,15 @@ name: Conda Dry Run
 on:
   # A pull request into any branch, a stacked one's included, that changes a
   # file the jobs read: the recipe, the license file it names, pyproject.toml,
-  # which its `pip install .` builds, the package's modules, which it builds
-  # and the test imports, with lorem/__init__.py holding the `__version__` the
-  # package is built and tested at, both workflows, the versions file, and the
-  # scripts the jobs run with the module they import. Left out: lorem/py.typed,
-  # which Unit Tests builds and installs on every pull request into `main` or
-  # `develop`; README.md and MANIFEST.in, which the build reads but builds
-  # without, and which Unit Tests' installs read on each of those, docs-only
-  # ones included; and util/release_tags.py, which only the tag checks left out
-  # above run.
+  # which its `pip install .` builds and the floor check reads, the package's
+  # modules, which it builds and the test imports, with lorem/__init__.py
+  # holding the `__version__` the package is built and tested at, both
+  # workflows, the versions file, and the scripts the jobs run with the module
+  # they import. Left out: lorem/py.typed, which Unit Tests builds and installs
+  # on every pull request into `main` or `develop`; README.md and MANIFEST.in,
+  # which the build reads but builds without, and which Unit Tests' installs
+  # read on each of those, docs-only ones included; and util/release_tags.py,
+  # which only the tag checks left out above run.
   pull_request:
     paths:
       - .github/python-versions.toml
@@ -42,6 +43,7 @@ on:
       - pyproject.toml
       - util/_actions.py
       - util/bump_version.py
+      - util/python_floor.py
       - util/python_versions.py
       - util/release_conda.py
   # On the commit to be tagged, before the tag.
@@ -63,9 +65,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Create Release's: `latest`, and the `conda-test` axis. Its `if:`, which
-  # filters a `workflow_run`, is left out: Create Release calls this workflow
-  # only past its own `python-versions`.
+  # Create Release's: `latest`, the `conda-test` axis, and the KTLO tier its
+  # `pypi-ktlo` reads. Its `if:`, which filters a `workflow_run`, is left out:
+  # Create Release calls this workflow only past its own `python-versions`.
   python-versions:
     name: Read the Python versions
     runs-on: ubuntu-latest
@@ -75,6 +77,7 @@ jobs:
     outputs:
       latest: ${{ steps.read.outputs.latest }}
       compatibility-supported: ${{ steps.read.outputs.compatibility-supported }}
+      test-ktlo: ${{ steps.read.outputs.test-ktlo }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
@@ -229,6 +232,35 @@ jobs:
           - windows-latest
         python-version: ${{ fromJSON(needs.python-versions.outputs.compatibility-supported).python-version }}
     steps:
+      # The files the floor check reads, and no lorem/, so the test can only
+      # import the installed package.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            pyproject.toml
+            util/_actions.py
+            util/python_floor.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            pyproject.toml
+            util/_actions.py
+            util/python_floor.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       # Every attempt's package the run holds, for the next step to pick from.
       # Under the workspace, so that the glob holds no Windows drive.
       - name: Download the conda package
@@ -283,7 +315,18 @@ jobs:
           conda install -n base --override-channels -c conda-forge -y conda-index
           python -m conda_index "$RUNNER_TEMP/conda-channel"
 
+      # #225: Create Release's, ahead of the install, which creates the leg's
+      # interpreter.
+      - name: Check the tree's Python floor
+        id: floor
+        shell: bash -el {0}
+        env:
+          LEG: Conda install on ${{ matrix.os }} with Python ${{ matrix.python-version }}
+          LOREM_PYTHON_VERSION: ${{ matrix.python-version }}
+        run: python util/python_floor.py --python-version "$LOREM_PYTHON_VERSION"
+
       - name: Install the conda package
+        if: ${{ steps.floor.outputs.below != 'true' }}
         shell: bash -el {0}
         env:
           LOREM_PYTHON_VERSION: ${{ matrix.python-version }}
@@ -291,9 +334,9 @@ jobs:
           conda create -y -p "$RUNNER_TEMP/conda-test" --override-channels \
             -c "$RUNNER_TEMP/conda-channel" -c conda-forge "python=$LOREM_PYTHON_VERSION" lorem
 
-      # The installed package, as this job checks nothing out, at the version
-      # being released.
+      # The installed package, at the version being released.
       - name: Test the conda package
+        if: ${{ steps.floor.outputs.below != 'true' }}
         shell: bash -el {0}
         env:
           LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}

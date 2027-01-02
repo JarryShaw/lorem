@@ -24,10 +24,10 @@ name: Create Release
 #   gate and the approval have both succeeded. `github` needs the gate and
 #   `conda-dry-run`, so the approval is requested only once both have passed.
 # * A `.devN` version skips the gate, `conda-dry-run` and every publisher.
-# * Every job but `conda-test`, which installs `conda-build`'s package, checks
-#   out `github.sha`, and each publisher first checks that the tags it
-#   publishes under name that commit, so a tag moved while the run waited is
-#   refused rather than published from.
+# * Every job checks out `github.sha`, `conda-test` the files its floor check
+#   reads alone, and each publisher first checks that the tags it publishes
+#   under name that commit, so a tag moved while the run waited is refused
+#   rather than published from.
 # * Nothing here pushes a branch. `tag` pushes `conda-<version>+0` alone,
 #   through the maintenance deploy key, and never moves an existing tag.
 # * A failed run is recovered by re-running its failed jobs, each safe to
@@ -80,8 +80,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # `latest`, and `conda-test`'s CPython axis, the supported CPython versions
-  # `compatibility-supported` lists, from .github/python-versions.toml.
+  # `latest`, `conda-test`'s CPython axis, the supported CPython versions
+  # `compatibility-supported` lists, and `pypi-ktlo`'s legs, `test-ktlo`, from
+  # .github/python-versions.toml.
   #
   # Its `if:` skips the run at once for a `workflow_run` but a green push run of
   # `main` that tested `github.sha`, the commit every checkout takes: each job
@@ -101,6 +102,7 @@ jobs:
     outputs:
       latest: ${{ steps.read.outputs.latest }}
       compatibility-supported: ${{ steps.read.outputs.compatibility-supported }}
+      test-ktlo: ${{ steps.read.outputs.test-ktlo }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
@@ -383,8 +385,9 @@ jobs:
   pypi:
     name: PyPI distribution
     runs-on: ubuntu-latest
-    # The TestPyPI upload's cap, a minute, and the two listing checks', 4
-    # minutes each, leave 6 for the other steps, which take under one.
+    # The caps of the TestPyPI upload and of the KTLO legs' wheel, a minute
+    # each, and of the two listing checks, 4 minutes each, leave 5 for the
+    # other steps, which take under one.
     timeout-minutes: 15
     environment: pypi
     permissions:
@@ -487,6 +490,146 @@ jobs:
           ANNOTATION_LEVEL: warning
         run: python3 util/index_listed.py
 
+      # The wheel this job built, for `pypi-ktlo` to install, last so that it
+      # holds no publish back, and non-blocking, as those legs are. Named by
+      # attempt, as Python Compatibility's wheel is.
+      - name: Upload the wheel for the KTLO legs
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-wheel-${{ github.run_attempt }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  # #225: the wheel `pypi` built, installed and imported on each KTLO
+  # version, as Python Compatibility's KTLO legs install a pull request's.
+  # Nothing needs this job, `release_status` included, so no leg holds the
+  # release back, and `continue-on-error` on the job and on each step keeps a
+  # failed leg a warning that `KTLO summary` names. It publishes nothing. A leg
+  # runs on `matrix.os` or in `matrix.container` as unit-tests.yml's
+  # `test-ktlo` does.
+  pypi-ktlo:
+    name: PyPI wheel on Python ${{ matrix.python-version }} (KTLO)
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    needs: [ pypi, python-versions, version_check ]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.python-versions.outputs.test-ktlo) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # A container leg's image is its interpreter.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: setup
+        if: ${{ !matrix.container }}
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # #225: see unit-tests.yml `test`'s step of the same name.
+      - name: Check the tree's Python floor
+        id: floor
+        if: ${{ steps.checkout.outcome == 'success' && (matrix.container || steps.setup.outcome == 'success') }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        env:
+          LEG: PyPI wheel on Python ${{ matrix.python-version }} (KTLO, non-blocking)
+        run: python util/python_floor.py
+
+      # By pattern, as a re-run of this job alone runs no `pypi`.
+      - name: Download the wheel
+        id: download
+        if: ${{ steps.checkout.outcome == 'success' && (matrix.container || steps.setup.outcome == 'success') && steps.floor.outputs.below != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pypi-wheel-*
+          path: ${{ runner.temp }}/wheels
+
+      # The highest attempt's up to this run's, as Python Compatibility picks
+      # its wheel. download-artifact writes a lone match into `path` itself, and
+      # each of several into `path/<name>`.
+      - name: Pick the latest attempt's wheel
+        id: pick
+        if: ${{ steps.download.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/wheels"
+          attempt=0
+          for part in "$RUNNER_TEMP"/wheels/pypi-wheel-*/; do
+            n=${part%/}
+            n=${n##*/pypi-wheel-}
+            case "$n" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            if [ "$n" -le "$GITHUB_RUN_ATTEMPT" ] && [ "$n" -gt "$attempt" ]; then
+              attempt=$n
+              dir=${part%/}
+            fi
+          done
+          echo "Installing from $dir"
+          mkdir -p "$RUNNER_TEMP/wheel"
+          cp "$dir"/*.whl "$RUNNER_TEMP/wheel/"
+
+      # From the file alone: lorem depends on nothing.
+      - name: Install the wheel
+        id: install
+        if: ${{ steps.pick.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        run: python -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheel/*.whl
+
+      # From outside the checkout, failing on the checkout's copy, at the
+      # version being released.
+      - name: Import the wheel
+        id: verify
+        if: ${{ steps.install.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+        run: |
+          cd "$RUNNER_TEMP"
+          python - "$LOREM_VERSION" <<'EOF'
+          import os
+          import sys
+          import lorem
+          print(f'lorem {lorem.__version__} from {lorem.__file__}')
+          if os.path.abspath(lorem.__file__).startswith(os.environ['GITHUB_WORKSPACE'] + os.sep):
+              sys.exit('lorem was imported from the checkout, not the wheel')
+          if lorem.__version__ != sys.argv[1]:
+              sys.exit(f'lorem {lorem.__version__} is installed, not {sys.argv[1]}')
+          EOF
+
+      # util/leg_summary.py writes a warning per failed step, on the leg's own
+      # `python3`, as in unit-tests.yml's `test-ktlo`.
+      - name: KTLO summary
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        env:
+          LEG: PyPI wheel on Python ${{ matrix.python-version }} (KTLO, non-blocking)
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 util/leg_summary.py ktlo
+
   # The one `noarch: python` package, for every platform and Python, which
   # `conda-test` installs and `conda` publishes. No `environment:`: it
   # publishes nothing.
@@ -572,6 +715,35 @@ jobs:
           - windows-latest
         python-version: ${{ fromJSON(needs.python-versions.outputs.compatibility-supported).python-version }}
     steps:
+      # The files the floor check reads, and no lorem/, so the test can only
+      # import the installed package.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            pyproject.toml
+            util/_actions.py
+            util/python_floor.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The first attempt's blob fetch has no retry of its own.
+      - name: Retry the checkout
+        id: checkout-retry
+        if: ${{ steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            pyproject.toml
+            util/_actions.py
+            util/python_floor.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       # Every attempt's package the run holds, for the next step to pick from.
       # Under the workspace, so that the glob holds no Windows drive.
       - name: Download the conda package
@@ -626,7 +798,19 @@ jobs:
           conda install -n base --override-channels -c conda-forge -y conda-index
           python -m conda_index "$RUNNER_TEMP/conda-channel"
 
+      # #225: as unit-tests.yml `test`'s step of the same name, ahead of the
+      # install, which creates the leg's interpreter, so base's Python asks for
+      # the leg's version.
+      - name: Check the tree's Python floor
+        id: floor
+        shell: bash -el {0}
+        env:
+          LEG: Conda install on ${{ matrix.os }} with Python ${{ matrix.python-version }}
+          LOREM_PYTHON_VERSION: ${{ matrix.python-version }}
+        run: python util/python_floor.py --python-version "$LOREM_PYTHON_VERSION"
+
       - name: Install the conda package
+        if: ${{ steps.floor.outputs.below != 'true' }}
         shell: bash -el {0}
         env:
           LOREM_PYTHON_VERSION: ${{ matrix.python-version }}
@@ -634,9 +818,9 @@ jobs:
           conda create -y -p "$RUNNER_TEMP/conda-test" --override-channels \
             -c "$RUNNER_TEMP/conda-channel" -c conda-forge "python=$LOREM_PYTHON_VERSION" lorem
 
-      # The installed package, as this job checks nothing out, at the version
-      # being released.
+      # The installed package, at the version being released.
       - name: Test the conda package
+        if: ${{ steps.floor.outputs.below != 'true' }}
         shell: bash -el {0}
         env:
           LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}

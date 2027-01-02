@@ -98,6 +98,7 @@ class TestTheNoarchJobs(unittest.TestCase):
         self.assertEqual(downloads, {
             'conda-test': [{'pattern': ARTIFACT + '-*', 'path': 'conda-download'}],
             'conda': [{'pattern': ARTIFACT + '-*', 'path': '${{ runner.temp }}/conda-package'}],
+            'pypi-ktlo': [{'pattern': 'pypi-wheel-*', 'path': '${{ runner.temp }}/wheels'}],
         })
         # conda-test copies the latest attempt's package into a local channel, indexes it, and installs from it.
         test = spec['conda-test']
@@ -118,19 +119,29 @@ class TestTheNoarchJobs(unittest.TestCase):
                 self.assertIn('${{ steps.conda_package.outputs.packages }}', str(workflows.step(conda, name)))
 
     def test_every_install_leg_holds_the_upload_back(self):
-        """``conda`` needs ``conda-test``, whose legs all run, and none of which may fail and pass."""
+        """``conda`` needs ``conda-test``, whose legs all run, and none of which may fail and pass: only the first
+        checkout attempt continues on error, which its retry backs."""
         spec = jobs()
         test = spec['conda-test']
         self.assertIn('conda-test', spec['conda']['needs'])
         self.assertIs(test['strategy']['fail-fast'], False)
         self.assertNotIn('continue-on-error', test)
-        self.assertEqual([entry['name'] for entry in test['steps'] if 'continue-on-error' in entry], [])
+        self.assertEqual([entry.get('name') or entry.get('id') for entry in test['steps']
+                          if 'continue-on-error' in entry], ['checkout'])
 
     def test_each_leg_tests_conda_forges_python_and_the_installed_package(self):
         """No setup-python, so util/update_python_versions.py waits on no build of one for these runners, and no
-        checkout, whose tree would shadow the installed package in ``Test the conda package``."""
+        lorem/ checked out, whose tree would shadow the installed package in ``Test the conda package``: the
+        checkout is the floor check's files alone (#225)."""
         test = jobs()['conda-test']
-        self.assertEqual(uses(test, 'actions/setup-python') + uses(test, 'actions/checkout'), [])
+        self.assertEqual(uses(test, 'actions/setup-python'), [])
+        checkouts = uses(test, 'actions/checkout')
+        self.assertTrue(checkouts)
+        for entry in checkouts:
+            with self.subTest(step=entry.get('name') or entry.get('id')):
+                self.assertIs(entry['with']['sparse-checkout-cone-mode'], False)
+                self.assertEqual(entry['with']['sparse-checkout'].split(),
+                                 ['pyproject.toml', 'util/_actions.py', 'util/python_floor.py'])
         install = workflows.step(test, 'Install the conda package')
         self.assertEqual(install['env'], {'LOREM_PYTHON_VERSION': '${{ matrix.python-version }}'})
         self.assertIn('"python=$LOREM_PYTHON_VERSION" lorem\n', install['run'])

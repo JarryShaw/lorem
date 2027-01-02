@@ -16,7 +16,8 @@ nothing installed, this runs them all; on an older Python set ``LOREM_TEST_TIER=
    python -m unittest discover -s tests -t . -v
 
 That is what every leg of Unit Tests but the coverage one runs, the KTLO tier's
-included (:ref:`process`); the coverage leg runs the same discovery under
+included (:ref:`process`), and a leg below the tree's floor skips by name
+(:ref:`ktlo-tier`); the coverage leg runs the same discovery under
 ``coverage run --parallel-mode`` (:doc:`workflows`). Each leg loads the test tier it
 runs (`Test Tiers`_). **Assert that** :mod:`lorem`
 **imports from the tree under test** --

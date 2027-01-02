@@ -130,7 +130,8 @@ only once that sweep's enumeration has returned.
    whatever the verdict, but for Unit Tests' ``test-ktlo`` and ``platforms`` legs,
    which are non-blocking (:doc:`workflows`): a red one holds no pull request, and is
    named and fixed in a change of its own. A failed ``test-ktlo`` step leaves its leg
-   green, so read the ``KTLO summary`` warnings too.
+   green, so read the ``KTLO summary`` warnings too. A leg skipped below the tree's
+   floor, with its notice, holds nothing (:ref:`ktlo-tier`).
    A ``NEEDS CHANGES`` that takes ``review: needs-changes`` goes back to the original
    worker, which holds its context, and the pull request's CI runs are cancelled
    (`After a Merge`_); one on a stack the pushed patch does not match only takes

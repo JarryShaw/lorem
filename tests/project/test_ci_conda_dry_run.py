@@ -54,6 +54,9 @@ CHECK_STEP = workflows.CHECK_STEP
 #: The one step with an ``if:``, by its name and its ``if:``: a checkout's second attempt, which skips only where
 #: the first attempt succeeded and fails its job where it fails too.
 RETRY = ('Retry the checkout', "${{ steps.checkout.outcome == 'failure' }}")
+#: The steps ``conda-test`` skips on a leg below the tree's floor, which its floor check names in a notice (#225).
+FLOOR_GATED = {'Install the conda package': "${{ steps.floor.outputs.below != 'true' }}",
+               'Test the conda package': "${{ steps.floor.outputs.below != 'true' }}"}
 #: The one job with an ``if:``, Create Release's ``python-versions``: it filters a ``workflow_run`` of Unit Tests,
 #: which never starts the dry run, holds on each of :data:`DRY_EVENTS`, and precedes :data:`CALLER`.
 FILTERED = 'python-versions'
@@ -287,7 +290,7 @@ class TestTheJobsAreCreateReleases(unittest.TestCase):
 
         In the dry run, on every dispatch and pull request, one on a job could skip it and each job needing it, and
         one on a step could skip a step the release runs, while the run shows green. :data:`RETRY` skips nothing a
-        green run needs.
+        green run needs, and :data:`FLOOR_GATED` only a leg below the tree's floor, by name.
 
         """
         for name in (RELEASE, NAME):
@@ -296,8 +299,12 @@ class TestTheJobsAreCreateReleases(unittest.TestCase):
                 found = [job_id for job_id in SHARED if 'if' in jobs[job_id] and (name, job_id) != (RELEASE, FILTERED)]
                 found += ['{}: {}'.format(job_id, each.get('name') or each.get('uses')) for job_id in SHARED
                           for each in jobs[job_id].get('steps') or []
-                          if 'if' in each and (each.get('name'), each['if']) != RETRY]
+                          if 'if' in each and (each.get('name'), each['if']) != RETRY
+                          and (job_id, each['if']) != ('conda-test', FLOOR_GATED.get(each.get('name')))]
                 self.assertEqual(found, [])
+                gated = {each.get('name'): each.get('if') for each in jobs['conda-test']['steps']
+                         if each.get('name') in FLOOR_GATED}
+                self.assertEqual(gated, FLOOR_GATED)
 
     def test_the_one_job_if_left_out_holds_on_the_dry_runs_events(self):
         """Create Release's ``python-versions`` skips a ``workflow_run`` that releases nothing, holds on each event

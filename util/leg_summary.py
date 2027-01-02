@@ -4,8 +4,9 @@ Each step that can fail on a KTLO leg carries an ``id`` and a
 ``continue-on-error`` that holds on that leg, so its failure leaves the job, and
 ``Required checks passed``, at success. This script makes the failure visible
 again. The ``KTLO summary`` steps of :file:`.github/workflows/unit-tests.yml`'s
-``test-ktlo`` job and :file:`.github/workflows/python-compatibility.yml`'s
-``compatibility`` job run::
+``test-ktlo`` job, :file:`.github/workflows/python-compatibility.yml`'s
+``compatibility`` job and :file:`.github/workflows/create-release.yml`'s
+``pypi-ktlo`` job run::
 
     python3 util/leg_summary.py ktlo
 

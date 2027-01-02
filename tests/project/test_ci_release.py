@@ -422,7 +422,8 @@ TARGET = "${{ (github.event_name == 'workflow_dispatch' || github.event_name == 
 UNTAGGED_EVENTS = "${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}"
 #: Each job's ``needs``: what it reads, and for a publisher the gate and the approval, which waits for the conda dry
 #: run too. ``conda-build`` and ``conda`` check the ``conda-<version>+0`` that ``tag`` pushes; ``conda`` publishes
-#: the package ``conda-build`` built once every ``conda-test`` leg installed it.
+#: the package ``conda-build`` built once every ``conda-test`` leg installed it; ``pypi-ktlo`` installs the wheel
+#: ``pypi`` built, and no job needs it.
 NEEDS = {
     'python-versions': set(),
     'version_check': {'python-versions'},
@@ -431,6 +432,7 @@ NEEDS = {
     'github': {'conda-dry-run', 'unit-tests', 'version_check'},
     'tag': {'github', 'unit-tests', 'version_check'},
     'pypi': {'github', 'python-versions', 'unit-tests', 'version_check'},
+    'pypi-ktlo': {'pypi', 'python-versions', 'version_check'},
     'conda-build': {'github', 'python-versions', 'tag', 'unit-tests', 'version_check'},
     'conda-test': {'conda-build', 'python-versions', 'version_check'},
     'conda': {'conda-build', 'conda-test', 'github', 'tag', 'unit-tests', 'version_check'},
@@ -438,6 +440,8 @@ NEEDS = {
                        'conda-test', 'conda'},
 }
 REPORTED = ('version_check', 'unit-tests', 'conda-dry-run') + tuple(PUBLISHERS) + ('conda-build', 'conda-test')
+#: The KTLO jobs (#225), which continue on error, as each of their steps does, and which no job needs.
+KTLO_JOBS = ('pypi-ktlo',)
 #: The jobs sharing the gate's ``if:``: the gate, the conda dry run and ``github``.
 GATED_JOBS = ('unit-tests', 'conda-dry-run', 'github')
 GATE_IF = ("${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' && "
@@ -829,14 +833,24 @@ class TestHardening(unittest.TestCase):
             with self.subTest(line=line.strip()):
                 self.assertRegex(line, PINNED)
 
-    def test_only_the_retries_and_testpypi_continue_on_error(self):
-        """Each first checkout attempt, which its retry backs, and the TestPyPI upload and its check, a secondary
-        target: no gate, check or publisher may fail and let its job pass."""
-        found = [(job_id, each.get('name', each.get('id'))) for job_id, job in jobs().items()
+    def test_only_the_retries_testpypi_and_the_ktlo_legs_continue_on_error(self):
+        """Each first checkout attempt, which its retry backs, the TestPyPI upload and its check, a secondary
+        target, and the KTLO legs (#225), their wheel's upload and each step of :data:`KTLO_JOBS`: no gate, check
+        or publisher may fail and let its job pass."""
+        spec = jobs()
+        found = [(job_id, each.get('name', each.get('id'))) for job_id, job in spec.items() if job_id not in KTLO_JOBS
                  for each in job.get('steps', []) if 'continue-on-error' in each]
         self.assertEqual(found, [('python-versions', 'checkout'), ('pypi', 'Publish package to TestPyPI'),
-                                 ('pypi', 'Check TestPyPI lists the files'), ('release_status', 'Checkout code')])
-        self.assertEqual([job_id for job_id, job in jobs().items() if 'continue-on-error' in job], [])
+                                 ('pypi', 'Check TestPyPI lists the files'),
+                                 ('pypi', 'Upload the wheel for the KTLO legs'), ('conda-test', 'checkout'),
+                                 ('release_status', 'Checkout code')])
+        self.assertEqual([job_id for job_id, job in spec.items() if 'continue-on-error' in job], list(KTLO_JOBS))
+        for job_id in KTLO_JOBS:
+            with self.subTest(job=job_id):
+                self.assertIs(spec[job_id]['continue-on-error'], True)
+                self.assertEqual([each.get('continue-on-error') for each in spec[job_id]['steps']],
+                                 [True] * len(spec[job_id]['steps']))
+                self.assertFalse([other for other, job in spec.items() if job_id in needs(job)])
 
     def test_no_job_holds_more_than_it_declares(self):
         spec = load(NAME)
