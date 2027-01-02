@@ -22,6 +22,8 @@ after PyPCAPKit's. Pinned here, of the step ``Compile the util scripts``:
   command alone turns into the error: an invalid escape from CPython 3.12, a
   ``return`` in ``finally`` from 3.14; and ``-f`` compiles a script whose :file:`.pyc`
   is fresh, which would otherwise pass unread;
+* ``Verify package`` then imports :mod:`lorem` outside the checkout, and fails with one
+  annotation on the checkout's copy;
 * the tree's :file:`util/` scripts compile quietly, run as the step runs them.
 
 Every test reads the workflow with PyYAML, so each skips without it, and in the source
@@ -352,6 +354,21 @@ class TestAScriptThatDoesNotCompileFailsTheStep(unittest.TestCase):
                                         noun='modules')]))
                 else:
                     self.assertEqual((result.returncode, result.stderr), (0, ''))
+
+    def test_verify_package_fails_on_an_import_of_the_checkouts_copy(self) -> None:
+        """Its import runs outside the checkout and prints the path it found: an installed copy passes, and the
+        checkout's, found through ``PYTHONPATH``, fails with one annotation."""
+        writable_copy(_workflows.ROOT / 'lorem', self.tree / 'lorem', ignore=shutil.ignore_patterns('__pycache__'))
+        writable_copy(_workflows.ROOT / 'lorem', self.tmp / 'site' / 'lorem',
+                      ignore=shutil.ignore_patterns('__pycache__'))
+        _, level, title = LEGS['supported']
+        failed = f"::{level} title=lorem does not import on {title}::See the traceback in this step's log."
+        for where, status, reported in ((self.tmp / 'site', 0, []), (self.tree, 1, [failed])):
+            with self.subTest(copy=where.name):
+                result = run_step(step(VERIFY), self.tree, self.tmp, GITHUB_WORKSPACE=str(self.tree),
+                                  PYTHONPATH=str(where))
+                self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr),
+                                 (status, [str(where / 'lorem' / '__init__.py'), *reported], ''))
 
     def test_each_script_off_the_floor_set_keeps_to_grammar_the_oldest_supported_cpython_parses(self) -> None:
         """PEP 701's quote reuse in each fails the oldest supported leg, one annotation counting them all, and
