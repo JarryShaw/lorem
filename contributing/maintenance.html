@@ -367,9 +367,8 @@ nit in a pull request body or commit message, which it fixes itself.</p></td>
 worktree, ending in one commit pushed to its own branch, its pull request
 opened, and a report; a direct change stops at its local commits.</p></td>
 <td><p>Pushes anywhere but its own branch, labels, links, comments, edits the
-changelog outside the release’s central changelog pull request or
-<a class="reference internal" href="#maintenance-direct-changes"><span class="std std-ref">a direct change</span></a> fixing a nit in it, or
-spawns agents of its own.</p></td>
+changelog outside the release’s central changelog pull request, a follow-up
+one once that has merged, or <a class="reference internal" href="#maintenance-direct-changes"><span class="std std-ref">a direct change</span></a> fixing a nit in it, or spawns agents of its own.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Reviewer</p></td>
 <td><p>A cross-review of one head on a model other than the author’s, read-only,
@@ -434,11 +433,12 @@ and to <code class="docutils literal notranslate"><span class="pre">review:</spa
 review never read, so the next wave reviews the head; a fix round’s delta verdict
 that lands before the round’s squashed push is held for that push. <strong>Read the
 head’s checks at job level before calling it ready</strong>: a red job means it is not,
-whatever the verdict, but for Unit Tests’ <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> and <code class="docutils literal notranslate"><span class="pre">platforms</span></code> legs,
-which are non-blocking (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>): a red one holds no pull request, and is
-named and fixed in a change of its own. A failed <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> step leaves its leg
-green, so read the <code class="docutils literal notranslate"><span class="pre">KTLO</span> <span class="pre">summary</span></code> warnings too. A leg skipped below the tree’s
-floor, with its notice, holds nothing (<a class="reference internal" href="workflows.html#ktlo-tier"><span class="std std-ref">The KTLO Tier</span></a>).
+whatever the verdict, but for Unit Tests’ <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> and <code class="docutils literal notranslate"><span class="pre">platforms</span></code> legs and
+Python Compatibility’s (KTLO) legs, which are non-blocking (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>): a
+red one holds no pull request, and is named and fixed in a change of its own. A
+failed step of a <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> or Compat (KTLO) leg leaves the leg green, so read
+their <code class="docutils literal notranslate"><span class="pre">KTLO</span> <span class="pre">summary</span></code> warnings too. A leg skipped below the tree’s floor, with its
+notice, holds nothing (<a class="reference internal" href="workflows.html#ktlo-tier"><span class="std std-ref">The KTLO Tier</span></a>).
 A <code class="docutils literal notranslate"><span class="pre">NEEDS</span> <span class="pre">CHANGES</span></code> that takes <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">needs-changes</span></code> goes back to the original
 worker, which holds its context, and the pull request’s CI runs are cancelled
 (<a class="reference internal" href="#after-a-merge">After a Merge</a>); one on a stack the pushed patch does not match only takes
@@ -578,8 +578,9 @@ already has, its wording or a claim the entry gets wrong, with <code class="file
 regenerated from the page, and nothing but comments in <code class="file docutils literal notranslate"><span class="pre">.github/</span></code>, packaging or
 configuration, is a <em>direct change</em> unless it needs the owner’s review, as a rule the
 owner has not ruled on does. An entry added to the changelog, or moved between kinds
-or sections, goes through the release’s central changelog pull request
-(<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>). A change to comments qualifies where only comment lines change
+or sections, goes through the release’s central changelog pull request, or a
+follow-up one once that has merged (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>). A change to comments
+qualifies where only comment lines change
 and the file parses the same, a workflow’s <code class="docutils literal notranslate"><span class="pre">run:</span></code> script compared without its
 comment lines. A direct change needs no issue and no pull request: the coordinator
 alone pushes it straight to the branch it targets, <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released
@@ -714,7 +715,8 @@ whatever the patch, and the next review is dispatched on the new head
 nor updated: it merges with a merge commit, never a squash, so <code class="docutils literal notranslate"><span class="pre">develop</span></code> keeps
 <code class="docutils literal notranslate"><span class="pre">main</span></code>’s history (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p></li>
 <li><p><strong>The changelog fold</strong>: the merged pull request’s entry, or each issue’s for a
-pair, goes into the release’s central changelog pull request (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>).</p></li>
+pair, goes into the release’s central changelog pull request, or a follow-up one
+once that has merged (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>).</p></li>
 <li><p><strong>Worktrees and branches</strong>: the merged pull request’s worktree is removed, and its
 local branch deleted. The repository deletes a merged pull request’s head branch
 itself, <code class="docutils literal notranslate"><span class="pre">develop</span></code> included, so <code class="docutils literal notranslate"><span class="pre">develop</span></code> is never a pull request’s head: a
@@ -807,7 +809,8 @@ push and the pull request from the template into <code class="docutils literal n
 line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, or into <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major
 release (a direct change stops at its local commits), and no label, link, comment or
 sub-agent, and no changelog edit outside the release’s central changelog pull
-request or a direct change fixing a nit in it; the files each parallel worker owns,
+request, a follow-up one once that has merged, or a direct change fixing a nit in it;
+the files each parallel worker owns,
 which are off limits; and what to report: each commit’s sha as soon as it exists, so
 the cross-review starts on it while the worker finishes verifying, then the report,
 once the work is checked against the reviewer’s checklist the brief carries.</p>

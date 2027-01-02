@@ -336,7 +336,10 @@ patch (<a class="reference internal" href="conventions/process.html#process"><sp
 <li><p><strong>One central changelog pull request</strong> carries the release’s entries, in
 <code class="file docutils literal notranslate"><span class="pre">docs/source/changelog/&lt;version&gt;.rst</span></code>, with <code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> regenerated
 from the newest by <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">util/changelog_md.py</span></code>: feature pull requests carry
-none (<code class="docutils literal notranslate"><span class="pre">CONTRIBUTING.md</span></code>), and each one’s entry is folded into it once it merges.</p></li>
+none (<code class="docutils literal notranslate"><span class="pre">CONTRIBUTING.md</span></code>), and each one’s entry is folded into it once it merges.
+Work that merges after it has merged takes its entries in a follow-up changelog
+pull request, as 2.0.0’s for <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/225">#225</a> and <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/226">#226</a> did, never in its own
+pull request.</p></li>
 <li><p><strong>A docs sweep</strong> runs once they have closed and before the bump: the documentation
 re-checked against the code and the rules on <a class="reference internal" href="conventions/documentation.html#documentation"><span class="std std-ref">Writing the Documentation</span></a>.</p>
 <p id="sweep-rounds">It runs in rounds over the scope the release’s scope issue sets, each on
