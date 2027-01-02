@@ -38,7 +38,8 @@ Breaking Changes
   copy of the pool, as :class:`~lorem.generator.LoremGenerator` does with ``dupe``
   copies, where the ``get_*`` functions and an integer ``count`` drew words and
   sentences from ``count`` copies shuffled together, and paragraphs from more, so
-  ``get_paragraph()`` repeated words before the pool ran out. A held
+  ``get_paragraph()`` repeated words before the pool ran out. Of an iterator or
+  generator ``pool`` they drew one copy, reshuffled in place. A held
   :class:`~lorem.generator.LoremGenerator` follows a :func:`random.seed` from its next
   pass, where a reseed never reset the pool's order. Seeded output changes once
   (:issue:`205`, :pr:`215`).
