@@ -6,9 +6,12 @@ written once here instead of in each script. A script that the steps run as
 imports this module as ``_actions``; imported as ``util.<script>``, or loaded by
 path, from the repository root, it imports ``util._actions``.
 
-Some scripts run on the image's ``python3``, before any setup-python step, and
-:file:`util/leg_summary.py` on a KTLO leg's own interpreter, so this module is
-standard library only and keeps to what ``requires-python``'s floor parses and runs.
+Some scripts run on the image's ``python3``, before any setup-python step,
+:file:`util/leg_summary.py` on a KTLO leg's own interpreter, and
+:file:`util/python_floor.py` on the leg's own interpreter in each job that
+installs or tests on a matrix Python (conda's base Python in ``conda-test``), so
+this module is standard library only and keeps to what ``requires-python``'s
+floor parses and runs.
 
 The escaping is GitHub's, from the "Workflow commands for GitHub Actions"
 reference (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
