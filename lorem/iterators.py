@@ -162,7 +162,11 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s low bound is
-            below 1, or ``pool`` holds no words or an empty or whitespace-only entry.
+            below 1, or ``pool`` holds no words or an empty or whitespace-only entry, or ``comma``'s or
+            ``word_range``'s high bound is below its low one, which :func:`random.randint` raises when the range is
+            drawn, on :func:`next`. A range that is not a pair of integers goes to :func:`random.randint` as given,
+            so before 3.12 an integral float low bound raises no :exc:`ValueError` however low, as in
+            ``comma=(-1.0, 2)`` or ``word_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
     .. versionadded:: 1.0.0
 
@@ -271,7 +275,11 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s or
             ``sentence_range``'s low bound is below 1, or ``pool`` holds no words or an empty or whitespace-only
-            entry.
+            entry, or ``comma``'s, ``word_range``'s or ``sentence_range``'s high bound is below its low one, which
+            :func:`random.randint` raises when the range is drawn, on :func:`next`. A range that is not a pair of
+            integers goes to :func:`random.randint` as given, so before 3.12 an integral float low bound raises no
+            :exc:`ValueError` however low, as in ``comma=(-1.0, 2)``, ``word_range=(0.0, 3)`` or
+            ``sentence_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
     .. versionadded:: 1.0.0
 

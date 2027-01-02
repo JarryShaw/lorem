@@ -147,7 +147,11 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
             no words or an empty or whitespace-only entry, or ``count`` is a tuple whose high bound is below its
-            low one, or ``comma``'s low bound is below 0, or ``word_range``'s low bound is below 1.
+            low one, or ``comma``'s low bound is below 0, or ``word_range``'s low bound is below 1, or
+            ``comma``'s or ``word_range``'s high bound is below its low one, which :func:`random.randint` raises
+            when the range is drawn. A range that is not a pair of integers goes to :func:`random.randint` as
+            given, so before 3.12 an integral float low bound raises no :exc:`ValueError` however low, as in
+            ``comma=(-1.0, 2)`` or ``word_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
     .. versionadded:: 1.0.0
 
@@ -250,7 +254,11 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
             no words or an empty or whitespace-only entry, or ``count`` is a tuple whose high bound is below its
             low one, or ``comma``'s low bound is below 0, or ``word_range``'s or ``sentence_range``'s low bound
-            is below 1.
+            is below 1, or ``comma``'s, ``word_range``'s or ``sentence_range``'s high bound is below its low one,
+            which :func:`random.randint` raises when the range is drawn. A range that is not a pair of integers
+            goes to :func:`random.randint` as given, so before 3.12 an integral float low bound raises no
+            :exc:`ValueError` however low, as in ``comma=(-1.0, 2)``, ``word_range=(0.0, 3)`` or
+            ``sentence_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
     .. versionadded:: 1.0.0
 

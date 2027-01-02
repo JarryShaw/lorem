@@ -168,7 +168,11 @@ class LoremGenerator:
 
         Raises:
             ValueError: If ``comma``'s low bound is below 0, ``word_range``'s low bound is below 1, or the word
-                pool is empty or holds an empty or whitespace-only entry.
+                pool is empty or holds an empty or whitespace-only entry, or ``comma``'s or ``word_range``'s high
+                bound is below its low one, which :func:`random.randint` raises when the range is drawn. A range
+                that is not a pair of integers goes to :func:`random.randint` as given, so before 3.12 an integral
+                float low bound raises no :exc:`ValueError` however low, as in ``comma=(-1.0, 2)`` or
+                ``word_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
         .. versionchanged:: 1.4.0
 
@@ -224,7 +228,12 @@ class LoremGenerator:
 
         Raises:
             ValueError: If ``comma``'s low bound is below 0, ``word_range``'s or ``sentence_range``'s low bound
-                is below 1, or the word pool is empty or holds an empty or whitespace-only entry.
+                is below 1, or the word pool is empty or holds an empty or whitespace-only entry, or ``comma``'s,
+                ``word_range``'s or ``sentence_range``'s high bound is below its low one, which
+                :func:`random.randint` raises when the range is drawn. A range that is not a pair of integers goes
+                to :func:`random.randint` as given, so before 3.12 an integral float low bound raises no
+                :exc:`ValueError` however low, as in ``comma=(-1.0, 2)``, ``word_range=(0.0, 3)`` or
+                ``sentence_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
         .. versionchanged:: 1.4.0
 

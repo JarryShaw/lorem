@@ -511,7 +511,7 @@ class TestBlankEntry(unittest.TestCase):
 
     def test_a_zero_count_reads_no_pool(self) -> None:
         """A call that draws nothing raises nothing, as for an empty pool."""
-        self.assertEqual(list(lorem.word(count=0, pool=[''])), [])
+        self.assertEqual(list(itertools.islice(lorem.word(count=0, pool=['']), 1)), [])
         for name, func in GETTERS.items():
             with self.subTest(name=name):
                 self.assertEqual(func(count=0, pool=['']), '')
