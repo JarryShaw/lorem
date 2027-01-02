@@ -282,7 +282,7 @@ jobs:
           fi
           cd "$RUNNER_TEMP"
           if ! python -c 'import lorem, os, sys; print(lorem.__file__); sys.exit(os.path.abspath(lorem.__file__).startswith(os.environ["GITHUB_WORKSPACE"] + os.sep))'; then
-            echo "::${ANNOTATION_LEVEL} title=lorem does not import on ${LEG//,/%2C}::See the traceback in this step's log."
+            echo "::${ANNOTATION_LEVEL} title=lorem does not import from the wheel on ${LEG//,/%2C}::The import raised, or found the checkout's copy; see this step's log."
             exit 1
           fi
 
