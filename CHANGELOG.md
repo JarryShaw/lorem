@@ -24,13 +24,11 @@ A major release: Python 3.7 or later, where 1.4.0 allowed 3.5, and the changes 1
 
 - `LoremGenerator`'s and each function's `__module__` names its public module, where it was `lorem`, so the class's `repr` and new pickles name it there, and their API reference entries move to the module pages. Patching `lorem.LoremGenerator` no longer changes what the functions draw; patch `lorem.iterators.LoremGenerator` instead. `lorem` no longer has any of the modules or typing names it imported as attributes, such as `random`, `os` or `Any`, so patch `random.randint` rather than `lorem.random.randint`. `lorem._TEXT` is removed; the default pool is now `lorem.generator._TEXT` ([#220](https://github.com/JarryShaw/lorem/issues/220), [#221](https://github.com/JarryShaw/lorem/pull/221)).
 
+- On Python 3.10 and later, the `__annotations__` and `inspect.signature()` of lorem's functions and methods show their hints as strings, as `from __future__ import annotations` (PEP 563) keeps them, and `typing.get_type_hints()` returns the built-in and `collections.abc` generics they name, such as `tuple[int, int]` and `collections.abc.Iterable[str]`, where 1.4.0 gave `typing`'s aliases, such as `typing.Tuple[int, int]`, which compare unequal to them. Before 3.10, `lorem` resolves them at import into their `typing` equivalents, so both give what 1.4.0 gave ([#204](https://github.com/JarryShaw/lorem/issues/204), [#213](https://github.com/JarryShaw/lorem/pull/213), [#226](https://github.com/JarryShaw/lorem/issues/226), [#227](https://github.com/JarryShaw/lorem/pull/227)).
+
 ### Added
 
 - The public modules `lorem.generator`, holding `LoremGenerator`, `lorem.iterators`, holding `word()`, `sentence()` and `paragraph()`, and `lorem.strings`, holding `get_word()`, `get_sentence()` and `get_paragraph()`, each with a page of the API reference. `lorem` re-exports every public name, and a pickle naming one on `lorem` still loads ([#220](https://github.com/JarryShaw/lorem/issues/220), [#221](https://github.com/JarryShaw/lorem/pull/221)).
-
-### Changed
-
-- On Python 3.10 and later, the `__annotations__` and `inspect.signature()` of lorem's functions and methods show their hints as strings, as `from __future__ import annotations` (PEP 563) keeps them, and `typing.get_type_hints()` returns the built-in and `collections.abc` generics they name, such as `tuple[int, int]` and `collections.abc.Iterable[str]`, where 1.4.0 gave `typing`'s aliases, such as `typing.Tuple[int, int]`, which compare unequal to them. Before 3.10, `lorem` resolves them at import into their `typing` equivalents, so both give what 1.4.0 gave ([#204](https://github.com/JarryShaw/lorem/issues/204), [#213](https://github.com/JarryShaw/lorem/pull/213), [#226](https://github.com/JarryShaw/lorem/issues/226), [#227](https://github.com/JarryShaw/lorem/pull/227)).
 
 ### Documentation
 

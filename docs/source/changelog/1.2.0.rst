@@ -21,6 +21,11 @@ A word pool per call, which replaces the module-wide one, and the
   after the first, where they repeated them in order. :func:`~lorem.iterators.word`
   still repeats its words in order.
 
+* **Changed** -- :func:`~lorem.iterators.sentence` and
+  :func:`~lorem.strings.get_sentence` draw their words from ``count`` copies of the
+  pool, where they drew them from ``count`` times as many copies as a ``word_range``
+  draw, so a sentence with the defaults no longer repeats a word (:issue:`53`).
+
 * **Fixed** -- A range parameter, such as ``comma`` or a ``count`` range, is
   annotated as a tuple of two numbers, where it was annotated as a tuple of one
   (:issue:`55`).
