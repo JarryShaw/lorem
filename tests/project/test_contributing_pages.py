@@ -22,6 +22,9 @@
   ``develop``'s merge into ``main`` going to ``main`` (#235), and *Release Lines*,
   the direct-change target and :file:`CONTRIBUTING.md`'s *Contribution Flow* say the
   same.
+* :class:`TestChangelogCitations` -- :file:`documentation.rst` and
+  :file:`CONTRIBUTING.md` give a changelog entry the same citations: its issue and its
+  pull request, or whichever of the two alone holds the change (#211).
 
 Ported from DictDumper's :file:`tests/project/test_contributing_pages.py`
 (DictDumper#148). The Docs build runs ``-W -n``, which already fails a dangling
@@ -324,6 +327,29 @@ class TestWhereAChangeGoes(unittest.TestCase):
                         'A patch release ships only those, so a feature starts from `develop`.',
                         'A fix to 2.0.0 starts from `main` too once `develop` has merged into it for that release '
                         '(*Branches* in `docs/source/contributing/conventions/process.rst`).')
+
+
+class TestChangelogCitations(unittest.TestCase):
+    """A changelog entry cites its issue and its pull request, or whichever of the two alone holds the change, as
+    1.2.0's entries for #53 and #55 cite their issues alone: both pages that state the rule say so."""
+
+    #: The clause both pages close the rule with.
+    EITHER = 'or whichever of the two alone holds the change'
+
+    def test_documentation(self):
+        shipped()
+        text = section(self, CONVENTIONS / 'documentation.rst', '\nParaphrasing a Ruling\n', '\nAccuracy\n')
+        self.assertTrue('a changelog entry cites its issue and its pull request, {}, so a reader can find the '
+                        'change.'.format(self.EITHER) in text,
+                        "documentation.rst's Paraphrasing a Ruling gives a changelog entry other citations")
+
+    def test_contributing(self):
+        if SDIST and not CONTRIBUTING.is_file():
+            raise unittest.SkipTest('CONTRIBUTING.md is not shipped in the source distribution')
+        text = section(self, CONTRIBUTING, '## Changelog Entries', '**Pull requests add no changelog entry')
+        self.assertTrue('each entry a bullet citing its issue and its pull request, `` (:issue:`NNN`, :pr:`NNN`) ``, '
+                        '{};'.format(self.EITHER) in text,
+                        "CONTRIBUTING.md's Changelog Entries gives a changelog entry other citations")
 
 
 if __name__ == '__main__':
