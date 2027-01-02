@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import operator
 import random
-from collections.abc import Iterable, Sequence, Sized
+from collections.abc import Iterable, Mapping, Sequence, Set, Sized, ValuesView
 from typing import Any
+
+from lorem._pool import TEXT
 
 
 def _count(count: Any, least: int | None = None) -> int:
@@ -30,11 +32,43 @@ def _draw_count(count: Any) -> int:
     return _count(count, 0)
 
 
-def _check_pool(pool: Iterable[str]) -> None:
-    """Raise :exc:`ValueError` for a sized ``pool`` holding no words; an unsized one raises once drawn from."""
+def _check_pool(pool: Iterable[str]) -> bool:
+    """Raise :exc:`ValueError` for a sized ``pool`` holding no words, or a container holding a blank entry.
+
+    A sequence, set, mapping or mapping view can be read again, so it is scanned here. Any other pool, which may
+    be read only once, is refused once drawn from, so only a draw reads it (:issue:`206`).
+
+    Returns:
+        Whether every entry is known to be a word, so the first draw need not scan the pool again.
+
+    """
     # NOTE: not `not pool`, which calls a pool's __bool__ before its __len__.
     if isinstance(pool, Sized) and not len(pool):  # pylint: disable=use-implicit-booleaness-not-len
         raise ValueError('pool must hold at least one word')
+    # NOTE: the default pool holds only words, so it is not rescanned on every call.
+    if pool is TEXT:
+        return True
+    if isinstance(pool, (Sequence, Set, Mapping, ValuesView)):
+        _check_words(pool)
+        return True
+    return False
+
+
+def _check_words(words: Iterable[str]) -> None:
+    """Raise :exc:`ValueError` for a blank entry of ``words``, empty or whitespace only (:issue:`238`).
+
+    An entry that is not a :obj:`str` is left as given, for ``func`` to make a word of. ``words`` is read a second
+    time where an entry is not a word, so it is a container or a list.
+
+    """
+    try:
+        if all(map(str.strip, words)):  # NOTE: every entry a str holding a word, the common case, read at C speed.
+            return
+    except TypeError:  # NOTE: an entry that is not a str, which the loop below leaves as given.
+        pass
+    for word in words:
+        if isinstance(word, str) and not word.strip():
+            raise ValueError(f'pool must hold only words, not {word!r}')
 
 
 def _refuse_str(pool: Iterable[str]) -> None:

@@ -18,7 +18,7 @@ import random
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
-from lorem._checks import _check_range, _refuse_str
+from lorem._checks import _check_range, _check_words, _refuse_str
 from lorem._pool import TEXT
 
 __all__ = ['LoremGenerator']
@@ -39,7 +39,7 @@ class LoremGenerator:
     """Generate random words.
 
     Args:
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
         dupe: How many copies of ``pool`` each pass over it draws, each pass a fresh shuffle.
 
     Raises:
@@ -70,6 +70,11 @@ class LoremGenerator:
     def __init__(self, pool: Iterable[str] = _TEXT, *, dupe: int = 1) -> None:
         _refuse_str(pool)
         self._text = pool
+        #: Whether ``pool`` is known to hold only words, so its read skips the scan: the default pool, or one a
+        #: function checked on its call (:issue:`238`).
+        self._checked = pool is _TEXT
+        #: What a draw raises once the word pool holds nothing to draw: it is empty, or its read refused an entry.
+        self._refusal = 'the word pool is empty'
         #: The word pool :meth:`gen_word` draws from, without end; private (:issue:`207`).
         self._pool = self._gen_pool(dupe)
 
@@ -88,6 +93,13 @@ class LoremGenerator:
         # dupe, and one below 1 leaves the pool unread, as the loop did (#223).
         if range(dupe):
             words.extend(self._text)
+            if not self._checked:
+                try:
+                    _check_words(words)
+                except ValueError as error:
+                    # NOTE: kept, as each later draw finds this generator ended and raises it again (#238).
+                    self._refusal = str(error)
+                    raise
             words *= dupe
 
         while words:
@@ -113,7 +125,7 @@ class LoremGenerator:
             Random word.
 
         Raises:
-            ValueError: If the word pool is empty.
+            ValueError: If the word pool is empty or holds an empty or whitespace-only entry.
 
         .. versionchanged:: 1.4.0
 
@@ -124,11 +136,14 @@ class LoremGenerator:
            Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises
            :exc:`TypeError`.
 
+           Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool, where it drew the entry
+           as a word.
+
         """
         try:
             text = next(self._pool)
         except StopIteration:
-            raise ValueError('the word pool is empty') from None
+            raise ValueError(self._refusal) from None
         if func is not None:
             if isinstance(func, str):
                 text = getattr(text, func)(*args, **kwargs)
@@ -153,7 +168,11 @@ class LoremGenerator:
 
         Raises:
             ValueError: If ``comma``'s low bound is below 0, ``word_range``'s low bound is below 1, or the word
-                pool is empty.
+                pool is empty or holds an empty or whitespace-only entry, or ``comma``'s or ``word_range``'s high
+                bound is below its low one, which :func:`random.randint` raises when the range is drawn. A range
+                that is not a pair of integers goes to :func:`random.randint` as given, so before 3.12 an integral
+                float low bound raises no :exc:`ValueError` however low, as in ``comma=(-1.0, 2)`` or
+                ``word_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
         .. versionchanged:: 1.4.0
 
@@ -171,6 +190,9 @@ class LoremGenerator:
            Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
            :meth:`str.capitalize` gave ``Iphone``. The first word's :meth:`gen_word` call passes ``func`` as a
            function, where it passed ``'capitalize'``.
+
+           Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool, where it drew the entry
+           as a word.
 
         """
         _check_range('comma', comma, 0)
@@ -206,7 +228,12 @@ class LoremGenerator:
 
         Raises:
             ValueError: If ``comma``'s low bound is below 0, ``word_range``'s or ``sentence_range``'s low bound
-                is below 1, or the word pool is empty.
+                is below 1, or the word pool is empty or holds an empty or whitespace-only entry, or ``comma``'s,
+                ``word_range``'s or ``sentence_range``'s high bound is below its low one, which
+                :func:`random.randint` raises when the range is drawn. A range that is not a pair of integers goes
+                to :func:`random.randint` as given, so before 3.12 an integral float low bound raises no
+                :exc:`ValueError` however low, as in ``comma=(-1.0, 2)``, ``word_range=(0.0, 3)`` or
+                ``sentence_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.
 
         .. versionchanged:: 1.4.0
 
@@ -224,6 +251,9 @@ class LoremGenerator:
 
            Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
            :meth:`str.capitalize` gave ``Iphone``.
+
+           Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool, where it drew the entry
+           as a word.
 
         """
         _check_range('comma', comma, 0)
