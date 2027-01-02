@@ -9,7 +9,8 @@ what a call returns under a given :func:`random.seed` then holds across 2.x, on 
 same Python with an ordered pool and a deterministic ``func``. :mod:`lorem` still
 exports :class:`~lorem.generator.LoremGenerator` and the functions, which now live in
 the public modules :mod:`lorem.generator`, :mod:`lorem.iterators` and
-:mod:`lorem.strings`, and requires Python 3.7 or later.
+:mod:`lorem.strings`, and requires Python 3.7 or later. Includes ``2.0.0rc1``
+(2027-01-02), a pre-release, dated by its GitHub Release's publication, in UTC.
 
 Breaking Changes
 ----------------
