@@ -22,6 +22,8 @@ after PyPCAPKit's. Pinned here, of the step ``Compile the util scripts``:
   command alone turns into the error: an invalid escape from CPython 3.12, a
   ``return`` in ``finally`` from 3.14; and ``-f`` compiles a script whose :file:`.pyc`
   is fresh, which would otherwise pass unread;
+* ``Verify package`` then imports :mod:`lorem` outside the checkout, and fails with one
+  annotation on an import that raises or finds the checkout's copy;
 * the tree's :file:`util/` scripts compile quietly, run as the step runs them.
 
 Every test reads the workflow with PyYAML, so each skips without it, and in the source
@@ -149,6 +151,13 @@ def step_annotation(tier: str, first: str, line: int, count: int = 1, what: str 
     _, level, title = LEGS[tier]
     return (f'::{level} title={what} does not compile on {title}::{count} {noun} fail to compile, '
             f'the first at File "{first}", line {line}; see this step\'s log.')
+
+
+def import_annotation(tier: str = 'supported') -> str:
+    """``Verify package``'s one annotation on ``tier``'s leg where its import raises or finds the checkout's copy."""
+    _, level, title = LEGS[tier]
+    return (f'::{level} title=lorem does not import from the wheel on {title}::The import raised, or found the '
+            "checkout's copy; see this step's log.")
 
 
 def run_step(spec: dict[str, Any], cwd: pathlib.Path, tmp: pathlib.Path, tier: str = 'supported',
@@ -352,6 +361,34 @@ class TestAScriptThatDoesNotCompileFailsTheStep(unittest.TestCase):
                                         noun='modules')]))
                 else:
                     self.assertEqual((result.returncode, result.stderr), (0, ''))
+
+    def test_verify_package_fails_on_an_import_of_the_checkouts_copy(self) -> None:
+        """Its import runs outside the checkout and prints the path it found: an installed copy passes, and the
+        checkout's, found through ``PYTHONPATH``, fails with one annotation."""
+        writable_copy(_workflows.ROOT / 'lorem', self.tree / 'lorem', ignore=shutil.ignore_patterns('__pycache__'))
+        writable_copy(_workflows.ROOT / 'lorem', self.tmp / 'site' / 'lorem',
+                      ignore=shutil.ignore_patterns('__pycache__'))
+        for where, status, reported in ((self.tmp / 'site', 0, []), (self.tree, 1, [import_annotation()])):
+            with self.subTest(copy=where.name):
+                result = run_step(step(VERIFY), self.tree, self.tmp, GITHUB_WORKSPACE=str(self.tree),
+                                  PYTHONPATH=str(where))
+                self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr),
+                                 (status, [str(where / 'lorem' / '__init__.py'), *reported], ''))
+
+    def test_verify_package_fails_on_an_import_that_raises(self) -> None:
+        """An installed copy raising on import prints no path, and fails each leg with the same one annotation, its
+        title's ``,`` escaped on a KTLO leg, and the traceback on stderr."""
+        writable_copy(_workflows.ROOT / 'lorem', self.tree / 'lorem', ignore=shutil.ignore_patterns('__pycache__'))
+        site = self.tmp / 'site'
+        writable_copy(_workflows.ROOT / 'lorem', site / 'lorem', ignore=shutil.ignore_patterns('__pycache__'))
+        init = site / 'lorem' / '__init__.py'
+        init.write_text(init.read_text(encoding='utf-8') + "raise ImportError('lorem-211')\n", encoding='utf-8')
+        for tier in LEGS:
+            with self.subTest(leg=tier):
+                result = run_step(step(VERIFY), self.tree, self.tmp, tier, GITHUB_WORKSPACE=str(self.tree),
+                                  PYTHONPATH=str(site))
+                self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr.splitlines()[-1:]),
+                                 (1, [import_annotation(tier)], ['ImportError: lorem-211']))
 
     def test_each_script_off_the_floor_set_keeps_to_grammar_the_oldest_supported_cpython_parses(self) -> None:
         """PEP 701's quote reuse in each fails the oldest supported leg, one annotation counting them all, and
