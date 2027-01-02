@@ -179,8 +179,9 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
        Draws a shuffled copy of ``pool`` each pass, where it shuffled ``count`` copies together, or reshuffled
        one copy of an iterator or generator ``pool`` in place, so such a pool's seeded words change from the
        second pass. Places exactly the number of commas ``comma`` draws, where each went in with even odds until
-       one did not, and raises :exc:`ValueError` for a ``comma`` whose low bound is below 0, where a draw below 0
-       placed none, and for a ``word_range`` whose low bound is below 1, where it warned.
+       one did not, and raises :exc:`ValueError` for a ``comma`` of two integers whose low bound is below 0, where a
+       draw below 0 placed none, and for a ``word_range`` of two integers whose low bound is below 1, where it
+       warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -286,8 +287,9 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
        Draws a shuffled copy of ``pool`` each pass, where it first drew a size and shuffled that many copies
        together, or reshuffled an iterator or generator ``pool`` in place, so seeded words change from the
        start. Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
-       did not, and raises :exc:`ValueError` for a ``comma`` whose low bound is below 0, where a draw below 0
-       placed none, and for a ``word_range`` or ``sentence_range`` whose low bound is below 1, where it warned.
+       did not, and raises :exc:`ValueError` for a ``comma`` of two integers whose low bound is below 0, where a
+       draw below 0 placed none, and for a ``word_range`` or ``sentence_range`` of two integers whose low bound is
+       below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 

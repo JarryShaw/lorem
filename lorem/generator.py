@@ -184,8 +184,9 @@ class LoremGenerator:
            :exc:`TypeError`.
 
            Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
-           did not, and raises :exc:`ValueError` for a ``comma`` whose low bound is below 0, where a draw below 0
-           placed none, and for a ``word_range`` whose low bound is below 1, where it warned.
+           did not, and raises :exc:`ValueError` for a ``comma`` of two integers whose low bound is below 0, where a
+           draw below 0 placed none, and for a ``word_range`` of two integers whose low bound is below 1, where it
+           warned.
 
            Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
            :meth:`str.capitalize` gave ``Iphone``. The first word's :meth:`gen_word` call passes ``func`` as a
@@ -245,9 +246,9 @@ class LoremGenerator:
            position raises :exc:`TypeError`.
 
            Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
-           did not, and raises :exc:`ValueError` for a ``comma`` whose low bound is below 0, where a draw below 0
-           placed none, and for a ``word_range`` or ``sentence_range`` whose low bound is below 1, where it
-           warned.
+           did not, and raises :exc:`ValueError` for a ``comma`` of two integers whose low bound is below 0, where a
+           draw below 0 placed none, and for a ``word_range`` or ``sentence_range`` of two integers whose low bound
+           is below 1, where it warned.
 
            Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
            :meth:`str.capitalize` gave ``Iphone``.
