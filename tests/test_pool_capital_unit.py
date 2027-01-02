@@ -107,18 +107,22 @@ class TestStrPool(unittest.TestCase):
                         func(count=count, pool='ab')
 
     def test_a_bad_range_raises_first(self) -> None:
-        """A ``word_range`` or ``sentence_range`` whose low bound is below 1 raises before a :obj:`str` pool too."""
+        """A ``comma`` whose low bound is below 0, or a ``word_range`` or ``sentence_range`` below 1, raises before a
+        :obj:`str` pool too."""
         calls = (
-            ('sentence', lorem.sentence, ('word_range',)),
-            ('paragraph', lorem.paragraph, ('word_range', 'sentence_range')),
-            ('get_sentence', lorem.get_sentence, ('word_range',)),
-            ('get_paragraph', lorem.get_paragraph, ('word_range', 'sentence_range')),
+            ('sentence', lorem.sentence, ('comma', 'word_range')),
+            ('paragraph', lorem.paragraph, ('comma', 'word_range', 'sentence_range')),
+            ('get_sentence', lorem.get_sentence, ('comma', 'word_range')),
+            ('get_paragraph', lorem.get_paragraph, ('comma', 'word_range', 'sentence_range')),
         )
+        bad = {'comma': ((-1, 1), 0), 'word_range': ((0, 1), 1), 'sentence_range': ((0, 1), 1)}
         for name, func, params in calls:
             for param in params:
+                value, least = bad[param]
                 with self.subTest(name=name, param=param):
-                    with self.assertRaisesRegex(ValueError, r"^{}'s low bound must be at least 1".format(param)):
-                        func(pool='ab', **{param: (0, 1)})
+                    with self.assertRaisesRegex(ValueError, r"^{}'s low bound must be at least {}, not {}$".format(
+                            param, least, value[0])):
+                        func(pool='ab', **{param: value})
 
     def test_its_letters_as_words(self) -> None:
         """The words a :obj:`str` gave, passed as a tuple of its letters, still draw."""
