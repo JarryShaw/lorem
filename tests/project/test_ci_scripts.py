@@ -103,6 +103,14 @@ class LegSummaryTest(unittest.TestCase):
         self.assertEqual((status, out, written), (0, 'Python 3.5 (KTLO, non-blocking): no step failed.\n', ''))
 
 
+#: Floors of ``>=3.12`` after a string holding an escaped or a closing quote, or a quoted key holding a dot, and one
+#: under a literal key: each reads as :mod:`tomllib` reads it.
+QUOTED = ('[project]\ndescription = "a \\"[\\" b"\nrequires-python = ">=3.12"\n',
+          '[project]\ndescription = """a \\""" [ b"""\nrequires-python = ">=3.12"\n',
+          '[project]\ndescription = """a "quoted""""\nrequires-python = ">=3.12"\n',
+          '[project]\n"a.b" = 1\nrequires-python = ">=3.12"\n', "[project]\n'requires-python' = '>=3.12'\n")
+
+
 @needs('python_floor')
 class PythonFloorTest(unittest.TestCase):
     """util/python_floor.py (#225): a leg below the tree's ``requires-python`` is named and skipped, and a floor it
@@ -114,10 +122,14 @@ class PythonFloorTest(unittest.TestCase):
         self.floor = load('python_floor')
 
     def run_floor(self, pyproject, *argv):
-        """``main``'s status, what it prints, its ``below`` output, and its summary and the job's copy of it."""
+        """``main``'s status, what it prints, its ``below`` output, and its summary and the job's copy of it; a
+        ``pyproject`` of :class:`bytes` is written as it is."""
         with tempfile.TemporaryDirectory() as tmp:
             paths = {name: os.path.join(tmp, name) for name in ('pyproject.toml', 'output', 'summary', 'copy')}
-            if pyproject is not None:
+            if isinstance(pyproject, bytes):
+                with open(paths['pyproject.toml'], 'wb') as file:
+                    file.write(pyproject)
+            elif pyproject is not None:
                 with open(paths['pyproject.toml'], 'w', encoding='utf-8') as file:
                     file.write(pyproject)
             environ = {'LEG': self.LEG, 'GITHUB_OUTPUT': paths['output'], 'GITHUB_STEP_SUMMARY': paths['summary'],
@@ -137,6 +149,8 @@ class PythonFloorTest(unittest.TestCase):
         for spec, version, expected in (
                 ('>=3.7', '3.6.15', True), ('>=3.7', '3.7.0', False), ('>=3.7', '3.15.3', False),
                 ('>=3.11', '3.10.16', True), ('>=3.11', '3.11', False), ('>= 3.11', '3.12.1', False),
+                # A minor-only leg, as conda-test passes ``matrix.python-version``, is its ``.0``.
+                ('>=3.11.1', '3.11', True),
                 # A pre-release or a ``-dev`` leg is its release's, as pip reads ``sys.version_info[:3]``.
                 ('>=3.11', '3.11.0b2', False), ('>=3.11', '3.10-dev', True),
                 ('>=3.7,<4', '4.0.0', True), ('>=3.7, !=3.9.*', '3.9.18', True), ('>=3.7, !=3.9.*', '3.10.0', False),
@@ -162,7 +176,7 @@ class PythonFloorTest(unittest.TestCase):
                 ('[[tool.y]]\nrequires-python = ">=99"\n[project]\nname = "n"\n', None),
                 ('[tool.x]\nrequires-python = ">=3.11"\n', None),
                 ('[project]\nname = "lorem"\n', None), ('[project]\nrequires-python = ""\n', None),
-                ('[project]\nrequires-python = 3\n', None), ('', None)):
+                ('[project]\nrequires-python = 3\n', None), ('', None)) + tuple((text, '>=3.12') for text in QUOTED):
             with self.subTest(text=text):
                 self.assertEqual(read(text), expected)
 
@@ -207,7 +221,8 @@ class PythonFloorTest(unittest.TestCase):
                 ('[project]\nrequires-python = """>=3.7"""\n', [], 'requires-python in PATH is a multi-line string'),
                 ('[project]\nrequires-python = "banana"\n', [], "requires-python 'banana' is not a version specifier"),
                 ('[project]\nrequires-python = ">=3.7"\n', ['--python-version', '3.x'],
-                 "Python '3.x' is not a version")):
+                 "Python '3.x' is not a version"),
+                (b'[project]\nname = "caf\xe9"\nrequires-python = ">=3.7"\n', [], 'PATH could not be read: ')):
             with self.subTest(pyproject=pyproject, argv=argv):
                 status, out, output, summary, copy = self.run_floor(pyproject, *argv)
                 self.assertEqual((status, output, summary, copy), (0, 'below=false\n', '', ''))
@@ -244,7 +259,8 @@ class PythonFloorParityTest(unittest.TestCase):
         from packaging.version import Version
         below = load('python_floor').below_floor
         specs = ('>=3.7', '>=3.11', '>=3.8,<4', '~=3.7', '~=3.7.1', '==3.*', '!=3.9.*', '>3.10', '<3.12', '<=3.10',
-                 '==3.10', '!=3.10.0', '>=3.7,!=3.9.*,<3.14', '==3.10.*', '>3.10.0', '~=3.10.0', '>=3,', '==3.10.0.*')
+                 '==3.10', '!=3.10.0', '>=3.7,!=3.9.*,<3.14', '==3.10.*', '>3.10.0', '~=3.10.0', '>=3,', '==3.10.0.*',
+                 '>=3.10.1')
         versions = ('3.5.10', '3.7.0', '3.9.1', '3.10.0', '3.10.16', '3.11.0', '3.15.0', '4.0.0', '3.10.0rc1', '3.10')
         for spec in specs:
             for version in versions:
@@ -260,6 +276,7 @@ class PythonFloorParityTest(unittest.TestCase):
         texts += ['[project]\nrequires-python = " >=3.11 "\n', 'project.requires-python = ">=3.9"\n',
                   "[project]\nx = '''it's'''\nrequires-python = '>=3.7'\n",
                   '[project]\r\nrequires-python = ">=3.10"\r\n', '[project]\nrequires-python = ">=3.7" # a "c"\n']
+        texts += QUOTED
         for text in texts:
             spec = tomllib.loads(text).get('project', {}).get('requires-python')
             with self.subTest(text=text[:40]):

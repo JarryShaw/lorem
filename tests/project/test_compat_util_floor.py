@@ -49,7 +49,7 @@ from tests import _workflows
 from tests._bash import bash_argv
 from tests._util_floors import UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
 from tests._workflows import evaluate_condition
-from tests.project.test_ci_python_versions import expand, matrix
+from tests.project.test_ci_python_versions import expand, matrix, writable_copy
 from tests.project.test_ci_workflows import BASH
 
 if TYPE_CHECKING:
@@ -272,7 +272,7 @@ class TestAScriptThatDoesNotCompileFailsTheStep(unittest.TestCase):
         self.step = step()
         self.tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix='lorem-182-')))
         self.tree = self.tmp / 'tree'
-        shutil.copytree(UTIL, self.tree / 'util', ignore=shutil.ignore_patterns('__pycache__'))
+        writable_copy(UTIL, self.tree / 'util', ignore=shutil.ignore_patterns('__pycache__'))
         #: A script off the floor set, and one on it, each with its text.
         self.target = self.tree / 'util' / 'release_tags.py'
         self.text = self.target.read_text(encoding='utf-8')
@@ -333,9 +333,9 @@ class TestAScriptThatDoesNotCompileFailsTheStep(unittest.TestCase):
     def test_verify_package_fails_on_a_syntax_warning_from_the_python_raising_it(self) -> None:
         """As the step above is tested, with :file:`lorem/__init__.py` gaining each warning. The import, of a copy
         outside the checkout as the install's is, prints its path, so stderr alone is quiet."""
-        shutil.copytree(_workflows.ROOT / 'lorem', self.tree / 'lorem', ignore=shutil.ignore_patterns('__pycache__'))
-        shutil.copytree(_workflows.ROOT / 'lorem', self.tmp / 'site' / 'lorem',
-                        ignore=shutil.ignore_patterns('__pycache__'))
+        writable_copy(_workflows.ROOT / 'lorem', self.tree / 'lorem', ignore=shutil.ignore_patterns('__pycache__'))
+        writable_copy(_workflows.ROOT / 'lorem', self.tmp / 'site' / 'lorem',
+                      ignore=shutil.ignore_patterns('__pycache__'))
         target = self.tree / 'lorem' / '__init__.py'
         original = target.read_text(encoding='utf-8')
         length, verify = original.count('\n'), step(VERIFY)

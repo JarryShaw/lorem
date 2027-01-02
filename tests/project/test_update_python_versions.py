@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 from unittest import mock
 
 from tests import _workflows
+from tests.project.test_ci_python_versions import writable_copy
 from tests.project.test_cron_python_versions import ROOT, checkout, upv
 
 if TYPE_CHECKING:
@@ -81,7 +82,7 @@ class _Tree(unittest.TestCase):
         checkout()
         self.tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix='lorem-137-')))
         self.root = self.tmp / 'tree'
-        shutil.copytree(_workflows.WORKFLOWS, self.root / upv.WORKFLOW_DIR)
+        writable_copy(_workflows.WORKFLOWS, self.root / upv.WORKFLOW_DIR)
         (self.root / upv.TIER_FILE).write_text(TIER_TEXT, encoding='utf-8', newline='')
         shutil.copyfile(ROOT / upv.TEMPLATE, self.root / upv.TEMPLATE)
         # The live prose, regenerated to restate TIER_TEXT, so the tree agrees with itself.

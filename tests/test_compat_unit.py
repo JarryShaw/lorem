@@ -3,8 +3,8 @@
 
 * :class:`TestResolveAnnotations` -- each string hint of a module's functions, its classes' methods, static and
   class methods included, and its properties' getters becomes its :mod:`typing` equivalent before 3.10, each union's
-  members in the order written, and stays a string from 3.10, where :func:`typing.get_type_hints` evaluates it. A
-  function another module defines is left alone.
+  members in the order written and each name read from the module's globals before the builtins, and stays a string
+  from 3.10, where :func:`typing.get_type_hints` evaluates it. A function another module defines is left alone.
 * :class:`TestThePackage` -- :file:`lorem/__init__.py` resolves each annotated module of :mod:`lorem`, so no hint of
   lorem's is a string before 3.10, and every one is from 3.10, as ``from __future__ import annotations`` keeps it.
 
@@ -74,6 +74,16 @@ class Class:
     @classmethod
     def klass(cls, value: list[str]) -> int | None:
         return None
+'''
+#: A module whose global shadows a builtin its hints name.
+SHADOWING = '''\
+from __future__ import annotations
+
+bytes = str
+
+
+def function(a: bytes, b: list[bytes]):
+    pass
 '''
 
 
@@ -178,6 +188,15 @@ class TestResolveAnnotations(unittest.TestCase):
                               '    pass\n')
         with self.assertRaises(NameError):
             _compat.resolve_annotations(module)
+
+    def test_a_global_comes_before_a_builtin(self) -> None:
+        """A hint reads a name from its module's globals before the builtins, as :func:`typing.get_type_hints`
+        does."""
+        module = probe('lorem_226_shadowing', SHADOWING)
+        _compat.resolve_annotations(module)
+        self.assertEqual(module.function.__annotations__,
+                         {'a': 'bytes', 'b': 'list[bytes]'} if NATIVE else {'a': str, 'b': typing.List[str]})
+        self.assertIs(typing.get_type_hints(module.function)['a'], str)
 
     def test_the_functions_are_those_the_module_defines(self) -> None:
         """Its functions, its classes' methods and its properties' getters, and nothing another module defines."""

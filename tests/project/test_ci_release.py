@@ -779,6 +779,18 @@ class TestWhatItShips(unittest.TestCase):
         self.assertEqual(set(upload['with']), {'token', 'channel', 'packages', 'labels'})
         self.assertEqual(upload['with']['channel'], 'jarryshaw')
 
+    def test_the_ktlo_legs_install_and_import_the_wheel_pypi_built(self):
+        """#225: ``pypi`` uploads its wheel for ``pypi-ktlo``, which installs that file alone, then imports it."""
+        spec = jobs()
+        self.assertEqual(step(spec['pypi'], 'Upload the wheel for the KTLO legs')['with']['path'], 'dist/*.whl')
+        found = {each.get('id'): each for each in spec['pypi-ktlo']['steps']}
+        ids = [each.get('id') for each in spec['pypi-ktlo']['steps']]
+        self.assertEqual(ids[ids.index('install') + 1], 'verify')
+        self.assertEqual(found['install']['run'],
+                         'python -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheel/*.whl')
+        self.assertEqual(found['verify']['if'], "${{ steps.install.outcome == 'success' }}")
+        self.assertEqual(found['verify']['env'], {'LOREM_VERSION': '${{ needs.version_check.outputs.LOREM_VERSION }}'})
+
     def test_the_recipe_is_the_one_built(self):
         """The recipe reads the variables the build sets, so the build passes no ``--python``."""
         env = step(jobs()['conda-build'], 'Build the conda package')['env']
@@ -1046,6 +1058,21 @@ class TestTheSteps(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (1, 'lorem 1.4.0 is installed, not 1.4.1\n'))
         result = self.run_step('conda-test', 'Test the conda package', LOREM_VERSION='1.4.0', CONDA_STATUS='3', **env)
         self.assertEqual((result.returncode, result.stdout), (3, ''))
+
+    def test_the_ktlo_import_checks_the_wheel_and_its_version(self):
+        """``pypi-ktlo`` fails a leg that imports the checkout's copy, or a version other than the one released."""
+        package = self.write('site/lorem/__init__.py', "__version__ = '1.4.0'\n")
+        env = {'PYTHONPATH': os.path.join(self.root, 'site'), 'RUNNER_TEMP': self.root,
+               'GITHUB_WORKSPACE': os.path.join(self.root, 'checkout')}
+        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.0', **env)
+        self.assertEqual((result.returncode, result.stdout), (0, 'lorem 1.4.0 from {}\n'.format(package)),
+                         result.stderr)
+        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.1', **env)
+        self.assertEqual((result.returncode, result.stderr), (1, 'lorem 1.4.0 is installed, not 1.4.1\n'))
+        env['GITHUB_WORKSPACE'] = os.path.join(self.root, 'site')
+        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.0', **env)
+        self.assertEqual((result.returncode, result.stderr),
+                         (1, 'lorem was imported from the checkout, not the wheel\n'))
 
     def test_the_distributions_are_one_py3_wheel_and_the_sdist(self):
         wheel, sdist = 'python_lorem-1.4.0-py3-none-any.whl', 'python_lorem-1.4.0.tar.gz'

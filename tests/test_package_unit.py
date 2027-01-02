@@ -63,6 +63,13 @@ class TestSurface(unittest.TestCase):
                  if not name.startswith('__') and not isinstance(value, types.ModuleType)}
         self.assertEqual(names, set(PUBLIC))
 
+    def test_the_default_pool_is_the_word_pools_tuple(self) -> None:
+        """``lorem.generator._TEXT``, every signature's default pool, is :mod:`lorem._pool`'s tuple, so a default
+        each call shares cannot be changed."""
+        pool = importlib.import_module('lorem._pool')
+        self.assertIs(lorem.generator._TEXT, pool.TEXT)  # pylint: disable=protected-access
+        self.assertIsInstance(pool.TEXT, tuple)
+
     def test_each_public_name_pickles_by_its_module(self) -> None:
         """A pickle names a public name's own module and loads back, and a protocol 2 pickle naming it on
         :mod:`lorem`, as 1.x wrote, loads it too."""

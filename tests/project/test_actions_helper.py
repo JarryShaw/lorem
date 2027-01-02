@@ -4,8 +4,8 @@
 * :class:`TestStandardLibraryOnly` holds the helper to the standard library, since a
   step may run a script on the image's ``python3`` before anything is installed, and
   to what :data:`~tests._util_floors.UTIL_FLOOR` parses and runs, as one of
-  :data:`~tests._util_floors.UTIL_FLOOR_SCRIPTS`: :file:`util/leg_summary.py` imports
-  it on a KTLO leg's own interpreter.
+  :data:`~tests._util_floors.UTIL_FLOOR_SCRIPTS`: :file:`util/leg_summary.py` and
+  :file:`util/python_floor.py` import it on a KTLO leg's own interpreter.
 * :class:`TestCommands`, :class:`TestFiles` and :class:`TestTheSummaryCopy` pin each
   function's exact output, GitHub's escaping included.
 * :class:`TestFilesWithWindowsLineEnds` runs :class:`TestFiles` again where text

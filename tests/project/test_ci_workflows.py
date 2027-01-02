@@ -51,10 +51,12 @@ CONTINUING = (('python-versions', 'checkout'), ('test', 'Name the job summary'),
               ('coverage', 'Upload the job summary'), ('platforms', ''))
 
 
-#: The step naming a leg below the tree's floor (#225), and what it runs: on the leg's Python, or, where the install
-#: creates the leg's interpreter, on conda's base Python for the leg's version.
+#: The step naming a leg below the tree's floor (#225), and what it runs: on the leg's Python, or, in the jobs of
+#: :data:`CONDA_FLOOR_JOBS`, whose install creates the leg's interpreter, on conda's base Python for the leg's version.
 FLOOR_STEP = "Check the tree's Python floor"
-FLOOR_RUNS = ('python util/python_floor.py', 'python util/python_floor.py --python-version "$LOREM_PYTHON_VERSION"')
+FLOOR_RUN = 'python util/python_floor.py'
+CONDA_FLOOR_RUN = 'python util/python_floor.py --python-version "$LOREM_PYTHON_VERSION"'
+CONDA_FLOOR_JOBS = {('create-release.yml', 'conda-test'), ('conda-dry-run.yml', 'conda-test')}
 #: A step that installs on a matrix Python, or tests or imports lorem there.
 INSTALLS = re.compile(r'\bpip install\b|\bconda create\b|\bunittest discover\b|\bimport lorem\b')
 #: Each job whose matrix names a Python, by workflow.
@@ -333,8 +335,12 @@ class FloorCheckTest(unittest.TestCase):
                 self.assertEqual(found.count(FLOOR_STEP), 1)
                 floor = steps(job)[found.index(FLOOR_STEP)]
                 self.assertEqual(floor['id'], 'floor')
-                self.assertIn(floor['run'], FLOOR_RUNS)
                 self.assertIn('LEG', floor['env'])
+                if (name, job_id) in CONDA_FLOOR_JOBS:
+                    self.assertEqual(floor['run'], CONDA_FLOOR_RUN)
+                    self.assertEqual(floor['env'].get('LOREM_PYTHON_VERSION'), '${{ matrix.python-version }}')
+                else:
+                    self.assertEqual(floor['run'], FLOOR_RUN)
                 installs = [index for index, step in enumerate(steps(job)) if INSTALLS.search(str(step.get('run', '')))]
                 self.assertTrue(installs)
                 self.assertLess(found.index(FLOOR_STEP), min(installs))

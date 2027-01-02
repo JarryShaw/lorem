@@ -36,6 +36,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -145,6 +146,15 @@ def copy_checked_out(source, target):
     """Copy ``source`` to ``target`` as :func:`checked_out` reads it, LF line ends and all."""
     with open(target, 'wb') as file:
         file.write(checked_out(source).encode('utf-8'))
+
+
+def writable_copy(source, target, **options):
+    """:func:`shutil.copytree`, each file by :func:`shutil.copyfile` unless ``copy_function`` is given, and each
+    directory left writable, so a copy of a read-only checkout can be written and removed."""
+    options.setdefault('copy_function', shutil.copyfile)
+    shutil.copytree(source, target, **options)
+    for directory, _, _ in os.walk(target):
+        os.chmod(directory, os.stat(directory).st_mode | stat.S_IWUSR)
 
 
 def need_tree():
@@ -626,6 +636,11 @@ class FromTheFileTest(unittest.TestCase):
         self.assertEqual(expand(matrix('unit-tests.yml', 'test-ktlo')),
                          ktlo_legs(self.data, 'cpython') + ktlo_legs(self.data, 'pypy'))
 
+    def test_the_release_installs_its_wheel_on_each_ktlo_leg(self):
+        """Create Release's ``pypi-ktlo`` runs on each KTLO leg, as unit-tests.yml's ``test-ktlo`` does (#225)."""
+        self.assertEqual(expand(matrix('create-release.yml', 'pypi-ktlo')),
+                         ktlo_legs(self.data, 'cpython') + ktlo_legs(self.data, 'pypy'))
+
     def test_the_compat_legs_are_cpythons_versions(self):
         """The supported ones by their plain names, the rulesets' required contexts, then the KTLO ones."""
         job = _workflows.load('python-compatibility.yml')['jobs']['compatibility']
@@ -752,8 +767,7 @@ class UpdaterTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix='lorem-tiers-')
         self.addCleanup(shutil.rmtree, self.tmp)
         # The runner's checkout, which has LF line ends whatever this one has.
-        shutil.copytree(os.path.join(ROOT, '.github'), os.path.join(self.tmp, '.github'),
-                        copy_function=copy_checked_out)
+        writable_copy(os.path.join(ROOT, '.github'), os.path.join(self.tmp, '.github'), copy_function=copy_checked_out)
         for path in (SECURITY, PROCESS):
             os.makedirs(os.path.dirname(os.path.join(self.tmp, path)), exist_ok=True)
             copy_checked_out(os.path.join(ROOT, path), os.path.join(self.tmp, path))
