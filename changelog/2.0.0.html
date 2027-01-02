@@ -343,8 +343,9 @@ generator <code class="docutils literal notranslate"><span class="pre">pool</spa
 changes for a <code class="docutils literal notranslate"><span class="pre">dupe</span></code> above 1 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/223">#223</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/224">#224</a>).</p></li>
 <li><p>A sentence takes exactly the number of commas <code class="docutils literal notranslate"><span class="pre">comma</span></code> draws, where each went in
 with even odds until one did not, and a <code class="docutils literal notranslate"><span class="pre">word_range</span></code> or <code class="docutils literal notranslate"><span class="pre">sentence_range</span></code> whose
-low bound is below 1 raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code></a>, where 1.4.0 warned
-(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/206">#206</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/215">#215</a>).</p></li>
+low bound is below 1 raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code></a>, where 1.4.0 warned, as does a
+<code class="docutils literal notranslate"><span class="pre">comma</span></code> whose low bound is below 0, which 1.4.0 accepted without a warning
+(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/206">#206</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/215">#215</a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/237">#237</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/239">#239</a>).</p></li>
 <li><p>A <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> <code class="docutils literal notranslate"><span class="pre">pool</span></code> raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TypeError</span></code></a> wherever a pool is taken, before any
 word is drawn, where 1.x drew its letters as words and 1.4.0 warned
 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/207">#207</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/216">#216</a>).</p></li>
@@ -367,6 +368,15 @@ modules or typing names it imported as attributes, such as <code class="docutils
 <code class="docutils literal notranslate"><span class="pre">Any</span></code>, so patch <code class="docutils literal notranslate"><span class="pre">random.randint</span></code> rather than <code class="docutils literal notranslate"><span class="pre">lorem.random.randint</span></code>.
 <code class="docutils literal notranslate"><span class="pre">lorem._TEXT</span></code> is removed; the default pool is now <a class="reference internal" href="../lorem/generator.html#lorem.generator._TEXT" title="lorem.generator._TEXT"><code class="xref py py-data docutils literal notranslate"><span class="pre">lorem.generator._TEXT</span></code></a>
 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/220">#220</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/221">#221</a>).</p></li>
+<li><p>On Python 3.10 and later, the <code class="docutils literal notranslate"><span class="pre">__annotations__</span></code> and <a class="reference external" href="https://docs.python.org/3/library/inspect.html#inspect.signature" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">inspect.signature()</span></code></a> of
+lorem’s functions and methods show their hints as strings, as
+<code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">__future__</span> <span class="pre">import</span> <span class="pre">annotations</span></code> (PEP 563) keeps them, and
+<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.get_type_hints" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">typing.get_type_hints()</span></code></a> returns the built-in and <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#module-collections.abc" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">collections.abc</span></code></a>
+generics they name, such as <code class="docutils literal notranslate"><span class="pre">tuple[int,</span> <span class="pre">int]</span></code> and
+<code class="docutils literal notranslate"><span class="pre">collections.abc.Iterable[str]</span></code>, where 1.4.0 gave <a class="reference external" href="https://docs.python.org/3/library/typing.html#module-typing" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">typing</span></code></a>’s aliases, such as
+<code class="docutils literal notranslate"><span class="pre">typing.Tuple[int,</span> <span class="pre">int]</span></code>, which compare unequal to them. Before 3.10, <a class="reference internal" href="../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>
+resolves them at import into their <a class="reference external" href="https://docs.python.org/3/library/typing.html#module-typing" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">typing</span></code></a> equivalents, so both give what
+1.4.0 gave (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/204">#204</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/213">#213</a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/226">#226</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/227">#227</a>).</p></li>
 </ul>
 </section>
 <section id="added">
@@ -380,20 +390,6 @@ modules or typing names it imported as attributes, such as <code class="docutils
 <a class="reference internal" href="../lorem/strings.html#lorem.strings.get_paragraph" title="lorem.strings.get_paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_paragraph()</span></code></a>, each with a page of the API reference.
 <a class="reference internal" href="../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a> re-exports every public name, and a pickle naming one on <a class="reference internal" href="../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>
 still loads (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/220">#220</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/221">#221</a>).</p></li>
-</ul>
-</section>
-<section id="changed">
-<h2>Changed<a class="headerlink" href="#changed" title="Link to this heading">¶</a></h2>
-<ul class="simple">
-<li><p>On Python 3.10 and later, the <code class="docutils literal notranslate"><span class="pre">__annotations__</span></code> and <a class="reference external" href="https://docs.python.org/3/library/inspect.html#inspect.signature" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">inspect.signature()</span></code></a> of
-lorem’s functions and methods show their hints as strings, as
-<code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">__future__</span> <span class="pre">import</span> <span class="pre">annotations</span></code> (PEP 563) keeps them, and
-<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.get_type_hints" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">typing.get_type_hints()</span></code></a> returns the built-in and <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#module-collections.abc" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">collections.abc</span></code></a>
-generics they name, such as <code class="docutils literal notranslate"><span class="pre">tuple[int,</span> <span class="pre">int]</span></code> and
-<code class="docutils literal notranslate"><span class="pre">collections.abc.Iterable[str]</span></code>, where 1.4.0 gave <a class="reference external" href="https://docs.python.org/3/library/typing.html#module-typing" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">typing</span></code></a>’s aliases, such as
-<code class="docutils literal notranslate"><span class="pre">typing.Tuple[int,</span> <span class="pre">int]</span></code>, which compare unequal to them. Before 3.10, <a class="reference internal" href="../lorem/index.html#module-lorem" title="lorem"><code class="xref py py-mod docutils literal notranslate"><span class="pre">lorem</span></code></a>
-resolves them at import into their <a class="reference external" href="https://docs.python.org/3/library/typing.html#module-typing" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">typing</span></code></a> equivalents, so both give what
-1.4.0 gave (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/204">#204</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/213">#213</a>, <a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/226">#226</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/227">#227</a>).</p></li>
 </ul>
 </section>
 <section id="documentation">
@@ -429,6 +425,9 @@ skips its install and its tests with a notice naming both, where CI left it to f
 <li><p>Once a release has published its wheel, it installs and imports it on each Python
 that CI tests without blocking, CPython 3.7 to 3.10 and PyPy 3.8 to 3.11, and no
 release step waits on those legs (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/225">#225</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/229">#229</a>).</p></li>
+<li><p>A GitHub Release’s generated notes list what changed since the newest final release
+below its version, where GitHub picked their base, a wrong one for a pre- or
+post-release (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/241">#241</a>, <a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/243">#243</a>).</p></li>
 </ul>
 </section>
 </section>
@@ -498,7 +497,6 @@ release step waits on those legs (<a class="extlink-issue reference external" hr
 <li><a class="reference internal" href="#">2.0.0 – unreleased</a><ul>
 <li><a class="reference internal" href="#breaking-changes">Breaking Changes</a></li>
 <li><a class="reference internal" href="#added">Added</a></li>
-<li><a class="reference internal" href="#changed">Changed</a></li>
 <li><a class="reference internal" href="#documentation">Documentation</a></li>
 <li><a class="reference internal" href="#packaging">Packaging</a></li>
 <li><a class="reference internal" href="#project-infrastructure">Project Infrastructure</a></li>

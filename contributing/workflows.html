@@ -966,6 +966,9 @@ built on each KTLO version, and no job needs it (<a class="reference internal" h
 and no job pushes a branch. <code class="docutils literal notranslate"><span class="pre">pypi</span></code> declares <code class="docutils literal notranslate"><span class="pre">pypi</span></code>, which PyPI’s trusted publisher
 matches, and <code class="docutils literal notranslate"><span class="pre">conda</span></code> declares <code class="docutils literal notranslate"><span class="pre">anaconda</span></code>. Spending the release App’s token,
 <code class="docutils literal notranslate"><span class="pre">github</span></code>’s release fires <code class="docutils literal notranslate"><span class="pre">release</span></code>, which Project Status on Release listens for.
+Its generated notes start from the newest final release below its version, as the
+changelog folds each pre- and post-release into the next final release’s page
+(<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/241">#241</a>).
 One run per tag, or on <code class="docutils literal notranslate"><span class="pre">main</span></code> for a dispatch or a <code class="docutils literal notranslate"><span class="pre">workflow_run</span></code> that goes ahead,
 runs at a time, and none is cancelled in progress.</p>
 </section>

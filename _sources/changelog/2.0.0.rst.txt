@@ -50,8 +50,9 @@ Breaking Changes
 
 * A sentence takes exactly the number of commas ``comma`` draws, where each went in
   with even odds until one did not, and a ``word_range`` or ``sentence_range`` whose
-  low bound is below 1 raises :exc:`ValueError`, where 1.4.0 warned
-  (:issue:`206`, :pr:`215`).
+  low bound is below 1 raises :exc:`ValueError`, where 1.4.0 warned, as does a
+  ``comma`` whose low bound is below 0, which 1.4.0 accepted without a warning
+  (:issue:`206`, :pr:`215`, :issue:`237`, :pr:`239`).
 
 * A :class:`str` ``pool`` raises :exc:`TypeError` wherever a pool is taken, before any
   word is drawn, where 1.x drew its letters as words and 1.4.0 warned
@@ -79,6 +80,16 @@ Breaking Changes
   ``lorem._TEXT`` is removed; the default pool is now :data:`lorem.generator._TEXT`
   (:issue:`220`, :pr:`221`).
 
+* On Python 3.10 and later, the ``__annotations__`` and :func:`inspect.signature` of
+  lorem's functions and methods show their hints as strings, as
+  ``from __future__ import annotations`` (PEP 563) keeps them, and
+  :func:`typing.get_type_hints` returns the built-in and :mod:`collections.abc`
+  generics they name, such as ``tuple[int, int]`` and
+  ``collections.abc.Iterable[str]``, where 1.4.0 gave :mod:`typing`'s aliases, such as
+  ``typing.Tuple[int, int]``, which compare unequal to them. Before 3.10, :mod:`lorem`
+  resolves them at import into their :mod:`typing` equivalents, so both give what
+  1.4.0 gave (:issue:`204`, :pr:`213`, :issue:`226`, :pr:`227`).
+
 Added
 -----
 
@@ -90,19 +101,6 @@ Added
   :func:`~lorem.strings.get_paragraph`, each with a page of the API reference.
   :mod:`lorem` re-exports every public name, and a pickle naming one on :mod:`lorem`
   still loads (:issue:`220`, :pr:`221`).
-
-Changed
--------
-
-* On Python 3.10 and later, the ``__annotations__`` and :func:`inspect.signature` of
-  lorem's functions and methods show their hints as strings, as
-  ``from __future__ import annotations`` (PEP 563) keeps them, and
-  :func:`typing.get_type_hints` returns the built-in and :mod:`collections.abc`
-  generics they name, such as ``tuple[int, int]`` and
-  ``collections.abc.Iterable[str]``, where 1.4.0 gave :mod:`typing`'s aliases, such as
-  ``typing.Tuple[int, int]``, which compare unequal to them. Before 3.10, :mod:`lorem`
-  resolves them at import into their :mod:`typing` equivalents, so both give what
-  1.4.0 gave (:issue:`204`, :pr:`213`, :issue:`226`, :pr:`227`).
 
 Documentation
 -------------
@@ -139,3 +137,7 @@ Project Infrastructure
 * Once a release has published its wheel, it installs and imports it on each Python
   that CI tests without blocking, CPython 3.7 to 3.10 and PyPy 3.8 to 3.11, and no
   release step waits on those legs (:issue:`225`, :pr:`229`).
+
+* A GitHub Release's generated notes list what changed since the newest final release
+  below its version, where GitHub picked their base, a wrong one for a pre- or
+  post-release (:issue:`241`, :pr:`243`).

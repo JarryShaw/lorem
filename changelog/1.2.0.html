@@ -315,6 +315,10 @@ sentences and paragraphs from one pool.</p></li>
 <a class="reference internal" href="../lorem/iterators.html#lorem.iterators.paragraph" title="lorem.iterators.paragraph"><code class="xref py py-func docutils literal notranslate"><span class="pre">paragraph()</span></code></a> shuffle their <code class="docutils literal notranslate"><span class="pre">count</span></code> items again on each pass
 after the first, where they repeated them in order. <a class="reference internal" href="../lorem/iterators.html#lorem.iterators.word" title="lorem.iterators.word"><code class="xref py py-func docutils literal notranslate"><span class="pre">word()</span></code></a>
 still repeats its words in order.</p></li>
+<li><p><strong>Changed</strong> – <a class="reference internal" href="../lorem/iterators.html#lorem.iterators.sentence" title="lorem.iterators.sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">sentence()</span></code></a> and
+<a class="reference internal" href="../lorem/strings.html#lorem.strings.get_sentence" title="lorem.strings.get_sentence"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_sentence()</span></code></a> draw their words from <code class="docutils literal notranslate"><span class="pre">count</span></code> copies of the
+pool, where they drew them from <code class="docutils literal notranslate"><span class="pre">count</span></code> times as many copies as a <code class="docutils literal notranslate"><span class="pre">word_range</span></code>
+draw, so a sentence with the defaults no longer repeats a word (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/53">#53</a>).</p></li>
 <li><p><strong>Fixed</strong> – A range parameter, such as <code class="docutils literal notranslate"><span class="pre">comma</span></code> or a <code class="docutils literal notranslate"><span class="pre">count</span></code> range, is
 annotated as a tuple of two numbers, where it was annotated as a tuple of one
 (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/55">#55</a>).</p></li>

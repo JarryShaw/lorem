@@ -302,7 +302,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">lorem._checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check_range</span><span class="p">,</span> <span class="n">_refuse_str</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">lorem._checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check_range</span><span class="p">,</span> <span class="n">_check_words</span><span class="p">,</span> <span class="n">_refuse_str</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lorem._pool</span><span class="w"> </span><span class="kn">import</span> <span class="n">TEXT</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'LoremGenerator'</span><span class="p">]</span>
@@ -325,7 +325,7 @@
 <span class="w">    </span><span class="sd">"""Generate random words.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        pool: List of words to be used as random word pool.</span>
+<span class="sd">        pool: List of words to be used as random word pool, none of them empty or whitespace only.</span>
 <span class="sd">        dupe: How many copies of ``pool`` each pass over it draws, each pass a fresh shuffle.</span>
 
 <span class="sd">    Raises:</span>
@@ -356,6 +356,11 @@
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pool</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_TEXT</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dupe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">_refuse_str</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_text</span> <span class="o">=</span> <span class="n">pool</span>
+        <span class="c1">#: Whether ``pool`` is known to hold only words, so its read skips the scan: the default pool, or one a</span>
+        <span class="c1">#: function checked on its call (:issue:`238`).</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_checked</span> <span class="o">=</span> <span class="n">pool</span> <span class="ow">is</span> <span class="n">_TEXT</span>
+        <span class="c1">#: What a draw raises once the word pool holds nothing to draw: it is empty, or its read refused an entry.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_refusal</span> <span class="o">=</span> <span class="s1">'the word pool is empty'</span>
         <span class="c1">#: The word pool :meth:`gen_word` draws from, without end; private (:issue:`207`).</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_pool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_gen_pool</span><span class="p">(</span><span class="n">dupe</span><span class="p">)</span>
 
@@ -374,6 +379,13 @@
         <span class="c1"># dupe, and one below 1 leaves the pool unread, as the loop did (#223).</span>
         <span class="k">if</span> <span class="nb">range</span><span class="p">(</span><span class="n">dupe</span><span class="p">):</span>
             <span class="n">words</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_text</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_checked</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">_check_words</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                    <span class="c1"># NOTE: kept, as each later draw finds this generator ended and raises it again (#238).</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_refusal</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+                    <span class="k">raise</span>
             <span class="n">words</span> <span class="o">*=</span> <span class="n">dupe</span>
 
         <span class="k">while</span> <span class="n">words</span><span class="p">:</span>
@@ -401,7 +413,7 @@
 <span class="sd">            Random word.</span>
 
 <span class="sd">        Raises:</span>
-<span class="sd">            ValueError: If the word pool is empty.</span>
+<span class="sd">            ValueError: If the word pool is empty or holds an empty or whitespace-only entry.</span>
 
 <span class="sd">        .. versionchanged:: 1.4.0</span>
 
@@ -412,11 +424,14 @@
 <span class="sd">           Takes ``func``, ``args`` and ``kwargs`` as keyword-only parameters, so passing one by position raises</span>
 <span class="sd">           :exc:`TypeError`.</span>
 
+<span class="sd">           Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool, where it drew the entry</span>
+<span class="sd">           as a word.</span>
+
 <span class="sd">        """</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">text</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pool</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'the word pool is empty'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_refusal</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">if</span> <span class="n">func</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
                 <span class="n">text</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">func</span><span class="p">)(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
@@ -434,7 +449,7 @@
 <span class="sd">        Args:</span>
 <span class="sd">            comma: Random range for the number of commas in a sentence. The function will use</span>
 <span class="sd">                :func:`random.randint` to choose that number, and place that many commas, each before a</span>
-<span class="sd">                clause of its own.</span>
+<span class="sd">                clause of its own. Its low bound must be at least 0.</span>
 <span class="sd">            word_range: Random range for number of words in each comma-separated clause of a sentence. The</span>
 <span class="sd">                function will use :func:`random.randint` to choose a random integer as the number of words. Its</span>
 <span class="sd">                low bound must be at least 1.</span>
@@ -443,7 +458,12 @@
 <span class="sd">            Random sentence.</span>
 
 <span class="sd">        Raises:</span>
-<span class="sd">            ValueError: If ``word_range``'s low bound is below 1, or the word pool is empty.</span>
+<span class="sd">            ValueError: If ``comma``'s low bound is below 0, ``word_range``'s low bound is below 1, or the word</span>
+<span class="sd">                pool is empty or holds an empty or whitespace-only entry, or ``comma``'s or ``word_range``'s high</span>
+<span class="sd">                bound is below its low one, which :func:`random.randint` raises when the range is drawn. A range</span>
+<span class="sd">                that is not a pair of integers goes to :func:`random.randint` as given, so before 3.12 an integral</span>
+<span class="sd">                float low bound raises no :exc:`ValueError` however low, as in ``comma=(-1.0, 2)`` or</span>
+<span class="sd">                ``word_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.</span>
 
 <span class="sd">        .. versionchanged:: 1.4.0</span>
 
@@ -455,14 +475,19 @@
 <span class="sd">           :exc:`TypeError`.</span>
 
 <span class="sd">           Places exactly the number of commas ``comma`` draws, where each went in with even odds until one</span>
-<span class="sd">           did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it</span>
+<span class="sd">           did not, and raises :exc:`ValueError` for a ``comma`` of two integers whose low bound is below 0, where a</span>
+<span class="sd">           draw below 0 placed none, and for a ``word_range`` of two integers whose low bound is below 1, where it</span>
 <span class="sd">           warned.</span>
 
 <span class="sd">           Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where</span>
 <span class="sd">           :meth:`str.capitalize` gave ``Iphone``. The first word's :meth:`gen_word` call passes ``func`` as a</span>
 <span class="sd">           function, where it passed ``'capitalize'``.</span>
 
+<span class="sd">           Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool, where it drew the entry</span>
+<span class="sd">           as a word.</span>
+
 <span class="sd">        """</span>
+        <span class="n">_check_range</span><span class="p">(</span><span class="s1">'comma'</span><span class="p">,</span> <span class="n">comma</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">_check_range</span><span class="p">(</span><span class="s1">'word_range'</span><span class="p">,</span> <span class="n">word_range</span><span class="p">)</span>
         <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_word</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">_capitalise</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="o">*</span><span class="n">word_range</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>  <span class="c1"># nosec: B311 # filler text, not security</span>
@@ -485,7 +510,7 @@
 <span class="sd">        Args:</span>
 <span class="sd">            comma: Random range for the number of commas in a sentence. The function will use</span>
 <span class="sd">                :func:`random.randint` to choose that number, and place that many commas, each before a</span>
-<span class="sd">                clause of its own.</span>
+<span class="sd">                clause of its own. Its low bound must be at least 0.</span>
 <span class="sd">            word_range: Random range for number of words in each comma-separated clause of a sentence. The</span>
 <span class="sd">                function will use :func:`random.randint` to choose a random integer as the number of words. Its</span>
 <span class="sd">                low bound must be at least 1.</span>
@@ -497,8 +522,13 @@
 <span class="sd">            Random paragraph.</span>
 
 <span class="sd">        Raises:</span>
-<span class="sd">            ValueError: If ``word_range``'s or ``sentence_range``'s low bound is below 1, or the word pool is</span>
-<span class="sd">                empty.</span>
+<span class="sd">            ValueError: If ``comma``'s low bound is below 0, ``word_range``'s or ``sentence_range``'s low bound</span>
+<span class="sd">                is below 1, or the word pool is empty or holds an empty or whitespace-only entry, or ``comma``'s,</span>
+<span class="sd">                ``word_range``'s or ``sentence_range``'s high bound is below its low one, which</span>
+<span class="sd">                :func:`random.randint` raises when the range is drawn. A range that is not a pair of integers goes</span>
+<span class="sd">                to :func:`random.randint` as given, so before 3.12 an integral float low bound raises no</span>
+<span class="sd">                :exc:`ValueError` however low, as in ``comma=(-1.0, 2)``, ``word_range=(0.0, 3)`` or</span>
+<span class="sd">                ``sentence_range=(0.0, 3)``, and such a ``word_range`` can leave a clause empty.</span>
 
 <span class="sd">        .. versionchanged:: 1.4.0</span>
 
@@ -510,13 +540,18 @@
 <span class="sd">           position raises :exc:`TypeError`.</span>
 
 <span class="sd">           Places exactly the number of commas ``comma`` draws, where each went in with even odds until one</span>
-<span class="sd">           did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low bound is</span>
-<span class="sd">           below 1, where it warned.</span>
+<span class="sd">           did not, and raises :exc:`ValueError` for a ``comma`` of two integers whose low bound is below 0, where a</span>
+<span class="sd">           draw below 0 placed none, and for a ``word_range`` or ``sentence_range`` of two integers whose low bound</span>
+<span class="sd">           is below 1, where it warned.</span>
 
 <span class="sd">           Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where</span>
 <span class="sd">           :meth:`str.capitalize` gave ``Iphone``.</span>
 
+<span class="sd">           Raises :exc:`ValueError` for an empty or whitespace-only entry in the word pool, where it drew the entry</span>
+<span class="sd">           as a word.</span>
+
 <span class="sd">        """</span>
+        <span class="n">_check_range</span><span class="p">(</span><span class="s1">'comma'</span><span class="p">,</span> <span class="n">comma</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">_check_range</span><span class="p">(</span><span class="s1">'word_range'</span><span class="p">,</span> <span class="n">word_range</span><span class="p">)</span>
         <span class="n">_check_range</span><span class="p">(</span><span class="s1">'sentence_range'</span><span class="p">,</span> <span class="n">sentence_range</span><span class="p">)</span>
         <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_sentence</span><span class="p">(</span><span class="n">comma</span><span class="o">=</span><span class="n">comma</span><span class="p">,</span> <span class="n">word_range</span><span class="o">=</span><span class="n">word_range</span><span class="p">)</span>
