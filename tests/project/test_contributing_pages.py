@@ -18,8 +18,9 @@
   when they end and what a nit is; :file:`maintenance.rst`'s nit bullet links it
   (#164).
 * :class:`TestWhereAChangeGoes` -- :file:`process.rst`'s *Branches* says which
-  change goes to ``main`` and which to ``develop``, and *Release Lines*, the
-  direct-change target and :file:`CONTRIBUTING.md`'s *Contribution Flow* say the
+  change goes to ``main`` and which to ``develop``, a fix to 2.0.0 after
+  ``develop``'s merge into ``main`` going to ``main`` (#235), and *Release Lines*,
+  the direct-change target and :file:`CONTRIBUTING.md`'s *Contribution Flow* say the
   same.
 
 Ported from DictDumper's :file:`tests/project/test_contributing_pages.py`
@@ -243,8 +244,8 @@ class TestSweepRounds(unittest.TestCase):
     def test_the_paragraph_says_when_the_rounds_end_and_what_a_nit_is(self):
         paragraph = ' '.join(self.step.partition('.. _sweep-rounds:')[2].split())
         for phrase in ("It runs in rounds over the scope the release's scope issue sets",
-                       "each on ``develop``'s tip, ``main``'s for a patch release, once the previous round's fixes "
-                       'have landed',
+                       "each on ``develop``'s tip, ``main``'s for a patch release and for 2.0.0 from ``develop``'s "
+                       "merge into ``main`` (:ref:`process`), once the previous round's fixes have landed",
                        'The rounds end at the first one that finds nothing, or once two rounds in a row find only '
                        'nits, whose nits are fixed before the release goes on.',
                        'A finding is **substantive** when the package, CI, a workflow, a bot or the release does the '
@@ -266,7 +267,8 @@ class TestSweepRounds(unittest.TestCase):
 class TestWhereAChangeGoes(unittest.TestCase):
     """A patch release's fixes and ``main``'s upkeep go to ``main``, and everything else, a feature included, to
     ``develop``, which carries only the next minor or major release: as :file:`process.rst`'s *Branches* rules it
-    (#130) and as the pages that repeat it say."""
+    (#130) and as the pages that repeat it say. A fix to 2.0.0 after ``develop``'s merge into ``main`` goes to
+    ``main``, ruled on #235 for that release alone."""
 
     def assertSays(self, text, where, *phrases):
         # assertTrue, as assertIn would print the whole section.
@@ -284,7 +286,10 @@ class TestWhereAChangeGoes(unittest.TestCase):
                         'through a pull request or a direct push',
                         '**everything else, a feature included, targets** ``develop`` for the next minor, '
                         '``X.Y.0``, or major, ``N.0.0``, release',
-                        '``develop`` merges into ``main`` only at a minor or major release')
+                        '``develop`` merges into ``main`` only at a minor or major release',
+                        '**A fix to 2.0.0 targets** ``main`` **after** ``develop`` **has merged into it for that '
+                        "release**, a docs sweep's or test-suite audit's included, so it ships in 2.0.0, and Sync "
+                        'Develop carries it to ``develop``. Ruled on :pr:`235`; no issue holds the ruling.')
 
     def test_releasing_release_lines(self):
         shipped()
@@ -296,15 +301,17 @@ class TestWhereAChangeGoes(unittest.TestCase):
                         'release** (:issue:`130`)',
                         'a fix to the released line or that upkeep goes to ``main`` and is merged into ``develop`` '
                         'from there',
-                        '``develop`` merges into ``main`` only at a minor or major release')
+                        '``develop`` merges into ``main`` only at a minor or major release',
+                        'Its changes land in ``develop`` before ``develop`` merges into ``main``, or in ``main`` '
+                        'after it for 2.0.0 (:ref:`process`)')
 
     def test_maintenance_direct_changes(self):
         shipped()
         text = section(self, PAGES / 'maintenance.rst', '.. _maintenance-direct-changes:', '**Verifying a worker**')
         self.assertSays(text, "maintenance.rst's direct changes",
                         'the coordinator alone pushes it straight to the branch it targets, ``main`` for a fix to '
-                        "the released line or ``main``'s CI and release upkeep, ``develop`` for a minor or major "
-                        'release')
+                        "the released line or to 2.0.0 after its merge, or ``main``'s CI and release upkeep, "
+                        '``develop`` for a minor or major release')
 
     def test_contributing_flow(self):
         if SDIST and not CONTRIBUTING.is_file():
@@ -314,7 +321,9 @@ class TestWhereAChangeGoes(unittest.TestCase):
                         'Create a topic branch from `develop`, which carries the next minor or major release, or '
                         'from `main`, the released line, for a fix to it or the upkeep `main` needs to keep CI and '
                         'the release running.',
-                        'A patch release ships only those, so a feature starts from `develop`.')
+                        'A patch release ships only those, so a feature starts from `develop`.',
+                        'A fix to 2.0.0 starts from `main` too once `develop` has merged into it for that release '
+                        '(*Branches* in `docs/source/contributing/conventions/process.rst`).')
 
 
 if __name__ == '__main__':
