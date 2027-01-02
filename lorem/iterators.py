@@ -45,14 +45,15 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
             function that takes the original :obj:`str` and returns the modified :obj:`str`.
         args: Additional positional arguments for ``func``.
         kwargs: Additional keyword arguments for ``func``.
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
 
     Returns:
         Indefinite random words generator.
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
-        ValueError: If ``count`` is above zero or :obj:`None`, and ``pool`` holds no words.
+        ValueError: If ``count`` is above zero or :obj:`None`, and ``pool`` holds no words or an empty or
+            whitespace-only entry.
 
     .. versionadded:: 1.0.0
 
@@ -89,6 +90,9 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
+       Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, on the call for a sequence,
+       set or mapping (on iteration for any other iterable), where it drew the entry as a word.
+
     """
     if count is not None:
         count = _count(count)
@@ -98,18 +102,37 @@ def word(count: int | None = None, *, func: str | Callable[..., str] | None = No
 
 
 def _word(count: int | None, func: str | Callable[..., str] | None, args: tuple[Any, ...],
-          kwargs: dict[str, Any], pool: Iterable[str]) -> Iterator[str]:
-    """Return :func:`word`'s generator for a checked ``count``, raising for an empty ``pool``."""
+          kwargs: dict[str, Any], pool: Iterable[str], *, immediate: bool = False) -> Iterator[str]:
+    """Return :func:`word`'s generator for a checked ``count``, raising for an empty ``pool`` or a blank entry.
+
+    Its first draw skips the scan the call made only where ``immediate``, the caller drawing at once: a first
+    :func:`next` may come after the pool has changed (:issue:`238`).
+
+    """
+    checked = False
     if count is None or count > 0:
-        _check_pool(pool)
+        checked = _check_pool(pool)
 
     def generate() -> Iterator[str]:
         if count is not None and count <= 0:
             return
-        generator = LoremGenerator(pool=pool)
+        generator = _generator(pool, checked and immediate)
         while True:
             yield generator.gen_word(func=func, args=args, kwargs=kwargs)
     return generate()
+
+
+def _generator(pool: Iterable[str], checked: bool) -> LoremGenerator:
+    """Return a :class:`~lorem.generator.LoremGenerator` of ``pool``, skipping its scan where ``checked``.
+
+    Its name is looked up here, as each function first draws, so patching ``lorem.iterators.LoremGenerator`` reaches
+    every function (:issue:`220`, :issue:`238`).
+
+    """
+    generator = LoremGenerator(pool=pool)
+    if checked:  # NOTE: not assigned otherwise, so the default pool is never scanned.
+        generator._checked = True  # pylint: disable=protected-access
+    return generator
 
 
 def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
@@ -131,7 +154,7 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
 
     Returns:
         Indefinite random sentence generator.
@@ -139,7 +162,7 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s low bound is
-            below 1, or ``pool`` holds no words.
+            below 1, or ``pool`` holds no words or an empty or whitespace-only entry.
 
     .. versionadded:: 1.0.0
 
@@ -181,6 +204,9 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
+       Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, on the call for a sequence,
+       set or mapping (on iteration for any other iterable), where it drew the entry as a word.
+
        Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
        :meth:`str.capitalize` gave ``Iphone``.
 
@@ -194,12 +220,13 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     return sentences
 
 
-def _sentence(comma: tuple[int, int], word_range: tuple[int, int], pool: Iterable[str]) -> Iterator[str]:
+def _sentence(comma: tuple[int, int], word_range: tuple[int, int], pool: Iterable[str], *,
+              immediate: bool = False) -> Iterator[str]:
     """As :func:`_word`, for :func:`sentence`."""
-    _check_pool(pool)
+    checked = _check_pool(pool)
 
     def generate() -> Iterator[str]:
-        generator = LoremGenerator(pool=pool)
+        generator = _generator(pool, checked and immediate)
         while True:
             yield generator.gen_sentence(comma=comma, word_range=word_range)
     return generate()
@@ -235,7 +262,7 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         sentence_range: Random range for number of sentences in each paragraph. The function will use
             :func:`random.randint` to choose a random integer as the number of sentences. Its low bound
             must be at least 1.
-        pool: List of words to be used as random word pool.
+        pool: List of words to be used as random word pool, none of them empty or whitespace only.
 
     Returns:
         Indefinite random paragraph generator.
@@ -243,7 +270,8 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
         ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s or
-            ``sentence_range``'s low bound is below 1, or ``pool`` holds no words.
+            ``sentence_range``'s low bound is below 1, or ``pool`` holds no words or an empty or whitespace-only
+            entry.
 
     .. versionadded:: 1.0.0
 
@@ -284,6 +312,9 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
+       Refuses an empty or whitespace-only ``pool`` entry with :exc:`ValueError`, on the call for a sequence,
+       set or mapping (on iteration for any other iterable), where it drew the entry as a word.
+
        Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
        :meth:`str.capitalize` gave ``Iphone``.
 
@@ -299,12 +330,12 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
 
 def _paragraph(comma: tuple[int, int], word_range: tuple[int, int], sentence_range: tuple[int, int],
-               pool: Iterable[str]) -> Iterator[str]:
+               pool: Iterable[str], *, immediate: bool = False) -> Iterator[str]:
     """As :func:`_word`, for :func:`paragraph`."""
-    _check_pool(pool)
+    checked = _check_pool(pool)
 
     def generate() -> Iterator[str]:
-        generator = LoremGenerator(pool=pool)
+        generator = _generator(pool, checked and immediate)
         while True:
             yield generator.gen_paragraph(comma=comma, word_range=word_range, sentence_range=sentence_range)
     return generate()
