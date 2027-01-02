@@ -14,7 +14,7 @@ A major release: Python 3.7 or later, where 1.4.0 allowed 3.5, and the changes 1
 
 - `LoremGenerator` draws `dupe` copies of an iterator or generator `pool` on each pass, where 1.x drew one, so such a pool's seeded output changes for a `dupe` above 1 ([#223](https://github.com/JarryShaw/lorem/issues/223), [#224](https://github.com/JarryShaw/lorem/pull/224)).
 
-- A sentence takes exactly the number of commas `comma` draws, where each went in with even odds until one did not, and a `word_range` or `sentence_range` whose low bound is below 1 raises `ValueError`, where 1.4.0 warned ([#206](https://github.com/JarryShaw/lorem/issues/206), [#215](https://github.com/JarryShaw/lorem/pull/215)).
+- A sentence takes exactly the number of commas `comma` draws, where each went in with even odds until one did not, and a `word_range` or `sentence_range` whose low bound is below 1 raises `ValueError`, where 1.4.0 warned, as does a `comma` whose low bound is below 0, which 1.4.0 accepted without a warning ([#206](https://github.com/JarryShaw/lorem/issues/206), [#215](https://github.com/JarryShaw/lorem/pull/215), [#237](https://github.com/JarryShaw/lorem/issues/237), [#239](https://github.com/JarryShaw/lorem/pull/239)).
 
 - A `str` `pool` raises `TypeError` wherever a pool is taken, before any word is drawn, where 1.x drew its letters as words and 1.4.0 warned ([#207](https://github.com/JarryShaw/lorem/issues/207), [#216](https://github.com/JarryShaw/lorem/pull/216)).
 
@@ -49,6 +49,8 @@ A major release: Python 3.7 or later, where 1.4.0 allowed 3.5, and the changes 1
 - A CI leg on Python 3.7 or later below the checked-out tree's `requires-python` skips its install and its tests with a notice naming both, where CI left it to fail ([#225](https://github.com/JarryShaw/lorem/issues/225), [#229](https://github.com/JarryShaw/lorem/pull/229)).
 
 - Once a release has published its wheel, it installs and imports it on each Python that CI tests without blocking, CPython 3.7 to 3.10 and PyPy 3.8 to 3.11, and no release step waits on those legs ([#225](https://github.com/JarryShaw/lorem/issues/225), [#229](https://github.com/JarryShaw/lorem/pull/229)).
+
+- A GitHub Release's generated notes list what changed since the newest final release below its version, where GitHub picked their base, a wrong one for a pre- or post-release ([#241](https://github.com/JarryShaw/lorem/issues/241), [#243](https://github.com/JarryShaw/lorem/pull/243)).
 
 ---
 
