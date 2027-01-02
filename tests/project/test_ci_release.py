@@ -22,6 +22,8 @@ its commit, and the release credentials reach only the jobs naming their environ
   or on ``main``, never cancelled.
 * :class:`TestTheSteps` runs the inline steps under ``bash`` on scratch trees, and checks that each script step
   names a command its script takes.
+* :class:`TestReleaseNotes`: :file:`.github/release.yml`'s categories, and the notes' base, the newest final release
+  below the version (#241).
 * :class:`TestSecretEnvironments`: over every workflow, a secret stored in an environment is read only by a job
   naming it, ``github-release`` is named by Create Release's ``github`` alone, and no reusable workflow holds a
   write scope.
@@ -418,6 +420,8 @@ UNTAGGED = {'LOREM_EVENT_NAME': '${{ github.event_name }}', 'LOREM_REF': '${{ gi
 #: ``LOREM_TAG_EXISTS``.
 SKIP_TAGGED = {'LOREM_SKIP_TAGGED': 'true'}
 CREATED_STEP = "Check the created tag names this run's commit"
+#: ``github``'s step whose output is the base of the generated notes (#241).
+PREVIOUS_STEP = 'Find the previous final release'
 TARGET = "${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run') && github.sha || '' }}"
 UNTAGGED_EVENTS = "${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}"
 #: Each job's ``needs``: what it reads, and for a publisher the gate and the approval, which waits for the conda dry
@@ -945,7 +949,7 @@ class TestTheSteps(unittest.TestCase):
             file.write(content)
         return path
 
-    def run_step(self, job, name, **env):
+    def run_step(self, job, name, cwd=None, **env):
         found = step(jobs()[job], name)
         with open(self.output, 'w', encoding='utf-8'):
             pass
@@ -954,7 +958,7 @@ class TestTheSteps(unittest.TestCase):
         environ.update(env)
         # As a runner's `shell: bash` step runs it, with no startup files.
         return subprocess.run(bash_argv('-e', '-o', 'pipefail', '-c', found['run'], executable=BASH),
-                              cwd=self.root, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              cwd=cwd or self.root, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True, timeout=60)
 
     def outputs(self):
@@ -1060,17 +1064,19 @@ class TestTheSteps(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (3, ''))
 
     def test_the_ktlo_import_checks_the_wheel_and_its_version(self):
-        """``pypi-ktlo`` fails a leg that imports the checkout's copy, or a version other than the one released."""
+        """``pypi-ktlo`` fails a leg that imports the checkout's copy, or a version other than the one released. It
+        starts in the checkout, as the runner does, which holds a copy of the same version."""
         package = self.write('site/lorem/__init__.py', "__version__ = '1.4.0'\n")
-        env = {'PYTHONPATH': os.path.join(self.root, 'site'), 'RUNNER_TEMP': self.root,
-               'GITHUB_WORKSPACE': os.path.join(self.root, 'checkout')}
-        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.0', **env)
+        self.write('checkout/lorem/__init__.py', "__version__ = '1.4.0'\n")
+        checkout = os.path.join(self.root, 'checkout')
+        env = {'PYTHONPATH': os.path.join(self.root, 'site'), 'RUNNER_TEMP': self.root, 'GITHUB_WORKSPACE': checkout}
+        result = self.run_step('pypi-ktlo', 'Import the wheel', cwd=checkout, LOREM_VERSION='1.4.0', **env)
         self.assertEqual((result.returncode, result.stdout), (0, 'lorem 1.4.0 from {}\n'.format(package)),
                          result.stderr)
-        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.1', **env)
+        result = self.run_step('pypi-ktlo', 'Import the wheel', cwd=checkout, LOREM_VERSION='1.4.1', **env)
         self.assertEqual((result.returncode, result.stderr), (1, 'lorem 1.4.0 is installed, not 1.4.1\n'))
         env['GITHUB_WORKSPACE'] = os.path.join(self.root, 'site')
-        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.0', **env)
+        result = self.run_step('pypi-ktlo', 'Import the wheel', cwd=checkout, LOREM_VERSION='1.4.0', **env)
         self.assertEqual((result.returncode, result.stderr),
                          (1, 'lorem was imported from the checkout, not the wheel\n'))
 
@@ -1098,9 +1104,9 @@ class TestTheSteps(unittest.TestCase):
                     match = re.fullmatch(r'python3? util/((?:release|index)_\w+)\.py ?(\w*)', str(each.get('run', '')))
                     if match:
                         found.add(match.groups())
-        self.assertEqual(found, {('release_tags', 'check'), ('release_tags', 'conda'), ('release_conda', 'leg'),
-                                 ('release_conda', 'build'), ('release_conda', 'downloaded'), ('release_upload', ''),
-                                 ('release_status', ''), ('index_listed', '')})
+        self.assertEqual(found, {('release_tags', 'check'), ('release_tags', 'conda'), ('release_tags', 'previous'),
+                                 ('release_conda', 'leg'), ('release_conda', 'build'), ('release_conda', 'downloaded'),
+                                 ('release_upload', ''), ('release_status', ''), ('index_listed', '')})
         for script, command in sorted(found):
             with self.subTest(script=script, command=command):
                 result = subprocess.run([sys.executable, '-B', os.path.join(ROOT, 'util', script + '.py'), '--help'],
@@ -1125,6 +1131,18 @@ class TestReleaseNotes(unittest.TestCase):
                                       'test', 'dependencies', '*'})
         self.assertNotIn('exclude', str(spec))
         self.assertIs(step(jobs()['github'], 'Create Release')['with']['generate_release_notes'], True)
+
+    def test_the_notes_start_from_the_previous_final_release(self):
+        """``github`` finds the newest final release below the version before "Create Release", which passes it as
+        the notes' base; unset, GitHub picks a wrong one for a pre- or post-release (#241)."""
+        steps = jobs()['github']['steps']
+        found = [each.get('name') for each in steps]
+        self.assertLess(found.index(PREVIOUS_STEP), found.index('Create Release'))
+        self.assertEqual(steps[found.index(PREVIOUS_STEP)], {
+            'name': PREVIOUS_STEP, 'id': 'previous_tag', 'env': {'LOREM_VERSION': VERSION},
+            'run': 'python3 util/release_tags.py previous'})
+        self.assertEqual(steps[found.index('Create Release')]['with']['previous_tag'],
+                         '${{ steps.previous_tag.outputs.LOREM_PREVIOUS_TAG }}')
 
 
 ###############################################################################

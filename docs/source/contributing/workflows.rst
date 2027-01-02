@@ -680,6 +680,9 @@ built on each KTLO version, and no job needs it (`The KTLO Tier`_). ``tag``, dec
 and no job pushes a branch. ``pypi`` declares ``pypi``, which PyPI's trusted publisher
 matches, and ``conda`` declares ``anaconda``. Spending the release App's token,
 ``github``'s release fires ``release``, which Project Status on Release listens for.
+Its generated notes start from the newest final release below its version, as the
+changelog folds each pre- and post-release into the next final release's page
+(:issue:`241`).
 One run per tag, or on ``main`` for a dispatch or a ``workflow_run`` that goes ahead,
 runs at a time, and none is cancelled in progress.
 

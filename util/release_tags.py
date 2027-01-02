@@ -1,4 +1,4 @@
-"""Which commit a release tag names, against the commit the run was created for (#138).
+"""Whether each release tag names the run's commit (#138), and which release the generated notes start from (#241).
 
 :file:`.github/workflows/create-release.yml` runs it from the checkout's root,
 on ``python3``, in these forms:
@@ -33,6 +33,16 @@ on ``python3``, in these forms:
     there and pushes it to ``origin``, never with ``--force``. That tag already
     naming the commit is a re-run's, left alone with a ``::notice``; naming
     another commit, it is never moved, and gets an ``::error``.
+``python3 util/release_tags.py previous``
+    The step "Find the previous final release" of ``github``, whose
+    ``LOREM_PREVIOUS_TAG`` "Create Release" passes as ``previous_tag``, the
+    base of GitHub's generated notes (#241). It reads the ``v*`` tags on
+    ``origin``, unfetched, and writes the newest whose version is a final
+    release, with no pre-, post- or dev part, below ``LOREM_VERSION``, in
+    :pep:`440`'s order (:func:`order`); where none is, it writes ``''``, which
+    leaves the base to GitHub, with a ``::notice``. A read that fails, or a
+    ``LOREM_VERSION`` that is no public version, gets an ``::error`` and ends
+    the script with ``git``'s status or 1, no output written.
 
 Each tag the other checks read is fetched from ``origin`` first, a failed fetch
 ignored, since the checkout may already hold it; a tag that does not resolve
@@ -40,14 +50,17 @@ names no commit. A run commit that does not resolve ends the script with
 ``git``'s status, as a shell step's ``set -e`` would.
 
 Every job but ``version_check``, which runs it after setup-python, runs it on the
-image's ``python3``, so it is standard library only.
+image's ``python3``, so it is standard library only, and :func:`order` sorts
+versions as :mod:`packaging` does.
 
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 import os
+import re
 # git, with a fixed argument list and no shell.
 import subprocess  # nosec: B404
 import sys
@@ -57,8 +70,8 @@ try:  # run as `python util/release_tags.py`, with util/ first on sys.path
 except ImportError:  # imported as util.release_tags, or loaded by path
     from util import _actions
 
-__all__ = ['BRANCH', 'UNTAGGED', 'REFUSAL', 'exit_status', 'git', 'run_commit', 'resolve', 'released', 'names',
-           'check', 'conda', 'main']
+__all__ = ['BRANCH', 'UNTAGGED', 'REFUSAL', 'PUBLIC', 'PRE', 'exit_status', 'git', 'run_commit', 'resolve',
+           'released', 'names', 'order', 'check', 'conda', 'previous', 'main']
 
 #: The one ref a dispatch releases from, since it creates the release tag.
 BRANCH = 'refs/heads/main'
@@ -67,6 +80,15 @@ UNTAGGED = ('workflow_dispatch', 'workflow_run')
 #: What a refusal adds after naming the tag and what it resolves to.
 REFUSAL = ("Every file of a release comes from its tag's commit, so this run publishes nothing under it; "
            'release from the run that tag started.')
+#: A public version as :pep:`440` spells one, in any case: no local part, which no upload may carry.
+PUBLIC = re.compile(r'(?:(?P<epoch>[0-9]+)!)?(?P<release>[0-9]+(?:\.[0-9]+)*)'
+                    r'(?:[-_.]?(?P<pre>alpha|a|beta|b|preview|pre|rc|c)[-_.]?(?P<pre_n>[0-9]+)?)?'
+                    r'(?:-(?P<post_n>[0-9]+)|[-_.]?(?P<post>post|rev|r)[-_.]?(?P<post_l_n>[0-9]+)?)?'
+                    r'(?:[-_.]?(?P<dev>dev)[-_.]?(?P<dev_n>[0-9]+)?)?', re.IGNORECASE)
+#: Each pre-release spelling's place: alpha, beta, then release candidate.
+PRE = {'a': 0, 'alpha': 0, 'b': 1, 'beta': 1, 'c': 2, 'pre': 2, 'preview': 2, 'rc': 2}
+#: A version's key in :pep:`440`'s order: its epoch, release, pre-, post- and dev part.
+Key = tuple[int, tuple[int, ...], tuple[float, ...], float, float]
 
 
 def exit_status(code: int) -> int:
@@ -133,6 +155,32 @@ def names(tag: str, commit: str, *, untagged: bool = False) -> bool:
     return False
 
 
+def order(version: str) -> tuple[Key, bool] | None:
+    """``version``'s key in :pep:`440`'s order, and whether it is a final release, with no pre-, post- or dev part;
+    :data:`None` where it is no :data:`PUBLIC` version.
+
+    Keys sort as :mod:`packaging`'s versions do: the release's trailing zeros dropped, a dev release of no pre- or
+    post-release before every pre-release, no pre-release after every one, no post-release before any, and no dev
+    release after any.
+
+    """
+    match = PUBLIC.fullmatch(version.strip())
+    if match is None:
+        return None
+    release = [int(part) for part in match['release'].split('.')]
+    while release and not release[-1]:
+        release.pop()
+    post = int(match['post_n'] or match['post_l_n'] or 0) if match['post_n'] or match['post'] else None
+    dev = int(match['dev_n'] or 0) if match['dev'] else None
+    if match['pre']:
+        pre: tuple[float, ...] = (PRE[match['pre'].lower()], int(match['pre_n'] or 0))
+    else:
+        pre = (-math.inf if post is None and dev is not None else math.inf,)
+    key = (int(match['epoch'] or 0), tuple(release), pre, -math.inf if post is None else post,
+           math.inf if dev is None else dev)
+    return key, not match['pre'] and post is None and dev is None
+
+
 def check() -> int:
     """Require each of ``$LOREM_TAGS`` to name the run's commit, or on an event of :data:`UNTAGGED` be missing, and
     on a ``workflow_run`` with ``$LOREM_SKIP_TAGGED`` pass where one exists, at any commit (:func:`released`); the
@@ -197,14 +245,48 @@ def conda() -> int:
     return 0
 
 
+def previous() -> int:
+    """Write ``LOREM_PREVIOUS_TAG``, the newest final release's ``v*`` tag on ``origin`` below ``$LOREM_VERSION``, or
+    ``''`` where none is; the exit status."""
+    version = os.environ['LOREM_VERSION']
+    this = order(version)
+    if this is None:
+        _actions.annotate('error', f'{version} is no public version as PEP 440 spells one, so the release notes have '
+                                   'no base and this run releases nothing.',
+                          title=f'{version} is no release version', escape=False)
+        return 1
+    status, listed = git('ls-remote', '--tags', '--refs', 'origin', 'v*', capture=True)
+    if status:
+        _actions.annotate('error', f'git ls-remote could not read the v* tags on origin, status {status}, so the base '
+                                   'of the release notes is unknown and this run releases nothing. Re-run this job '
+                                   'once origin answers.', title='The release tags could not be read', escape=False)
+        return status
+    found = []
+    for line in listed.splitlines():
+        # A pattern matches a ref's tail, refs/tags/x/<ref> too, so only a tag v<version> counts.
+        tag = line.partition('\t')[2].removeprefix('refs/tags/')
+        tagged = order(tag[1:]) if tag.startswith('v') else None
+        if tagged and tagged[1] and tagged[0] < this[0]:
+            found.append((tagged[0], tag))
+    tag = max(found)[1] if found else ''
+    _actions.set_output('LOREM_PREVIOUS_TAG', tag)
+    if tag:
+        print(f'v{version} -> notes since {tag}', flush=True)
+    else:
+        _actions.annotate('notice', f'No v* tag on origin is a final release below {version}, so GitHub picks the '
+                                    'base of the release notes.', title='No previous final release', escape=False)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the subcommand ``argv`` names; the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
-    parser.add_argument('command', choices=('check', 'conda'),
+    parser.add_argument('command', choices=('check', 'conda', 'previous'),
                         help="check: each $LOREM_TAGS names the run's commit, or on a dispatch or a workflow_run "
-                             'is missing; conda: tag it conda-<version>+0')
+                             'is missing; conda: tag it conda-<version>+0; previous: output the newest final '
+                             'release tag below $LOREM_VERSION, the base of the release notes')
     args = parser.parse_args(argv)
-    return check() if args.command == 'check' else conda()
+    return {'check': check, 'conda': conda, 'previous': previous}[args.command]()
 
 
 if __name__ == '__main__':

@@ -2,7 +2,9 @@
 """The :file:`util/release_*.py` scripts (#138), run as Create Release's steps run them.
 
 * :class:`TestReleaseTags` runs each command of ``release_tags.py`` in a clone of a scratch bare repository,
-  standing in for ``origin``, ``check`` on a dispatch and a ``workflow_run`` too.
+  standing in for ``origin``, ``check`` on a dispatch and a ``workflow_run`` too, and ``previous`` over the real
+  repository's tags.
+* :class:`TestTheVersionOrder` holds ``release_tags.py``'s :pep:`440` order to :mod:`packaging`'s.
 * :class:`TestReleaseUpload` runs ``release_upload.py`` against a stand-in ``gh``, and its ``--jq`` filter with
   ``jq`` over a release's assets.
 * :class:`TestReleaseConda` reads stand-in Anaconda replies, retried through a stand-in opener as
@@ -42,6 +44,11 @@ import zipfile
 from unittest import mock
 
 from tests.project import test_ci_release as workflows
+
+try:
+    from packaging.version import Version
+except ImportError:  # the test legs install nothing
+    Version = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 UTIL = os.path.join(ROOT, 'util')
@@ -188,6 +195,17 @@ FIRST = dict(RUN, LOREM_SKIP_TAGGED='true')
 ELSEWHERE = ("::error title={tag} is not this run's commit::{tag} resolves to '{tagged}', not {run}, the commit this "
              "run was created for. Every file of a release comes from its tag's commit, so this run publishes nothing "
              'under it; release from the run that tag started.')
+
+
+#: ``origin``'s ``v*`` tags when v2.0.0rc1 was released, which the base of its notes is chosen from (#241).
+RELEASED = ('v0.1.0', 'v0.1.2', 'v1.0.0', 'v1.0.3.post1', 'v1.1.0', 'v1.1.1', 'v1.1.2', 'v1.2.0', 'v1.3.0',
+            'v1.3.0.post1', 'v1.3.0.post2', 'v1.3.0.post3', 'v1.3.0rc1', 'v1.4.0', 'v1.4.0a1', 'v2.0.0rc1')
+#: The base of each version's notes over :data:`RELEASED`: the newest final release below it, or none.
+BASES = {'2.0.0rc1': 'v1.4.0', '2.0.0rc2': 'v1.4.0', '2.0.0': 'v1.4.0', '2.0.0.post1': 'v1.4.0', '1.4.1': 'v1.4.0',
+         '1.4.0a1': 'v1.3.0', '1.4.0': 'v1.3.0', '1.3.0.post4': 'v1.3.0', '0.1.0': '', '0.0.1': ''}
+#: release_tags.py's ``::notice`` where no final release is below ``{version}``.
+UNBASED = ('::notice title=No previous final release::No v* tag on origin is a final release below {version}, so '
+           'GitHub picks the base of the release notes.')
 
 
 @unittest.skipIf(shutil.which('git') is None, 'git not found on PATH')
@@ -464,6 +482,85 @@ class TestReleaseTags(Scratch):
                 after = self.remote_refs()
                 self.assertEqual({ref: after[ref] for ref in before}, before)
                 self.assertEqual(set(after) - set(before), set() if hidden else {'refs/tags/conda-1.0.0+0'})
+
+    def test_previous_is_the_newest_final_release_below_the_version(self):
+        """Over ``origin``'s real tags, a pre-, post- or final release's notes start from the newest final release
+        below it, and the oldest version's from none, which leaves the base to GitHub (#241)."""
+        for tag in RELEASED:
+            self.tag_origin(tag, self.first)
+        for version, base in BASES.items():
+            with self.subTest(version=version):
+                remove(self.output)
+                result = self.tags('previous', LOREM_VERSION=version)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(outputs(self.output), {'LOREM_PREVIOUS_TAG': base})
+                self.assertEqual(result.stdout.splitlines(), ['v{} -> notes since {}'.format(version, base) if base
+                                                              else UNBASED.format(version=version)])
+
+    def test_previous_reads_only_a_v_tag_naming_a_version(self):
+        """A tag whose name merely ends in one, or holds none, is another tag, and a dev release is no final one. A
+        post-release's notes start from its own final release, tagged annotated or not (#241)."""
+        self.tag_origin('v1.0.0', self.first)
+        self.git('tag', 'v1.1.0', self.first, cwd=self.origin)
+        for tag in ('x/v1.11.0', 'v1.11/1.0', 'vnext', 'v1.11.0.dev1', 'v1.9.0', 'v1.10.0'):
+            self.tag_origin(tag, self.first)
+        for version, base in (('2.0.0', 'v1.10.0'), ('1.1.0.post1', 'v1.1.0'), ('1.1.0', 'v1.0.0')):
+            with self.subTest(version=version):
+                remove(self.output)
+                result = self.tags('previous', LOREM_VERSION=version)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(outputs(self.output), {'LOREM_PREVIOUS_TAG': base})
+
+    def test_previous_fails_where_origin_or_the_version_cannot_be_read(self):
+        """A base it cannot read is never taken for none, which would leave GitHub's wrong one (#241)."""
+        self.tag_origin('v1.0.0', self.first)
+        result = self.tags('previous', LOREM_VERSION='next')
+        self.assertEqual((result.returncode, result.stdout.splitlines()), (1, [
+            '::error title=next is no release version::next is no public version as PEP 440 spells one, so the '
+            'release notes have no base and this run releases nothing.']))
+        self.assertFalse(os.path.exists(self.output))
+        self.git('remote', 'set-url', 'origin', os.path.join(self.root, 'gone.git'))
+        result = self.tags('previous', LOREM_VERSION='1.0.1')
+        self.assertEqual((result.returncode, result.stdout.splitlines()), (128, [
+            '::error title=The release tags could not be read::git ls-remote could not read the v* tags on origin, '
+            'status 128, so the base of the release notes is unknown and this run releases nothing. Re-run this '
+            'job once origin answers.']), result.stderr)
+        self.assertFalse(os.path.exists(self.output))
+
+
+@unittest.skipIf(Version is None, 'comparing with packaging needs packaging')
+class TestTheVersionOrder(unittest.TestCase):
+    """``release_tags.order`` sorts versions and finds the final releases as :mod:`packaging` does, which
+    ``github``'s ``python3`` lacks (#241)."""
+
+    #: Release segments, normalised or not, and with an epoch.
+    RELEASES = ('0', '0.1', '1', '1.0', '1.0.0', '1.0.1', '1.4.0', '2.0.0', '2.0.0.0', '10.0', '1!0.1', '1!1.0')
+    #: What may follow one, in each spelling :pep:`440` reads.
+    SUFFIXES = ('', 'a1', 'a', 'a0', 'alpha2', 'b1', 'beta1', 'c1', 'rc1', 'RC2', 'pre1', 'preview1', '-rc.3', '_b_2',
+                '.post1', '.post', '.post0', 'post2', '-1', '_post_3', '.rev1', 'r1', '.dev1', '.dev', 'dev2',
+                '-dev_3', 'rc1.post1', 'rc1.dev1', 'a1.post1.dev2', '.post1.dev1')
+
+    def test_the_order_and_the_final_releases_are_packagings(self):
+        order = script('release_tags').order
+        versions = [release + suffix for release in self.RELEASES for suffix in self.SUFFIXES]
+        versions += [tag[1:] for tag in RELEASED]
+        parsed, keys = {}, {}
+        for version in versions:
+            with self.subTest(version=version):
+                parsed[version] = Version(version)
+                found = order(version)
+                self.assertIsNotNone(found)
+                keys[version] = found[0]
+                self.assertEqual(found[1], not (parsed[version].is_prerelease or parsed[version].is_postrelease))
+        self.assertEqual([(one, other) for one in versions for other in versions
+                          if (keys[one] < keys[other]) != (parsed[one] < parsed[other])], [])
+
+    def test_a_local_or_malformed_version_is_none(self):
+        """A local version packaging reads, which no upload may carry, and strings no version spells."""
+        order = script('release_tags').order
+        for version in ('1.0+local', 'next', '', '1.0-', '1..0', '1.0a1a2', '1.0.dev1.post1'):
+            with self.subTest(version=version):
+                self.assertIsNone(order(version))
 
 
 #: What ``release view`` writes for a release holding the source distribution and a partial upload, as
