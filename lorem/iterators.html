@@ -418,7 +418,9 @@ stopped after them.</p>
 </div>
 <div class="versionchanged">
 <p><span class="versionmodified changed">Changed in version 1.2.0: </span>Takes <code class="docutils literal notranslate"><span class="pre">pool</span></code>, as its first parameter, and shuffles its <code class="docutils literal notranslate"><span class="pre">count</span></code> sentences
-again on each pass after the first.</p>
+again on each pass after the first. Draws its words from <code class="docutils literal notranslate"><span class="pre">count</span></code> copies of
+<code class="docutils literal notranslate"><span class="pre">pool</span></code>, where it drew them from <code class="docutils literal notranslate"><span class="pre">count</span></code> times as many copies as a
+<code class="docutils literal notranslate"><span class="pre">word_range</span></code> draw, so a sentence with the defaults no longer repeats a word.</p>
 </div>
 <div class="versionchanged">
 <p><span class="versionmodified changed">Changed in version 1.3.0: </span>Takes <code class="docutils literal notranslate"><span class="pre">pool</span></code> as a keyword-only parameter, after the others.</p>
