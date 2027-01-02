@@ -282,6 +282,17 @@ jobs:
             echo "::warning title=Changelog entry is undated::The entry for ${LOREM_VERSION} still reads 'unreleased'. Date docs/source/changelog/${LOREM_VERSION}.rst, regenerate CHANGELOG.md, and edit the release body to match."
           fi
 
+      # The base of GitHub's generated notes: the newest final release below
+      # this version, as the changelog folds each pre- and post-release into
+      # the page of the final release after it (#241). Read from `origin`, the
+      # checkout being shallow; a failed read fails the job before "Create
+      # Release".
+      - name: Find the previous final release
+        id: previous_tag
+        env:
+          LOREM_VERSION: ${{ needs.version_check.outputs.LOREM_VERSION }}
+        run: python3 util/release_tags.py previous
+
       # The App's release fires `release`, which Project Status on Release
       # listens for and which GITHUB_TOKEN's would not, and its Workflows
       # permission covers GitHub's workflow-file rule for Create a release.
@@ -297,8 +308,8 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      # An empty `body_path` is skipped, and the action joins the body and the
-      # generated notes, the entry first.
+      # An empty `body_path` or `previous_tag` is skipped, and the action joins
+      # the body and the generated notes, the entry first.
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
@@ -307,6 +318,7 @@ jobs:
           generate_release_notes: true
           name: python-lorem v${{ needs.version_check.outputs.LOREM_VERSION }}
           prerelease: ${{ needs.version_check.outputs.LOREM_PRERELEASE }}
+          previous_tag: ${{ steps.previous_tag.outputs.LOREM_PREVIOUS_TAG }}
           tag_name: v${{ needs.version_check.outputs.LOREM_VERSION }}
           # For a dispatch or a `workflow_run` this creates a missing tag, at
           # the run's commit, not at whatever `main` is by approval. On a tag

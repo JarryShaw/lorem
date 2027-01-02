@@ -43,11 +43,12 @@ def _refuse_str(pool: Iterable[str]) -> None:
         raise TypeError('pool must be an iterable of words, not a str')
 
 
-def _check_range(name: str, value: Any) -> None:
-    """Raise :exc:`ValueError` for a pair of integers with a low bound below one.
+def _check_range(name: str, value: Any, least: int = 1) -> None:
+    """Raise :exc:`ValueError` for a pair of integers with a low bound below ``least``.
 
-    Such a ``word_range`` could draw an empty clause. Anything else goes to :func:`random.randint` as given, so a
-    range that raises there raises on the draw, and an iterator is not consumed (:issue:`206`).
+    Such a ``word_range`` could draw an empty clause, and a ``comma`` a negative count (:issue:`237`). Anything else
+    goes to :func:`random.randint` as given, so a range that raises there raises on the draw, and an iterator is not
+    consumed (:issue:`206`).
 
     """
     if not isinstance(value, Sequence):
@@ -56,5 +57,5 @@ def _check_range(name: str, value: Any) -> None:
         low, _ = map(operator.index, value)
     except (TypeError, ValueError):
         return
-    if low < 1:
-        raise ValueError(f"{name}'s low bound must be at least 1, not {low!r}")
+    if low < least:
+        raise ValueError(f"{name}'s low bound must be at least {least}, not {low!r}")

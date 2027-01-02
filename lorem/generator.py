@@ -143,7 +143,7 @@ class LoremGenerator:
         Args:
             comma: Random range for the number of commas in a sentence. The function will use
                 :func:`random.randint` to choose that number, and place that many commas, each before a
-                clause of its own.
+                clause of its own. Its low bound must be at least 0.
             word_range: Random range for number of words in each comma-separated clause of a sentence. The
                 function will use :func:`random.randint` to choose a random integer as the number of words. Its
                 low bound must be at least 1.
@@ -152,7 +152,8 @@ class LoremGenerator:
             Random sentence.
 
         Raises:
-            ValueError: If ``word_range``'s low bound is below 1, or the word pool is empty.
+            ValueError: If ``comma``'s low bound is below 0, ``word_range``'s low bound is below 1, or the word
+                pool is empty.
 
         .. versionchanged:: 1.4.0
 
@@ -164,14 +165,15 @@ class LoremGenerator:
            :exc:`TypeError`.
 
            Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
-           did not, and raises :exc:`ValueError` for a ``word_range`` whose low bound is below 1, where it
-           warned.
+           did not, and raises :exc:`ValueError` for a ``comma`` whose low bound is below 0, where a draw below 0
+           placed none, and for a ``word_range`` whose low bound is below 1, where it warned.
 
            Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
            :meth:`str.capitalize` gave ``Iphone``. The first word's :meth:`gen_word` call passes ``func`` as a
            function, where it passed ``'capitalize'``.
 
         """
+        _check_range('comma', comma, 0)
         _check_range('word_range', word_range)
         text = self.gen_word(func=_capitalise)
         for _ in range(random.randint(*word_range) - 1):  # nosec: B311 # filler text, not security
@@ -191,7 +193,7 @@ class LoremGenerator:
         Args:
             comma: Random range for the number of commas in a sentence. The function will use
                 :func:`random.randint` to choose that number, and place that many commas, each before a
-                clause of its own.
+                clause of its own. Its low bound must be at least 0.
             word_range: Random range for number of words in each comma-separated clause of a sentence. The
                 function will use :func:`random.randint` to choose a random integer as the number of words. Its
                 low bound must be at least 1.
@@ -203,8 +205,8 @@ class LoremGenerator:
             Random paragraph.
 
         Raises:
-            ValueError: If ``word_range``'s or ``sentence_range``'s low bound is below 1, or the word pool is
-                empty.
+            ValueError: If ``comma``'s low bound is below 0, ``word_range``'s or ``sentence_range``'s low bound
+                is below 1, or the word pool is empty.
 
         .. versionchanged:: 1.4.0
 
@@ -216,13 +218,15 @@ class LoremGenerator:
            position raises :exc:`TypeError`.
 
            Places exactly the number of commas ``comma`` draws, where each went in with even odds until one
-           did not, and raises :exc:`ValueError` for a ``word_range`` or ``sentence_range`` whose low bound is
-           below 1, where it warned.
+           did not, and raises :exc:`ValueError` for a ``comma`` whose low bound is below 0, where a draw below 0
+           placed none, and for a ``word_range`` or ``sentence_range`` whose low bound is below 1, where it
+           warned.
 
            Capitalises only the first letter of a sentence, so ``iPhone`` starts one as ``IPhone``, where
            :meth:`str.capitalize` gave ``Iphone``.
 
         """
+        _check_range('comma', comma, 0)
         _check_range('word_range', word_range)
         _check_range('sentence_range', sentence_range)
         text = self.gen_sentence(comma=comma, word_range=word_range)

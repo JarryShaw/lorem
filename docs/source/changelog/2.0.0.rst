@@ -79,6 +79,16 @@ Breaking Changes
   ``lorem._TEXT`` is removed; the default pool is now :data:`lorem.generator._TEXT`
   (:issue:`220`, :pr:`221`).
 
+* On Python 3.10 and later, the ``__annotations__`` and :func:`inspect.signature` of
+  lorem's functions and methods show their hints as strings, as
+  ``from __future__ import annotations`` (PEP 563) keeps them, and
+  :func:`typing.get_type_hints` returns the built-in and :mod:`collections.abc`
+  generics they name, such as ``tuple[int, int]`` and
+  ``collections.abc.Iterable[str]``, where 1.4.0 gave :mod:`typing`'s aliases, such as
+  ``typing.Tuple[int, int]``, which compare unequal to them. Before 3.10, :mod:`lorem`
+  resolves them at import into their :mod:`typing` equivalents, so both give what
+  1.4.0 gave (:issue:`204`, :pr:`213`, :issue:`226`, :pr:`227`).
+
 Added
 -----
 
@@ -90,19 +100,6 @@ Added
   :func:`~lorem.strings.get_paragraph`, each with a page of the API reference.
   :mod:`lorem` re-exports every public name, and a pickle naming one on :mod:`lorem`
   still loads (:issue:`220`, :pr:`221`).
-
-Changed
--------
-
-* On Python 3.10 and later, the ``__annotations__`` and :func:`inspect.signature` of
-  lorem's functions and methods show their hints as strings, as
-  ``from __future__ import annotations`` (PEP 563) keeps them, and
-  :func:`typing.get_type_hints` returns the built-in and :mod:`collections.abc`
-  generics they name, such as ``tuple[int, int]`` and
-  ``collections.abc.Iterable[str]``, where 1.4.0 gave :mod:`typing`'s aliases, such as
-  ``typing.Tuple[int, int]``, which compare unequal to them. Before 3.10, :mod:`lorem`
-  resolves them at import into their :mod:`typing` equivalents, so both give what
-  1.4.0 gave (:issue:`204`, :pr:`213`, :issue:`226`, :pr:`227`).
 
 Documentation
 -------------

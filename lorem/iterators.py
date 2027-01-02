@@ -127,7 +127,7 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         count: :obj:`None`, or an integer of one or more, which draws the same.
         comma: Random range for the number of commas in a sentence. The function will use
             :func:`random.randint` to choose that number, and place that many commas, each before a
-            clause of its own.
+            clause of its own. Its low bound must be at least 0.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
@@ -138,7 +138,8 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
-        ValueError: If ``count`` is below one, ``word_range``'s low bound is below 1, or ``pool`` holds no words.
+        ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s low bound is
+            below 1, or ``pool`` holds no words.
 
     .. versionadded:: 1.0.0
 
@@ -175,7 +176,8 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
        ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
        :obj:`None`, where an integer ``count`` repeated its sentences. Places exactly the number of commas
        ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
-       ``word_range`` whose low bound is below 1, where it warned.
+       ``comma`` whose low bound is below 0, where a draw below 0 placed none, and for a ``word_range`` whose low
+       bound is below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -185,6 +187,7 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     """
     if count is not None:
         count = _count(count, 1)
+    _check_range('comma', comma, 0)
     _check_range('word_range', word_range)
     _refuse_str(pool)
     sentences = _sentence(comma, word_range, pool)
@@ -225,7 +228,7 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         count: :obj:`None`, or an integer of one or more, which draws the same.
         comma: Random range for the number of commas in a sentence. The function will use
             :func:`random.randint` to choose that number, and place that many commas, each before a
-            clause of its own.
+            clause of its own. Its low bound must be at least 0.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
@@ -239,8 +242,8 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
-        ValueError: If ``count`` is below one, ``word_range``'s or ``sentence_range``'s low bound is below 1,
-            or ``pool`` holds no words.
+        ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s or
+            ``sentence_range``'s low bound is below 1, or ``pool`` holds no words.
 
     .. versionadded:: 1.0.0
 
@@ -276,7 +279,8 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
        ``count=None``'s seeded words change from the second pass even under one seed, and ``count`` defaults to
        :obj:`None`, where an integer ``count`` repeated its paragraphs. Places exactly the number of commas
        ``comma`` draws, where each went in with even odds until one did not, and raises :exc:`ValueError` for a
-       ``word_range`` or ``sentence_range`` whose low bound is below 1, where it warned.
+       ``comma`` whose low bound is below 0, where a draw below 0 placed none, and for a ``word_range`` or
+       ``sentence_range`` whose low bound is below 1, where it warned.
 
        Refuses a :obj:`str` ``pool`` with :exc:`TypeError`, where it drew the string's letters as words.
 
@@ -286,6 +290,7 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     """
     if count is not None:
         count = _count(count, 1)
+    _check_range('comma', comma, 0)
     _check_range('word_range', word_range)
     _check_range('sentence_range', sentence_range)
     _refuse_str(pool)

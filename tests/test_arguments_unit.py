@@ -15,7 +15,7 @@ import re
 import sys
 import unittest
 import warnings
-from typing import Iterator
+from typing import Callable, Iterator
 from unittest import mock
 
 import lorem
@@ -23,6 +23,12 @@ import lorem
 #: Every :mod:`lorem` generator function, and every ``get_*`` function.
 GENERATORS = (lorem.word, lorem.sentence, lorem.paragraph)
 GETTERS = (lorem.get_word, lorem.get_sentence, lorem.get_paragraph)
+
+#: The least low bound of each range, and ranges with a low bound below it (#206, #237).
+LEAST = {'comma': 0, 'word_range': 1, 'sentence_range': 1}
+BELOW_LEAST = {'comma': ((-1, 0), (-2, -1), (-1, 2), [-1, 1], (-1, -2)),
+               'word_range': ((0, 2), (-1, 3), [0, 1], (0, 0), (0, -1)),
+               'sentence_range': ((0, 2), (-1, 3), [0, 1], (0, 0), (0, -1))}
 
 
 def upper(a: int, b: int) -> int:
@@ -84,13 +90,35 @@ class TestComma(unittest.TestCase):
                          [])
         self.assertEqual({text.count(',') for text in sentences}, {0, 1, 2, 3})
 
+    def test_comma_from_zero(self) -> None:
+        """A ``comma`` whose low bound is 0 still draws through every callable taking one (#237)."""
+        random.seed(237)
+        generator = lorem.LoremGenerator(pool=['x'])
+        calls = (
+            ('sentence', lambda **kwargs: next(lorem.sentence(pool=['x'], **kwargs))),
+            ('paragraph', lambda **kwargs: next(lorem.paragraph(pool=['x'], sentence_range=(2, 2), **kwargs))),
+            ('get_sentence', lambda **kwargs: lorem.get_sentence(count=2, pool=['x'], **kwargs)),
+            ('get_paragraph', lambda **kwargs: lorem.get_paragraph(pool=['x'], sentence_range=(2, 2), **kwargs)),
+            ('gen_sentence', generator.gen_sentence),
+            ('gen_paragraph', functools.partial(generator.gen_paragraph, sentence_range=(2, 2))),
+        )
+        for name, call in calls:
+            for comma, most in (((0, 0), 0), ((0, 2), 2), ([0, 1], 1)):
+                with self.subTest(name=name, comma=comma):
+                    texts = [call(comma=comma, word_range=(1, 1)) for _ in range(50)]
+                    sentence = r'X(?:, x){{0,{}}}\.'.format(most)
+                    self.assertEqual([text for text in texts
+                                      if not re.fullmatch(r'{0}(?: {0})?'.format(sentence), text)], [])
+                    self.assertEqual(max(text.count(',') for text in texts) > 0, most > 0)
+
     def test_docstrings(self) -> None:
         for func in (lorem.sentence, lorem.paragraph, lorem.get_sentence, lorem.get_paragraph,
                      lorem.LoremGenerator.gen_sentence, lorem.LoremGenerator.gen_paragraph):
             with self.subTest(func=func.__qualname__):
                 doc = ' '.join(inspect.getdoc(func).split())
                 self.assertIn('comma: Random range for the number of commas in a sentence.', doc)
-                self.assertIn('and place that many commas, each before a clause of its own.', doc)
+                self.assertIn('and place that many commas, each before a clause of its own. Its low bound must be at '
+                              'least 0.', doc)
 
 
 class TestPool(unittest.TestCase):
@@ -204,65 +232,98 @@ class TestBadInput(unittest.TestCase):
             self.assertTrue(caught.exception.__suppress_context__)
 
     def test_range_below_one(self) -> None:
-        """A ``word_range`` or ``sentence_range`` whose low bound is below 1 is refused on the call (#206).
+        """A ``comma`` whose low bound is below 0, or a ``word_range`` or ``sentence_range`` below 1, is refused on the
+        call (#206, #237).
 
-        Each callable taking one raises before it draws, a ``get_*`` function whatever its count, and a paragraph's
-        ``word_range`` first, in parameter order.
+        Each callable taking one raises before it draws anything, a ``get_*`` function's tuple count included, or reads
+        its pool, and checks its ranges in parameter order.
 
         """
-        generator = lorem.LoremGenerator()
-        ranges = {'comma': (0, 2), 'word_range': (4, 8), 'sentence_range': (5, 10)}
+        def gen(method: str, **ranges: tuple[int, int]) -> Callable[..., str]:
+            """Call ``method`` of a fresh :class:`lorem.LoremGenerator` over ``pool``, ``ranges`` its defaults."""
+            def call(pool: Iterator[str], **kwargs: tuple[int, int]) -> str:
+                return getattr(lorem.LoremGenerator(pool=pool), method)(**{**ranges, **kwargs})
+            return call
+
+        sentence = ('comma', 'word_range')
+        paragraph = sentence + ('sentence_range',)
         calls = (
-            ('sentence', lorem.sentence, ('word_range',)),
-            ('paragraph', lorem.paragraph, ('word_range', 'sentence_range')),
-            ('get_sentence', lorem.get_sentence, ('word_range',)),
-            ('get_sentence', functools.partial(lorem.get_sentence, count=0), ('word_range',)),
-            ('get_paragraph', lorem.get_paragraph, ('word_range', 'sentence_range')),
-            ('get_paragraph', functools.partial(lorem.get_paragraph, count=0), ('word_range', 'sentence_range')),
-            ('gen_sentence', functools.partial(generator.gen_sentence, comma=(0, 2), word_range=(4, 8)),
-             ('word_range',)),
-            ('gen_paragraph', functools.partial(generator.gen_paragraph, **ranges), ('word_range', 'sentence_range')),
+            ('sentence', lorem.sentence, sentence),
+            ('paragraph', lorem.paragraph, paragraph),
+            ('get_sentence', lorem.get_sentence, sentence),
+            ('get_sentence', functools.partial(lorem.get_sentence, count=0), sentence),
+            ('get_sentence', functools.partial(lorem.get_sentence, count=(2, 3)), sentence),
+            ('get_paragraph', lorem.get_paragraph, paragraph),
+            ('get_paragraph', functools.partial(lorem.get_paragraph, count=0), paragraph),
+            ('get_paragraph', functools.partial(lorem.get_paragraph, count=(2, 3)), paragraph),
+            ('gen_sentence', gen('gen_sentence', comma=(0, 2), word_range=(4, 8)), sentence),
+            ('gen_paragraph', gen('gen_paragraph', comma=(0, 2), word_range=(4, 8), sentence_range=(5, 10)),
+             paragraph),
         )
         for name, func, params in calls:
             for param in params:
-                for value in ((0, 2), (-1, 3), [0, 1], (0, 0), (0, -1)):
+                for value in BELOW_LEAST[param]:
                     with self.subTest(name=name, param=param, value=value):
+                        pool = iter(['lorem', 'ipsum'])
                         state = random.getstate()
-                        with self.assertRaisesRegex(ValueError, r"^{}'s low bound must be at least 1, not {}$".format(
-                                param, value[0])):
-                            func(**{param: value})
+                        with self.assertRaisesRegex(ValueError, r"^{}'s low bound must be at least {}, not {}$".format(
+                                param, LEAST[param], value[0])):
+                            func(pool=pool, **{param: value})
                         self.assertEqual(random.getstate(), state)
-        for name, func in (('paragraph', lorem.paragraph), ('get_paragraph', lorem.get_paragraph),
-                           ('gen_paragraph', functools.partial(generator.gen_paragraph, comma=(0, 2)))):
-            with self.subTest(name=name, first='word_range'):
-                with self.assertRaisesRegex(ValueError, r"^word_range's"):
-                    func(word_range=(0, 1), sentence_range=(0, 1))
+                        self.assertEqual(list(pool), ['lorem', 'ipsum'])  # unread
+            for first, later in itertools.combinations(params, 2):
+                with self.subTest(name=name, first=first, later=later):
+                    with self.assertRaisesRegex(ValueError, r"^{}'s".format(first)):
+                        func(pool=iter(()), **{param: BELOW_LEAST[param][0] for param in (first, later)})
 
     def test_a_bad_count_raises_before_a_range(self) -> None:
-        """``count`` comes first in parameter order, so a bad one raises before a range whose low bound is below 1."""
+        """``count`` comes first in parameter order, so a bad one raises before a range whose low bound is too low."""
         for name, func, counts in (
                 ('sentence', lorem.sentence, ((0, ValueError), ('3', TypeError))),
                 ('paragraph', lorem.paragraph, ((0, ValueError), ('3', TypeError))),
                 ('get_sentence', lorem.get_sentence, ((-1, ValueError), ('3', TypeError))),
                 ('get_paragraph', lorem.get_paragraph, ((-1, ValueError), ('3', TypeError)))):
             for count, error in counts:
-                for param in ('word_range', 'sentence_range') if name.endswith('paragraph') else ('word_range',):
+                for param in ('comma', 'word_range') + (('sentence_range',) if name.endswith('paragraph') else ()):
                     with self.subTest(name=name, count=count, param=param):
                         with self.assertRaisesRegex(error, r'^count must be '):
-                            func(count=count, **{param: (0, 1)})
+                            func(count=count, **{param: BELOW_LEAST[param][0]})
+
+    def test_a_range_raises_before_a_getter_count(self) -> None:
+        """A ``get_*`` function draws a tuple ``count`` after its other checks, so a range whose low bound is too low
+        raises before a tuple that :func:`random.randint` refuses or that draws below zero (#237)."""
+        for name, func in (('get_sentence', lorem.get_sentence), ('get_paragraph', lorem.get_paragraph)):
+            for count in ((3, 1), (-3, -1)):
+                for param in ('comma', 'word_range') + (('sentence_range',) if name == 'get_paragraph' else ()):
+                    with self.subTest(name=name, count=count, param=param):
+                        with self.assertRaisesRegex(ValueError, rf"^{param}'s low bound must be at least "):
+                            func(count=count, **{param: BELOW_LEAST[param][0]})
+
+    def test_a_str_pool_draws_no_count(self) -> None:
+        """A ``get_*`` function refuses a :obj:`str` pool before it draws a tuple count, so it leaves
+        :mod:`random`'s state alone (#207, #237)."""
+        for func in GETTERS:
+            with self.subTest(func=func.__name__):
+                random.seed(1)
+                state = random.getstate()
+                with self.assertRaisesRegex(TypeError, r'^pool must be an iterable of words, not a str$'):
+                    func(count=(2, 3), pool='ab')
+                self.assertEqual(random.getstate(), state)
 
     def test_range_randint_draws_from(self) -> None:
         """A range that is no pair of integers goes to :func:`random.randint` as given, which raises on the draw."""
-        for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), (3, 1), [0]):
-            with self.subTest(value=value):
-                sentences = lorem.sentence(word_range=value)
-                with self.assertRaises((TypeError, ValueError)):
-                    next(sentences)
-                with self.assertRaises((TypeError, ValueError)):
-                    lorem.get_sentence(word_range=value)
-        bounds = iter((0, 2))
-        lorem.sentence(word_range=bounds)
-        self.assertEqual(list(bounds), [0, 2])  # unread
+        for param in ('comma', 'word_range'):
+            for value in (None, ('a', 'b'), ('0', '2'), (0, 1, 2), (3, 1), [0]):
+                with self.subTest(param=param, value=value):
+                    sentences = lorem.sentence(**{param: value})
+                    with self.assertRaises((TypeError, ValueError)):
+                        next(sentences)
+                    with self.assertRaises((TypeError, ValueError)):
+                        lorem.get_sentence(**{param: value})
+            with self.subTest(param=param, value='iterator'):
+                bounds = iter((-1, 2))
+                lorem.sentence(**{param: bounds})
+                self.assertEqual(list(bounds), [-1, 2])  # unread
 
     def test_accepted_input_unchanged(self) -> None:
         """Input 1.3.0.post3 accepted gives what it gave there."""
