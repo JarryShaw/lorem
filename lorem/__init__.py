@@ -89,4 +89,4 @@ __all__ = [
 _compat.resolve_annotations(_checks, _compat, generator, iterators, strings)
 
 # version string
-__version__ = '1.4.0'
+__version__ = '2.0.0rc1'
