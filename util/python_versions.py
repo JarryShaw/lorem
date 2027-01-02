@@ -15,9 +15,10 @@ output per name below to ``$GITHUB_OUTPUT``. So it is standard library only:
 ``test-latest``
     ``test``'s ``latest`` leg alone, for a test-only pull request.
 ``test-ktlo``
-    unit-tests.yml's ``test-ktlo``: each KTLO version, CPython's then PyPy's, as
-    a leg carrying ``ktlo: true``, with ``os`` where it needs an older image than
-    ``ubuntu-latest`` and ``container`` where it runs in an image of its own.
+    unit-tests.yml's ``test-ktlo``, and create-release.yml's ``pypi-ktlo``: each
+    KTLO version, CPython's then PyPy's, as a leg carrying ``ktlo: true``, with
+    ``os`` where it needs an older image than ``ubuntu-latest`` and ``container``
+    where it runs in an image of its own.
 ``compatibility``
     python-compatibility.yml's ``compatibility``: CPython's supported tier as the
     axis, each CPython KTLO version added by ``include`` as ``test-ktlo`` spells it.
@@ -60,7 +61,7 @@ FILE = ROOT / '.github' / 'python-versions.toml'
 
 #: Each implementation, and how setup-python's ``python-version`` spells its versions.
 SPELLING = {'cpython': re.compile(r'3\.(\d+)'), 'pypy': re.compile(r'pypy3\.(\d+)')}
-#: CI's tiers: ``supported`` blocks, ``ktlo`` never does (#132); lorem itself supports 3.5 and later.
+#: CI's tiers: ``supported`` blocks, ``ktlo`` never does (#132); lorem itself requires 3.7 (#226).
 TIERS = ('supported', 'ktlo')
 #: The images a KTLO version may name as its ``runner``.
 RUNNER = re.compile(r'ubuntu-\d{2}\.04')

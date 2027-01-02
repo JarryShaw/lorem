@@ -17,7 +17,9 @@ House Conventions
      reference, rather than any code at all;
    * :ref:`test-coverage` -- what the test suite has to prove;
    * :ref:`public-signatures` -- how a public function or class of :mod:`lorem`
-     takes its arguments.
+     takes its arguments;
+   * :ref:`package-layout` -- which modules of :mod:`lorem` are public, and what
+     :file:`lorem/__init__.py` holds.
 
    **A ruling that stays in its thread is a ruling that gets rediscovered.** So a
    question answered in a way the code cannot express on its own -- a
@@ -31,3 +33,4 @@ House Conventions
    documentation
    test-coverage
    public-signatures
+   package-layout

@@ -11,8 +11,9 @@ or from a word pool of your own.
 
 .. important::
 
-   lorem supports **Python 3.5** or later. CI blocks on the Pythons that are not
-   end-of-life and runs the older ones as non-blocking legs (:ref:`process`).
+   lorem supports **Python 3.7** or later. CI blocks on the Pythons that are not
+   end-of-life and runs the older ones as non-blocking legs (:ref:`process`). A
+   source build needs Python 3.10 or later, so 3.7 to 3.9 install the wheel.
 
 .. .. contents::
 ..    :depth: 2
@@ -23,7 +24,7 @@ or from a word pool of your own.
    :caption: API Reference
    :hidden:
 
-   lorem
+   lorem/index
 
 .. toctree::
    :maxdepth: 1
@@ -70,14 +71,14 @@ joins a number of them into one string:
      - Generator
      - String
    * - words
-     - :func:`~lorem.word`
-     - :func:`~lorem.get_word`
+     - :func:`~lorem.iterators.word`
+     - :func:`~lorem.strings.get_word`
    * - sentences
-     - :func:`~lorem.sentence`
-     - :func:`~lorem.get_sentence`
+     - :func:`~lorem.iterators.sentence`
+     - :func:`~lorem.strings.get_sentence`
    * - paragraphs
-     - :func:`~lorem.paragraph`
-     - :func:`~lorem.get_paragraph`
+     - :func:`~lorem.iterators.paragraph`
+     - :func:`~lorem.strings.get_paragraph`
 
 .. code-block:: python
 
@@ -86,10 +87,10 @@ joins a number of them into one string:
 
    lorem.get_sentence(count=2)                            # two sentences, joined by a space
    lorem.get_word(count=(3, 5), func='upper')             # three to five upper-cased words
-   list(itertools.islice(lorem.paragraph(), 3))           # one paragraph, three times over
+   list(itertools.islice(lorem.paragraph(), 3))           # three paragraphs, each drawn afresh
    lorem.get_word(count=4, pool=['spam', 'ham', 'eggs'])  # words of your own
 
-How the functions build on each other is drawn on :doc:`lorem`.
+How the functions build on each other is drawn on :doc:`lorem/index`.
 
 Installation
 ============
@@ -114,6 +115,13 @@ From conda:
 .. code-block:: shell
 
    conda install -c jarryshaw lorem
+
+On a Python older than 3.7, pin the 1.x line, whose 1.4.x releases get security
+fixes only:
+
+.. code-block:: shell
+
+   pip install "python-lorem<2"
 
 .. _extras:
 

@@ -8,6 +8,8 @@ them on a docs-only diff, which skips ``test``; ``ALL``, so each leg off ``lates
 
 """
 
+from __future__ import annotations
+
 #: Test tier (#172): runs the README's examples with lorem, on every Python it supports.
 __tier__ = 'ALL'
 
@@ -18,6 +20,7 @@ import unittest
 from unittest import mock
 
 import lorem
+import lorem.generator
 
 #: The README, which the sdist ships.
 README = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'README.md')
@@ -45,7 +48,7 @@ class TestReadmeExamples(unittest.TestCase):
                     self.assertEqual(len(SENTENCE.findall(stdout.getvalue())), len(SENTENCE.findall(shown)))
                     for text in (stdout.getvalue(), shown):
                         self.assertEqual(SENTENCE.sub('', text).strip(), '')
-                        self.assertLessEqual(set(re.findall(r'[a-z]+', text.lower())), set(lorem._TEXT))
+                        self.assertLessEqual(set(re.findall(r'[a-z]+', text.lower())), set(lorem.generator._TEXT))
 
 
 if __name__ == '__main__':

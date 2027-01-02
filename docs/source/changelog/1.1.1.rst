@@ -5,6 +5,7 @@
 
 A typing fix. The package behaves as 1.1.0 does.
 
-* **Fixed** -- The ``count`` of :func:`~lorem.get_word`, :func:`~lorem.get_sentence`
-  and :func:`~lorem.get_paragraph` is annotated as a number or a range, which each
-  already took, where it was annotated as a number alone.
+* **Fixed** -- The ``count`` of :func:`~lorem.strings.get_word`,
+  :func:`~lorem.strings.get_sentence` and :func:`~lorem.strings.get_paragraph` is
+  annotated as a number or a range, which each already took, where it was annotated as
+  a number alone.

@@ -7,11 +7,12 @@ its commit, and the release credentials reach only the jobs naming their environ
   GitHub's implicit ``success()`` holds each until all three have succeeded, and ``github`` asks for its approval
   only once the gate and the dry run have (#203). A ``.devN`` version, the release App's push of the tag
   ``github`` created, and a ``workflow_run`` whose version is tagged already skip the gate, the dry run and
-  ``github``, and so everything after them.
+  ``github``, and so every job after them but ``release_status``.
 * :class:`TestTheWorkflowRun`: a ``workflow_run`` of Unit Tests goes ahead only for a green push run of ``main``
   that tested ``github.sha``; any other skips every job, ``release_status`` included.
-* :class:`TestOneCommit`: every job checks out ``github.sha``, and each publisher checks that the tags it publishes
-  under name it before it publishes; off a tag push ``github`` creates the tag at the run's commit.
+* :class:`TestOneCommit`: every checkout takes ``github.sha``, and each publisher checks that the tags it publishes
+  under name it before it publishes; on a dispatch or a ``workflow_run``, ``github`` creates a missing tag at the
+  run's commit.
 * :class:`TestWhatItShips`: one ``py3-none-any`` wheel and the source distribution, built once on ``latest``, and
   one ``noarch`` conda package, built once, installed on each platform before ``conda`` uploads it.
 * :class:`TestRetired`: no step pushes a branch, force-pushes or deletes a tag or a release, and nothing reads the
@@ -421,7 +422,8 @@ TARGET = "${{ (github.event_name == 'workflow_dispatch' || github.event_name == 
 UNTAGGED_EVENTS = "${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}"
 #: Each job's ``needs``: what it reads, and for a publisher the gate and the approval, which waits for the conda dry
 #: run too. ``conda-build`` and ``conda`` check the ``conda-<version>+0`` that ``tag`` pushes; ``conda`` publishes
-#: the package ``conda-build`` built once every ``conda-test`` leg installed it.
+#: the package ``conda-build`` built once every ``conda-test`` leg installed it; ``pypi-ktlo`` installs the wheel
+#: ``pypi`` built, and no job needs it.
 NEEDS = {
     'python-versions': set(),
     'version_check': {'python-versions'},
@@ -430,6 +432,7 @@ NEEDS = {
     'github': {'conda-dry-run', 'unit-tests', 'version_check'},
     'tag': {'github', 'unit-tests', 'version_check'},
     'pypi': {'github', 'python-versions', 'unit-tests', 'version_check'},
+    'pypi-ktlo': {'pypi', 'python-versions', 'version_check'},
     'conda-build': {'github', 'python-versions', 'tag', 'unit-tests', 'version_check'},
     'conda-test': {'conda-build', 'python-versions', 'version_check'},
     'conda': {'conda-build', 'conda-test', 'github', 'tag', 'unit-tests', 'version_check'},
@@ -437,6 +440,8 @@ NEEDS = {
                        'conda-test', 'conda'},
 }
 REPORTED = ('version_check', 'unit-tests', 'conda-dry-run') + tuple(PUBLISHERS) + ('conda-build', 'conda-test')
+#: The KTLO jobs (#225), which continue on error, as each of their steps does, and which no job needs.
+KTLO_JOBS = ('pypi-ktlo',)
 #: The jobs sharing the gate's ``if:``: the gate, the conda dry run and ``github``.
 GATED_JOBS = ('unit-tests', 'conda-dry-run', 'github')
 GATE_IF = ("${{ needs.version_check.outputs.LOREM_DEV_RELEASE != 'true' && "
@@ -774,6 +779,18 @@ class TestWhatItShips(unittest.TestCase):
         self.assertEqual(set(upload['with']), {'token', 'channel', 'packages', 'labels'})
         self.assertEqual(upload['with']['channel'], 'jarryshaw')
 
+    def test_the_ktlo_legs_install_and_import_the_wheel_pypi_built(self):
+        """#225: ``pypi`` uploads its wheel for ``pypi-ktlo``, which installs that file alone, then imports it."""
+        spec = jobs()
+        self.assertEqual(step(spec['pypi'], 'Upload the wheel for the KTLO legs')['with']['path'], 'dist/*.whl')
+        found = {each.get('id'): each for each in spec['pypi-ktlo']['steps']}
+        ids = [each.get('id') for each in spec['pypi-ktlo']['steps']]
+        self.assertEqual(ids[ids.index('install') + 1], 'verify')
+        self.assertEqual(found['install']['run'],
+                         'python -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheel/*.whl')
+        self.assertEqual(found['verify']['if'], "${{ steps.install.outcome == 'success' }}")
+        self.assertEqual(found['verify']['env'], {'LOREM_VERSION': '${{ needs.version_check.outputs.LOREM_VERSION }}'})
+
     def test_the_recipe_is_the_one_built(self):
         """The recipe reads the variables the build sets, so the build passes no ``--python``."""
         env = step(jobs()['conda-build'], 'Build the conda package')['env']
@@ -828,14 +845,24 @@ class TestHardening(unittest.TestCase):
             with self.subTest(line=line.strip()):
                 self.assertRegex(line, PINNED)
 
-    def test_only_the_retries_and_testpypi_continue_on_error(self):
-        """Each first checkout attempt, which its retry backs, and the TestPyPI upload and its check, a secondary
-        target: no gate, check or publisher may fail and let its job pass."""
-        found = [(job_id, each.get('name', each.get('id'))) for job_id, job in jobs().items()
+    def test_only_the_retries_testpypi_and_the_ktlo_legs_continue_on_error(self):
+        """Each first checkout attempt, which its retry backs, the TestPyPI upload and its check, a secondary
+        target, and the KTLO legs (#225), their wheel's upload and each step of :data:`KTLO_JOBS`: no gate, check
+        or publisher may fail and let its job pass."""
+        spec = jobs()
+        found = [(job_id, each.get('name', each.get('id'))) for job_id, job in spec.items() if job_id not in KTLO_JOBS
                  for each in job.get('steps', []) if 'continue-on-error' in each]
         self.assertEqual(found, [('python-versions', 'checkout'), ('pypi', 'Publish package to TestPyPI'),
-                                 ('pypi', 'Check TestPyPI lists the files'), ('release_status', 'Checkout code')])
-        self.assertEqual([job_id for job_id, job in jobs().items() if 'continue-on-error' in job], [])
+                                 ('pypi', 'Check TestPyPI lists the files'),
+                                 ('pypi', 'Upload the wheel for the KTLO legs'), ('conda-test', 'checkout'),
+                                 ('release_status', 'Checkout code')])
+        self.assertEqual([job_id for job_id, job in spec.items() if 'continue-on-error' in job], list(KTLO_JOBS))
+        for job_id in KTLO_JOBS:
+            with self.subTest(job=job_id):
+                self.assertIs(spec[job_id]['continue-on-error'], True)
+                self.assertEqual([each.get('continue-on-error') for each in spec[job_id]['steps']],
+                                 [True] * len(spec[job_id]['steps']))
+                self.assertFalse([other for other, job in spec.items() if job_id in needs(job)])
 
     def test_no_job_holds_more_than_it_declares(self):
         spec = load(NAME)
@@ -1008,9 +1035,9 @@ class TestTheSteps(unittest.TestCase):
                 self.assertIn('vars.RELEASE_APP_CLIENT_ID is unset: ' + setup, self.explain(outcome))
         self.assertNotIn(setup, self.explain('success'))
 
-    def test_a_refused_release_off_a_tag_push_names_the_tag_ruleset(self):
-        ruleset = ('Off a tag push this creates v1.4.0 too, so a refusal citing repository rules is the release tags '
-                   'ruleset, which needs the release App as a bypass actor.')
+    def test_a_refused_release_on_a_dispatch_or_a_workflow_run_names_the_tag_ruleset(self):
+        ruleset = ('A dispatch or a workflow_run creates a missing v1.4.0 tag too, so a refusal citing repository '
+                   'rules is the release tags ruleset, which needs the release App as a bypass actor.')
         for outcome in ('success', 'skipped'):
             for event in ('workflow_dispatch', 'workflow_run'):
                 with self.subTest(outcome=outcome, event=event):
@@ -1032,6 +1059,21 @@ class TestTheSteps(unittest.TestCase):
         result = self.run_step('conda-test', 'Test the conda package', LOREM_VERSION='1.4.0', CONDA_STATUS='3', **env)
         self.assertEqual((result.returncode, result.stdout), (3, ''))
 
+    def test_the_ktlo_import_checks_the_wheel_and_its_version(self):
+        """``pypi-ktlo`` fails a leg that imports the checkout's copy, or a version other than the one released."""
+        package = self.write('site/lorem/__init__.py', "__version__ = '1.4.0'\n")
+        env = {'PYTHONPATH': os.path.join(self.root, 'site'), 'RUNNER_TEMP': self.root,
+               'GITHUB_WORKSPACE': os.path.join(self.root, 'checkout')}
+        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.0', **env)
+        self.assertEqual((result.returncode, result.stdout), (0, 'lorem 1.4.0 from {}\n'.format(package)),
+                         result.stderr)
+        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.1', **env)
+        self.assertEqual((result.returncode, result.stderr), (1, 'lorem 1.4.0 is installed, not 1.4.1\n'))
+        env['GITHUB_WORKSPACE'] = os.path.join(self.root, 'site')
+        result = self.run_step('pypi-ktlo', 'Import the wheel', LOREM_VERSION='1.4.0', **env)
+        self.assertEqual((result.returncode, result.stderr),
+                         (1, 'lorem was imported from the checkout, not the wheel\n'))
+
     def test_the_distributions_are_one_py3_wheel_and_the_sdist(self):
         wheel, sdist = 'python_lorem-1.4.0-py3-none-any.whl', 'python_lorem-1.4.0.tar.gz'
         for files, passes in (((wheel, sdist), True), ((sdist,), False), ((wheel,), False), ((), False),
@@ -1048,7 +1090,6 @@ class TestTheSteps(unittest.TestCase):
                 self.assertEqual(result.returncode, 0 if passes else 1, result.stdout + result.stderr)
                 self.assertEqual('::error title=Unexpected distributions::' in result.stdout, not passes)
 
-    @unittest.skipIf(sys.version_info < (3, 8), 'the release scripts need Python 3.8')
     def test_each_script_step_names_a_command_its_script_takes(self):
         found = set()
         for name in (NAME, 'conda-dry-run.yml'):

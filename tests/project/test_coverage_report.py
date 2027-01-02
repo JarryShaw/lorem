@@ -10,9 +10,10 @@ of :file:`.github/workflows/coverage-comment.yml`. So the writer and the rendere
 are held to one shape, and the renderer is shown to refuse an artifact that strays
 from it. On a re-run, each reads the latest attempt's artifact.
 
-The tests that measure need coverage, which only the coverage leg installs, so
-they skip elsewhere. The renderer and the workflow tests skip without PyYAML,
-and in the source distribution, which ships no :file:`.github/`.
+The tests that measure need coverage, which the coverage leg, ``project-tests``
+and ``gate`` install, so they skip elsewhere. The renderer and the workflow
+tests skip without PyYAML, which the coverage leg does not install, and in the
+source distribution, which ships no :file:`.github/`.
 
 """
 
@@ -56,9 +57,10 @@ SHA = '0123456789abcdef' * 2 + '01234567'
 
 
 def needs_coverage() -> None:
-    """Skip the caller where coverage, which only the coverage leg installs, is not installed."""
+    """Skip the caller where coverage, which the coverage leg, ``project-tests`` and ``gate`` install, is not
+    installed."""
     if importlib.util.find_spec('coverage') is None:
-        raise unittest.SkipTest('coverage, which only the coverage leg installs, is not installed')
+        raise unittest.SkipTest('coverage, which the coverage leg, project-tests and gate install, is not installed')
 
 
 def renderer() -> str:

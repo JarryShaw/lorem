@@ -1,0 +1,103 @@
+# -*- coding: utf-8 -*-
+"""#220: :mod:`lorem.generator`'s API page documents ``_TEXT`` and ``LoremGenerator`` as :file:`lorem/generator.py`
+defines them.
+
+* :class:`TestTheSource` -- :file:`lorem/generator.py` binds ``_TEXT`` with an assignment under a ``#:`` comment,
+  which Sphinx reads as its description, where it reads none for an import.
+* :class:`TestTheBuild` -- a scratch Sphinx project holding :file:`docs/source/lorem/generator.rst`'s module
+  directive and its ``_TEXT`` and ``LoremGenerator`` entries, with :file:`docs/source/conf.py`'s autodoc options,
+  shows ``_TEXT``'s own description, not :class:`tuple`'s, and the class's members in source order, which
+  ``member-order: bysource`` reads from the file of the class's ``__module__``. It skips without Sphinx.
+
+The source distribution ships neither :file:`docs/source/lorem/generator.rst` nor :file:`docs/source/conf.py`, so
+each skips there, and a checkout without them fails.
+
+"""
+
+from __future__ import annotations
+
+#: Test tier (#172): reads the docs and builds a scratch Sphinx project, a question about the tree.
+__tier__ = 'LATEST'
+
+import ast
+import importlib.util
+import io
+import pathlib
+import re
+import tempfile
+import unittest
+
+from tests.project.test_docs_config import CONF, ROOT, SOURCE, assignment, shipped
+
+PAGE = SOURCE / 'lorem' / 'generator.rst'
+MODULE = ROOT / 'lorem' / 'generator.py'
+HAS_SPHINX = importlib.util.find_spec('sphinx') is not None
+#: ``LoremGenerator``'s documented members, in the order its body defines them.
+MEMBERS = ('gen_word', 'gen_sentence', 'gen_paragraph')
+
+
+def comment(name: str) -> str | None:
+    """The ``#:`` comment directly above the module-level assignment binding ``name`` in :data:`MODULE`, if any."""
+    lines = MODULE.read_text(encoding='utf-8').splitlines()
+    for node in ast.parse('\n'.join(lines)).body:
+        if isinstance(node, ast.Assign) and [getattr(target, 'id', None) for target in node.targets] == [name]:
+            above = lines[node.lineno - 2].strip()
+            return above[2:].strip() if above.startswith('#:') else None
+    return None
+
+
+class TestTheSource(unittest.TestCase):
+
+    def test_text_is_assigned_under_its_description(self) -> None:
+        shipped(PAGE)
+        self.assertRegex(PAGE.read_text(encoding='utf-8'), r'(?m)^\.\. autodata:: _TEXT$')
+        self.assertEqual(comment('_TEXT'), 'The original lorem ipsum text pool.')
+
+
+@unittest.skipUnless(HAS_SPHINX, 'Sphinx is not installed')
+class TestTheBuild(unittest.TestCase):
+
+    def setUp(self) -> None:
+        shipped(PAGE)
+        shipped(CONF)
+
+    def build(self) -> str:
+        """The text builder's output for the scratch page."""
+        # pylint: disable=import-outside-toplevel
+        from sphinx.application import Sphinx
+        from sphinx.util.docutils import docutils_namespace
+        text = PAGE.read_text(encoding='utf-8')
+        blocks = [re.search(r'(?m)^\.\. module:: lorem\.generator\n', text).group(0)]
+        for name in ('_TEXT', 'LoremGenerator'):
+            blocks.append(re.search(r'(?m)^\.\. auto\w+:: {}\n(?:[ \t]+:[^\n]*\n)*'.format(name), text).group(0))
+        settings = {name: assignment(name) for name in ('autodoc_default_options', 'autoclass_content')}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / 'src'
+            src.mkdir()
+            (src / 'conf.py').write_text("extensions = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon']\n"
+                                         + ''.join(f'{name} = {value!r}\n' for name, value in settings.items()),
+                                         encoding='utf-8')
+            (src / 'index.rst').write_text('API\n===\n\n' + '\n'.join(blocks), encoding='utf-8')
+            warnings = io.StringIO()
+            with docutils_namespace():
+                app = Sphinx(str(src), str(src), str(root / 'out'), str(root / 'doctrees'), 'text',
+                             confoverrides={'project': 'x'}, status=None, warning=warnings, freshenv=True)
+                app.build()
+            self.assertEqual(warnings.getvalue(), '')
+            return (root / 'out' / 'index.txt').read_text(encoding='utf-8')
+
+    def test_text_shows_its_own_description(self) -> None:
+        built = self.build()
+        self.assertIn('The original lorem ipsum text pool.', built)
+        self.assertNotIn('Built-in immutable sequence', built)
+
+    def test_the_members_render_in_source_order(self) -> None:
+        built = self.build()
+        found = [built.find(f'{name}(') for name in MEMBERS]
+        self.assertNotIn(-1, found, built)
+        self.assertEqual(found, sorted(found), 'LoremGenerator lists its members out of source order')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,12 +1,12 @@
-# -*- coding: utf-8 -*-
 """The last step of every KTLO matrix job: one warning per failed step (#137, PyPCAPKit#1672).
 
 Each step that can fail on a KTLO leg carries an ``id`` and a
 ``continue-on-error`` that holds on that leg, so its failure leaves the job, and
 ``Required checks passed``, at success. This script makes the failure visible
 again. The ``KTLO summary`` steps of :file:`.github/workflows/unit-tests.yml`'s
-``test-ktlo`` job and :file:`.github/workflows/python-compatibility.yml`'s
-``compatibility`` job run::
+``test-ktlo`` job, :file:`.github/workflows/python-compatibility.yml`'s
+``compatibility`` job and :file:`.github/workflows/create-release.yml`'s
+``pypi-ktlo`` job run::
 
     python3 util/leg_summary.py ktlo
 
@@ -17,19 +17,20 @@ step whose ``outcome`` is ``failure``, in the order ``STEPS`` lists them, it wri
 one ``::warning`` annotation to standard output and one line to
 ``$GITHUB_STEP_SUMMARY``. With none, it says so and writes nothing else.
 
-``python3`` is the leg's own interpreter where its setup-python succeeded, the
-image's where it failed, and a container leg's image's, Python 3.5 or 3.6, so
-this script and :file:`util/_actions.py` keep to what 3.5 parses and runs. It
-exits 0 unless ``STEPS`` is not the JSON the runner writes, or the tier is
-unknown.
+``python3`` is the leg's own interpreter where its setup-python succeeded, and the
+image's where it failed, so this script and :file:`util/_actions.py` keep to what
+``requires-python``'s floor parses and runs. It exits 0 unless ``STEPS`` is not the
+JSON the runner writes, or the tier is unknown.
 
 """
 
+from __future__ import annotations
+
 import argparse
-import collections
 import json
 import os
 import sys
+from typing import Any
 
 try:  # run as `python util/<script>.py`, with util/ first on sys.path
     import _actions
@@ -44,37 +45,36 @@ REASONS = {
 }
 
 
-def failed_steps(steps: 'dict') -> 'list':
+def failed_steps(steps: dict[str, Any]) -> list[str]:
     """The ``id`` of each step in ``steps``, ``toJSON(steps)`` parsed, whose ``outcome`` is ``failure``.
 
     A step with a second attempt, ``<id>-retry``, is left out, since that attempt reports for it.
 
     """
     return [key for key, value in steps.items()
-            if value['outcome'] == 'failure' and '{}-retry'.format(key) not in steps]
+            if value['outcome'] == 'failure' and f'{key}-retry' not in steps]
 
 
-def main(argv: 'object' = None) -> 'int':
+def main(argv: list[str] | None = None) -> int:
     """Report each failed step of the leg ``$LEG`` from ``$STEPS``; the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     parser.add_argument('tier', choices=sorted(REASONS), help='the tier of the leg, which words the warning')
-    args = parser.parse_args(argv)  # type: ignore[arg-type]
+    args = parser.parse_args(argv)
 
     leg = os.environ['LEG']
-    # Python 3.5's dict keeps no order, and the steps are reported in the runner's.
-    failed = failed_steps(json.loads(os.environ['STEPS'], object_pairs_hook=collections.OrderedDict))
+    # A dict keeps the runner's order, which the steps are reported in.
+    failed = failed_steps(json.loads(os.environ['STEPS']))
     if not failed:
-        print('{}: no step failed.'.format(leg))
+        print(f'{leg}: no step failed.')
         return 0
     # The runner splits an annotation's properties on `,`, so the title's are escaped;
     # nothing else is.
     title = leg.replace(',', '%2C')
-    with _actions.open_summary() as summary:  # type: ignore[attr-defined]
+    with _actions.open_summary() as summary:
         for step in failed:
-            _actions.annotate('warning', "{}; see the {} step's log.".format(REASONS[args.tier], step),
-                              title='{} failed on {}'.format(step, title), escape=False)
-            print('- {}: step `{}` failed; non-blocking, so this job still succeeds.'.format(leg, step),
-                  file=summary)
+            _actions.annotate('warning', f"{REASONS[args.tier]}; see the {step} step's log.",
+                              title=f'{step} failed on {title}', escape=False)
+            print(f'- {leg}: step `{step}` failed; non-blocking, so this job still succeeds.', file=summary)
     return 0
 
 

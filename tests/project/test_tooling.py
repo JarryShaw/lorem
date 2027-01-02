@@ -36,7 +36,7 @@ class TestCondaRecipe(unittest.TestCase):
     def test_noarch(self):
         recipe = read('conda', 'lorem', 'meta.yaml')
         self.assertRegex(recipe, r'\n  noarch: python\n')
-        self.assertRegex(recipe, r'\n  run:\n    - python >=3\.5\n')
+        self.assertRegex(recipe, r'\n  run:\n    - python >=3\.7\n')
 
 
 class TestMakefile(unittest.TestCase):

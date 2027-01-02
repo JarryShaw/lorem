@@ -626,8 +626,9 @@ class TestTheCopies(unittest.TestCase):
 
     def test_each_step_writing_a_summary_copies_it_but_one_running_the_tests(self) -> None:
         self.assertEqual(copy_problems(self.documents), [])
-        # The KTLO legs' summaries, from util/leg_summary.py, beside the coverage report.
-        self.assertEqual(copying(self.documents), {('unit-tests', 'coverage'), *KTLO_LEGS})
+        # The KTLO legs' summaries, from util/leg_summary.py, beside the coverage report, and the floor check's
+        # on a supported leg (#225).
+        self.assertEqual(copying(self.documents), {('unit-tests', 'coverage'), ('unit-tests', 'test'), *KTLO_LEGS})
 
     def test_a_missing_or_a_stray_copy_is_caught(self) -> None:
         documents = copy.deepcopy(self.documents)

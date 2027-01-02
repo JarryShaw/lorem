@@ -33,7 +33,7 @@ dist-build:
 pipenv:
 	pipenv install --skip-lock --dev
 
-# Plain unittest, as every CI leg runs the suite.
+# Plain unittest, as CI runs the suite.
 test:
 	$(RUN) python -m unittest discover -s tests -t . -v
 
@@ -57,14 +57,14 @@ isort:
 
 # Flag sets are variables so that `vermin` and `vermin-ci` share one; vermin.ini
 # sets the rest.
-VERMIN_FLAGS = --eval-annotations -vv
+VERMIN_FLAGS = -vv
 # What every test leg imports from tests/, as tests/_tiers.py lists it: the ALL
 # tier's modules and what they load (#172). The LATEST tier runs on `latest`
-# alone, so it may use newer syntax. Any python3 runs the list, which keeps to 3.5.
+# alone, so it may use newer syntax. Any python3 runs the list, which keeps to 3.7.
 VERMIN_TESTS = $(or $(shell python3 tests/_tiers.py),$(error tests/_tiers.py listed no file))
 # `--py-version` is the `requires-python` floor: pylint otherwise assumes the
 # Python it runs on.
-PYLINT_FLAGS = --load-plugins=pylint.extensions.check_elif,pylint.extensions.docstyle,pylint.extensions.overlapping_exceptions --disable=all --enable=F,E,W,R,basic,classes,format,imports,refactoring,else_if_used,docstyle,use-implicit-booleaness-not-comparison-to-string,overlapping-except --disable=blacklisted-name,invalid-name,missing-class-docstring,missing-function-docstring,missing-module-docstring,design,too-many-lines,too-many-nested-blocks,broad-except,singleton-comparison,ungrouped-imports --max-line-length=120 --init-import=yes --py-version=3.5
+PYLINT_FLAGS = --load-plugins=pylint.extensions.check_elif,pylint.extensions.docstyle,pylint.extensions.overlapping_exceptions --disable=all --enable=F,E,W,R,basic,classes,format,imports,refactoring,else_if_used,docstyle,use-implicit-booleaness-not-comparison-to-string,overlapping-except --disable=blacklisted-name,invalid-name,missing-class-docstring,missing-function-docstring,missing-module-docstring,design,too-many-lines,too-many-nested-blocks,broad-except,singleton-comparison,ungrouped-imports --max-line-length=120 --init-import=yes --py-version=3.7
 MYPY_FLAGS = --follow-imports=silent --ignore-missing-imports --show-column-numbers --show-error-codes
 BANDIT_FLAGS = -r
 PYCODESTYLE_FLAGS = --max-line-length=120

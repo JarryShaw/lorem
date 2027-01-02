@@ -130,7 +130,8 @@ only once that sweep's enumeration has returned.
    whatever the verdict, but for Unit Tests' ``test-ktlo`` and ``platforms`` legs,
    which are non-blocking (:doc:`workflows`): a red one holds no pull request, and is
    named and fixed in a change of its own. A failed ``test-ktlo`` step leaves its leg
-   green, so read the ``KTLO summary`` warnings too.
+   green, so read the ``KTLO summary`` warnings too. A leg skipped below the tree's
+   floor, with its notice, holds nothing (:ref:`ktlo-tier`).
    A ``NEEDS CHANGES`` that takes ``review: needs-changes`` goes back to the original
    worker, which holds its context, and the pull request's CI runs are cancelled
    (`After a Merge`_); one on a stack the pushed patch does not match only takes
@@ -520,8 +521,10 @@ from the session, never through a repository workflow. Each sweep compares
 DictDumper's ``main``, then PyPCAPKit's, with the commit last ported from; a change to
 either's contributing pages, ``CONTRIBUTING.md``, :file:`.github/`, :file:`util/`,
 :file:`tests/project/`, :file:`tests/_tiers.py`, :file:`tests/_workflows.py`,
-:file:`tests/_bash.py`, :file:`tests/_util_floors.py`, :file:`Makefile` or tool
-configuration, such as :file:`pyproject.toml`, :file:`mypy.ini`, :file:`vermin.ini` and
+:file:`tests/_dependency_gates.py` (which lorem keeps in
+:file:`tests/project/test_dependency_gates.py`), :file:`tests/_bash.py`,
+:file:`tests/_util_floors.py`, :file:`Makefile` or tool configuration, such as
+:file:`pyproject.toml`, :file:`mypy.ini`, :file:`vermin.ini` and
 :file:`.readthedocs.yaml`, is read, and what applies to lorem is ported. Matter of
 their own -- DictDumper's dumpers, PyPCAPKit's protocols, vendor crawlers and engines --
 is not. A port that is :ref:`a direct change <maintenance-direct-changes>` goes

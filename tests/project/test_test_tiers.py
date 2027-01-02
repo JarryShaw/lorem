@@ -17,7 +17,7 @@
 * :class:`TestVermin` -- the Makefile's vermin targets check :mod:`lorem` and exactly
   :func:`~tests._tiers.every_leg`.
 
-The tier reader runs in every leg's hook, so this module runs on every leg and keeps to Python 3.5. The workflow
+The tier reader runs in every leg's hook, so this module runs on every leg and keeps to Python 3.7. The workflow
 tests need PyYAML, and the sdist ships neither :file:`.github/` nor the Makefile, so those skip there.
 
 """
@@ -590,7 +590,7 @@ class TestVermin(unittest.TestCase):
                                 check=False)  # nosec B603 B607
         self.assertEqual(result.returncode, 0, result.stdout)
         lines = [line for line in result.stdout.splitlines() if line.startswith('vermin ')]
-        self.assertEqual(lines, ['vermin --eval-annotations -vv lorem ' + ' '.join(_tiers.every_leg())])
+        self.assertEqual(lines, ['vermin -vv lorem ' + ' '.join(_tiers.every_leg())])
 
     def test_the_script_prints_every_leg(self):
         result = subprocess.run([sys.executable, os.path.join('tests', '_tiers.py')], cwd=ROOT,

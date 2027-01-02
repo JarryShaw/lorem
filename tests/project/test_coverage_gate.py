@@ -14,9 +14,9 @@ Ported from DictDumper#150.
 * :class:`TestTheGateInTheWorkflow`: the ``coverage`` job runs it on its own pull
   request against the merge commit's first parent, with the leg's own command.
 
-The script needs Python 3.7, and the two classes running it need coverage, which
-only the coverage leg installs, so they skip elsewhere. The source distribution
-ships neither :file:`.coveragerc` nor :file:`.github/`, so
+The two classes running the script need coverage, which the coverage leg,
+``project-tests`` and ``gate`` install, so they skip elsewhere. The source
+distribution ships neither :file:`.coveragerc` nor :file:`.github/`, so
 :class:`TestTheConfiguredFloor` and :class:`TestTheGateInTheWorkflow` skip there,
 the second without PyYAML too.
 
@@ -95,7 +95,6 @@ class TestTheConfiguredFloor(unittest.TestCase):
         self.assertEqual({section: sorted(config[section]) for section in config.sections()}, OPTIONS)
 
 
-@unittest.skipIf(sys.version_info < (3, 7), 'util/coverage_report.py needs Python 3.7')
 @unittest.skipIf(importlib.util.find_spec('coverage') is None, 'the script runs coverage, which is not installed')
 class _Scratch(unittest.TestCase):
     """A scratch directory, and the script run in it with a job's environment."""
@@ -296,7 +295,6 @@ class TestTheGateInTheWorkflow(unittest.TestCase):
             'BASE_SHA="$base" python util/cap_file_size.py python util/coverage_report.py --base "$RUNNER_TEMP/base"',
         ])
 
-    @unittest.skipIf(sys.version_info < (3, 7), 'util/coverage_report.py needs Python 3.7')
     def test_the_base_is_measured_as_the_coverage_leg_measures_the_head(self):
         run = next(step['run'] for step in steps(self.jobs['test']) if step.get('id') == 'tests')
         module = script()

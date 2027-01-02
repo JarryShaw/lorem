@@ -5,7 +5,7 @@ GitHub Actions Workflows
 
    The workflows under :file:`.github/workflows/` trigger each other, and no single
    ``on:`` block shows what another workflow's completion starts. This page is the
-   repository-wide picture; the release pipeline, job by job, is on
+   repository-wide picture; the release process, step by step, is on
    :doc:`releasing`. Each workflow's header comment, and the docstring of the
    :file:`util/` script it runs, is the authority on its details. lorem's CI is
    ported from DictDumper's (:issue:`137`).
@@ -211,9 +211,8 @@ Ruleset ``30924141``, ``develop branch``, refuses a force-push or a deletion of
 ``develop`` and requires a pull request, which needs no approval but every review
 thread resolved, and these checks, on a branch up to date with its base:
 ``Required checks passed``, one ``Compat Python 3.N`` per supported CPython, and
-``Lint``. Ruleset ``30924138``, ``main``, carries the same rules but the checks, which
-it takes once the merge of ``develop`` brings this CI to ``main`` (:issue:`131`). A
-deploy key, such as the maintenance one, the admin role and the agent App
+``Lint``. Ruleset ``30924138``, ``main``, carries the same rules and checks. A deploy
+key, such as the maintenance one, the admin role and the agent App
 (:ref:`maintenance-workflow`) bypass both. Rulesets ``30924140``, ``main history``,
 and ``30924142``, ``develop history``, refuse a force-push or a deletion of their
 branch too, and only a deploy key and the admin role bypass them, so the agent App can
@@ -245,12 +244,14 @@ Unit Tests
 ----------
 
 **Unit Tests** runs the suite on every push to ``main`` and ``develop`` and every pull
-request into either. Each leg runs ``python -m unittest discover -s tests -t . -v``
-from the checkout with nothing installed, as the suite needs only the standard
-library (:doc:`testing`). Every step that runs the tests runs them under
-:file:`util/cap_file_size.py`, which caps each file they write at 2 GiB, so a test
-writing without bound errors rather than filling the runner's disk (:issue:`166`);
-the Windows leg runs without it, as Windows has no ``RLIMIT_FSIZE``.
+request into either. Each leg but the coverage one runs
+``python -m unittest discover -s tests -t . -v`` from the checkout with nothing
+installed, as the suite needs only the standard library (:doc:`testing`); the
+coverage leg installs coverage alone and runs the same discovery under
+``coverage run --parallel-mode`` (`Coverage`_). Every step that runs the tests
+runs them under :file:`util/cap_file_size.py`, which caps each file they write at
+2 GiB, so a test writing without bound errors rather than filling the runner's disk
+(:issue:`166`); the Windows leg runs without it, as Windows has no ``RLIMIT_FSIZE``.
 
 .. _unit-tests-tiers:
 
@@ -297,6 +298,8 @@ request run, which fails safe: anything it cannot classify is code.
    ``test``'s ``latest`` leg alone, which measures coverage as on any other diff, and
    skips ``test-ktlo``.
 
+.. _ktlo-tier:
+
 The KTLO Tier
 ~~~~~~~~~~~~~
 
@@ -306,9 +309,37 @@ end-of-life versions lorem also runs on, which ``test-ktlo`` runs and which neve
 blocks. ``test-ktlo`` is outside ``required-checks``, and it continues on error, as
 each of its steps does, so a failed leg fails no run and ``KTLO summary``, from
 :file:`util/leg_summary.py`, names every failed step as a warning rather than only
-the first. A leg runs on the runner the tier file names, or ``ubuntu-latest``; a
-version setup-python builds for no hosted image runs in its ``python:<version>``
-container.
+the first. A leg runs on the runner the tier file names, or ``ubuntu-latest``; the
+weekly job drops an end-of-life version setup-python builds for no hosted image
+(:issue:`185`). No job needs ``test-ktlo``, or Create Release's ``pypi-ktlo``
+(`Create Release`_), so neither ``required-checks`` nor a release step waits on a
+KTLO leg (:issue:`225`).
+
+A leg below the checked-out tree's ``requires-python`` is skipped by name
+(:issue:`225`, after PyPCAPKit's): Sync Develop merges ``main`` into ``develop``,
+and the two lines' floors need not agree, so the tier file may list a version below
+the floor of the tree a leg checked out. :file:`util/python_floor.py` compares the
+leg's ``major.minor.micro`` with that floor as pip does and, below it, writes a
+notice naming both and a line of the job summary, and sets ``below``, so the leg
+skips its install and its tests and the job succeeds. Its step, ``Check the tree's
+Python floor``, runs ahead of the install or the tests of each job on a matrix
+Python:
+
+*  ``test`` and ``test-ktlo``, Python Compatibility's ``compatibility`` and Create
+   Release's ``pypi-ktlo``, on the leg's own interpreter; and
+*  the ``conda-test`` jobs of Create Release and Conda Dry Run, whose install creates
+   the leg's interpreter, on conda's base Python, with ``--python-version`` naming the
+   leg's.
+
+Where it cannot read the floor or the leg's version, it warns and sets
+``below=false``, so the install runs as before. It needs Python 3.7 or later: a 3.5
+or 3.6 leg fails this step with a ``SyntaxError`` instead of skipping, which on a
+KTLO leg blocks nothing. It runs before anything is installed, so it keeps to the
+util floor's grammar and standard library, reading the TOML and the specifier
+itself. ``Compile the util scripts`` waits on the interpreter check rather than the
+install, so it still runs on a leg the floor check skips.
+:file:`tests/project/test_ci_workflows.py` pins the steps, and
+:file:`tests/project/test_ci_scripts.py` the verdict and the fail-open cases.
 
 Coverage
 ~~~~~~~~
@@ -334,11 +365,13 @@ Project Tests
 The modules under :file:`tests/project/` are ``LATEST``, but for the few that test
 what runs on the older Pythons too (:ref:`test-tiers`), so ``test``'s ``latest`` leg
 runs them with the unit tests. Those reading a workflow need PyYAML, the isort check
-isort, the bump-version and Get Version tests packaging, and the tests of the Sphinx
-build and of furo's and Jinja2's templates the pins of :file:`docs/requirements.txt`;
-no test leg installs these, so they skip there. ``project-tests`` runs
-:file:`tests/project/` once more, on ``latest`` with PyYAML, packaging, isort and
-those pins, on every diff, and ``required-checks`` needs it.
+isort, the bump-version and Get Version tests packaging, the tests that measure
+with :file:`util/coverage_report.py` coverage, and the tests of the Sphinx build and of
+furo's and Jinja2's templates the pins of :file:`docs/requirements.txt`; the test legs
+install none of these but coverage, on the coverage leg, so the rest skip there.
+``project-tests`` runs :file:`tests/project/` once more, on ``latest`` with PyYAML,
+packaging, isort, coverage and those pins, on every diff, and ``required-checks``
+needs it.
 ``gate-only: true``, the input a calling workflow passes, runs the ``gate`` job alone
 instead: the full suite, with the same installs, on ``latest``. GitHub Pages calls it so
 on a scheduled or manual run, and
@@ -401,7 +434,9 @@ compiles :file:`lorem/` with ``PYTHONWARNINGS=error::SyntaxWarning`` and imports
 :mod:`lorem` from outside the checkout, failing on the checkout's copy, and
 ``Compile the util scripts`` compiles :file:`util/` with each leg's own parser: every
 script on a supported leg, and on a KTLO leg those that run there,
-:file:`util/_actions.py`, :file:`util/cap_file_size.py` and :file:`util/leg_summary.py`.
+:file:`util/_actions.py`, :file:`util/cap_file_size.py`, :file:`util/leg_summary.py`
+and :file:`util/python_floor.py`. A leg below the tree's floor installs and verifies
+nothing (`The KTLO Tier`_).
 
 A supported leg is ``Compat Python 3.N``, a required context. A KTLO leg is
 ``Compat Python 3.N (KTLO)``, and each of its steps continues on error, so its check
@@ -628,23 +663,25 @@ Create Release
 --------------
 
 **Create Release** publishes a release from a ``v*`` tag push, from Unit Tests passing
-on a push to ``main``, or from a dispatch on ``main`` (:issue:`138`). Off a tag push
-its ``github`` job creates the ``v*`` tag at the run's commit once approved, and a
-``workflow_run`` releases only an untagged version, so a push leaving
-``__version__`` alone skips the gate and asks for no approval; the pipeline, job by
-job, is on :doc:`releasing`. Its release test gate calls Unit Tests with
-``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job calls Conda Dry Run
-(`Conda Dry Run`_), and its ``github`` job needs both, so the ``github-release``
-approval is requested only once both have passed (:issue:`203`). No job publishes
-before that approval. Every job but ``conda-test``, which
-installs the package ``conda-build`` built, checks out ``github.sha``, and each
-publisher first checks that the tags it publishes under name that commit. ``tag``,
-declaring ``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance
-deploy key, and no job pushes a branch. ``pypi`` declares ``pypi``, which PyPI's
-trusted publisher matches, and ``conda`` declares ``anaconda``. Spending the release
-App's token, ``github``'s release fires ``release``, which Project Status on Release
-listens for. One run per tag, or on ``main`` for a dispatch or a ``workflow_run`` that
-goes ahead, runs at a time, and none is cancelled in progress.
+on a push to ``main``, or from a dispatch on ``main`` (:issue:`138`). On a dispatch or
+a ``workflow_run`` its ``github`` job creates a missing ``v*`` tag at the run's commit
+once approved, and a ``workflow_run`` releases only an untagged version, so a push to
+``main`` whose ``v<version>`` is tagged already skips the gate and the dry run and
+asks for no approval; the release steps are on :doc:`releasing`. Its release test gate
+calls Unit Tests with ``gate-only`` (`Project Tests`_), its ``conda-dry-run`` job
+calls Conda Dry Run (`Conda Dry Run`_), and its ``github`` job needs both, so the
+``github-release`` approval is requested only once both have passed (:issue:`203`). No
+job publishes before that approval. Every job checks out ``github.sha``,
+``conda-test`` only the files its floor check reads, so it tests the package
+``conda-build`` built, and each publisher first checks that the tags it publishes
+under name that commit. ``pypi-ktlo`` installs and imports the wheel ``pypi``
+built on each KTLO version, and no job needs it (`The KTLO Tier`_). ``tag``, declaring
+``conda-tag``, pushes ``conda-<version>+0`` alone through the maintenance deploy key,
+and no job pushes a branch. ``pypi`` declares ``pypi``, which PyPI's trusted publisher
+matches, and ``conda`` declares ``anaconda``. Spending the release App's token,
+``github``'s release fires ``release``, which Project Status on Release listens for.
+One run per tag, or on ``main`` for a dispatch or a ``workflow_run`` that goes ahead,
+runs at a time, and none is cancelled in progress.
 
 Conda Dry Run
 -------------
@@ -660,17 +697,18 @@ workflow uploads into its caller's run, so its package is the
 ``conda-dry-run-package-<attempt>`` artifact, apart from the
 ``conda-package-<attempt>`` that Create Release's conda jobs upload and read.
 :file:`tests/project/test_ci_conda_dry_run.py` holds each job to Create Release's, so
-an edit to one goes in both, and fails anything that tags, pushes, uploads, posts or
-refers to a secret or the job's token, a job naming an environment or passing on
-secrets, and a scope beyond ``contents: read``.
+an edit to one goes in both, and fails anything that tags, pushes, uploads to an
+index or a release, posts or refers to a secret or the job's token, a job naming an
+environment or passing on secrets, and a scope beyond ``contents: read``.
 
 Called, it sees Create Release's ``github`` context, so it builds the commit that run
 releases, and its concurrency group keys on that run's id. A dispatch runs it alone,
 on the commit to be tagged. It also runs on a pull request into any branch that
 changes a file its jobs read: :file:`conda/`, the :file:`LICENSE` the recipe names,
-:file:`pyproject.toml`, :file:`lorem/__init__.py`, whose ``__version__`` the package
-is built and tested at, either workflow, :file:`.github/python-versions.toml`, and
-the :file:`util/` scripts the jobs run with :file:`util/_actions.py`, which they
+:file:`pyproject.toml`, the package's modules (:file:`lorem/*.py`), which it builds
+and the test imports, with :file:`lorem/__init__.py` holding the ``__version__`` the
+package is built and tested at, either workflow, :file:`.github/python-versions.toml`,
+and the :file:`util/` scripts the jobs run with :file:`util/_actions.py`, which they
 import. No ruleset requires its checks: a pull request it does not run on would wait
 on them.
 

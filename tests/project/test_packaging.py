@@ -2,8 +2,8 @@
 """What a release ships, and the files that build and describe it (#136).
 
 * :class:`TestPyproject` -- one ``lorem`` package with ``py.typed`` and no tests, the README as the long
-  description, a classifier for each Python from 3.5, and build floors each Python resolves. It needs
-  :mod:`tomllib`, so it skips before 3.11.
+  description, a floor of 3.7 with a classifier for each supported Python from 3.11, and one build floor that
+  reads the metadata.
 * :class:`TestCitation` -- :file:`CITATION.cff` names ``__version__``.
 
 """
@@ -11,25 +11,17 @@
 #: Test tier (#172): reads the packaging files; it imports lorem for its __version__ alone.
 __tier__ = 'LATEST'
 
-import operator
 import os
 import re
+import tomllib
 import unittest
 
 import lorem
 
-try:
-    import tomllib  # novermin: guarded, and the tests needing it skip without it
-except ImportError:  # pragma: no cover
-    tomllib = None
-
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-#: A build requirement, one Python's setuptools floor.
-FLOOR = re.compile(r"^setuptools>=(?P<floor>[\d.]+); python_version (?P<op>[<>=]=?) '(?P<python>3\.\d+)'$")
-OPS = {'<': operator.lt, '<=': operator.le, '==': operator.eq, '>=': operator.ge, '>': operator.gt}
-#: The newest setuptools on each Python that cannot run the newest; 61.0.0 is the first to read ``[project]``.
-NEWEST = {(3, 7): '68.0.0', (3, 8): '75.3.4', (3, 9): '82.0.1'}
+#: The build requirement, one setuptools floor for every Python.
+FLOOR = re.compile(r'^setuptools>=(?P<floor>[\d.]+)$')
 
 
 def version(text):
@@ -46,7 +38,6 @@ def read(*path):
         return file.read()
 
 
-@unittest.skipIf(tomllib is None, 'tomllib needs Python 3.11')
 class TestPyproject(unittest.TestCase):
     """:file:`pyproject.toml`."""
 
@@ -66,10 +57,10 @@ class TestPyproject(unittest.TestCase):
             self.assertNotIn('bdist_wheel', read('setup.cfg'))
 
     def test_metadata(self):
-        self.assertEqual(self.project['requires-python'], '>=3.5')
+        self.assertEqual(self.project['requires-python'], '>=3.7')
         self.assertEqual(self.project['readme'], {'file': 'README.md', 'content-type': 'text/markdown'})
         self.assertNotIn('readme', self.project['dynamic'])
-        expected = ['Programming Language :: Python :: 3.{}'.format(minor) for minor in range(5, 16)]
+        expected = ['Programming Language :: Python :: 3.{}'.format(minor) for minor in range(11, 16)]
         expected += ['Programming Language :: Python :: Implementation :: ' + name for name in ('CPython', 'PyPy')]
         classifiers = self.project['classifiers']
         self.assertEqual([name for name in classifiers if name.startswith(('Programming Language :: Python :: 3.',
@@ -81,18 +72,13 @@ class TestPyproject(unittest.TestCase):
                           'sphinxcontrib-mermaid'])
         self.assertEqual(self.project['urls']['changelog'], 'https://jarryshaw.github.io/lorem/changelog.html')
 
-    def test_build_floors_resolve(self):
-        """Each Python from 3.5 meets one floor, which it can install where it can read ``[project]``."""
+    def test_build_floor_is_one_that_reads_the_metadata(self):
+        """One floor, with no marker, from 77.0.1, the first setuptools to read PEP 639's ``license``, so ``[project]``
+        too (61.0.0)."""
         floors = [FLOOR.match(requirement) for requirement in self.pyproject['build-system']['requires']]
-        self.assertNotIn(None, floors)
-        for minor in range(5, 16):
-            with self.subTest(python='3.{}'.format(minor)):
-                met = [version(floor.group('floor')) for floor in floors
-                       if OPS[floor.group('op')]((3, minor), version(floor.group('python')))]
-                self.assertEqual(len(met), 1)
-                if minor >= 7:
-                    self.assertGreaterEqual(met[0], (61, 0, 0))
-                    self.assertLessEqual(met[0], version(NEWEST.get((3, minor), '84.1.0')))
+        self.assertEqual(len(floors), 1)
+        self.assertIsNotNone(floors[0], self.pyproject['build-system']['requires'])
+        self.assertGreaterEqual(version(floors[0].group('floor')), (77, 0, 1))
 
 
 class TestCitation(unittest.TestCase):

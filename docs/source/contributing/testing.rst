@@ -15,8 +15,11 @@ nothing installed, this runs them all; on an older Python set ``LOREM_TEST_TIER=
 
    python -m unittest discover -s tests -t . -v
 
-That is what every CI leg runs, the KTLO tier's included (:ref:`process`), each
-loading the test tier it runs (`Test Tiers`_). **Assert that** :mod:`lorem`
+That is what every leg of Unit Tests but the coverage one runs, the KTLO tier's
+included (:ref:`process`), and a leg below the tree's floor skips by name
+(:ref:`ktlo-tier`); the coverage leg runs the same discovery under
+``coverage run --parallel-mode`` (:doc:`workflows`). Each leg loads the test tier it
+runs (`Test Tiers`_). **Assert that** :mod:`lorem`
 **imports from the tree under test** --
 ``python -c 'import lorem; print(lorem.__file__)'`` -- since an installed copy
 otherwise wins, and read the runner's own summary (``Ran N tests`` and ``OK`` or
@@ -28,7 +31,8 @@ repository's own text -- these pages, :file:`docs/source/conf.py`,
 metadata. Those importing no :mod:`lorem` are pins, whose answer does not vary by
 interpreter. Each skips, naming the file, where the source distribution leaves out
 what it reads. Those reading a workflow need PyYAML, the isort check isort, the
-bump-version and Get Version tests packaging, and the tests of the Sphinx build and of
+bump-version and Get Version tests packaging, the tests that measure
+with :file:`util/coverage_report.py` coverage, and the tests of the Sphinx build and of
 furo's and Jinja2's templates the pins of :file:`docs/requirements.txt`. Each skips
 without its package, so CI runs them in Unit Tests' ``project-tests`` job, which
 installs them all (:ref:`project-pins`), and a gate on any other package fails
@@ -76,7 +80,7 @@ whatever the variable says. A leg's selection runs locally as:
 
    LOREM_TEST_TIER=ALL python -m unittest discover -s tests -t . -v
 
-So an ``ALL`` module, and what it imports from :file:`tests/`, keeps to Python 3.5
+So an ``ALL`` module, and what it imports from :file:`tests/`, keeps to Python 3.7
 syntax. ``python tests/_tiers.py`` lists those files, and ``make vermin-ci`` checks
 them with :mod:`lorem`.
 

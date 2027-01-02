@@ -21,9 +21,8 @@ Ported from DictDumper#395.
   sdist and the wheel into a venv each, runs the script on both, and
   ``required-checks`` needs it.
 
-The job runs the script on ``latest``, and it needs Python 3.9, so the first two
-skip on an older one. The source distribution does not ship :file:`.github/`, so
-:class:`TestTheJob` skips there, as it does without PyYAML.
+The source distribution does not ship :file:`.github/`, so :class:`TestTheJob`
+skips there, as it does without PyYAML.
 
 """
 
@@ -62,8 +61,6 @@ COMPLETE = '{}: lorem from {}, its 4 modules and py.typed\n'
 #: The same for a tree of one module, as lorem's is.
 SINGLE = '{}: lorem from {}, its 1 module and py.typed\n'
 
-needs_script = unittest.skipIf(sys.version_info < (3, 9), 'util/installed_package.py needs Python 3.9')
-
 
 def load_script():
     """:file:`util/installed_package.py`, which is a script and not a package."""
@@ -83,7 +80,6 @@ def write_launcher(directory, name, source):
     launcher.chmod(0o755)
 
 
-@needs_script
 class TestTheScript(unittest.TestCase):
     """The script, run from beside the source tree, on venvs holding copies of it."""
 
@@ -233,7 +229,6 @@ class TestTheScript(unittest.TestCase):
         self.assertIn('::error title=No lorem source tree::{} holds no __init__.py'.format(self.root), output)
 
 
-@needs_script
 @unittest.skipIf(os.name == 'nt', 'needs a POSIX shell')
 class TestTheProbe(unittest.TestCase):
     """:func:`probe` on stand-in interpreters that run no probe, and :func:`problems` on a report no venv gives."""

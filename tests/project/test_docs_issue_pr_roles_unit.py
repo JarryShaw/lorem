@@ -21,8 +21,7 @@ a link at all. Plain ``#`` comments, tests and other unrendered files keep
 * :class:`RefreshScriptTests` -- :file:`util/issue_pr_kinds.py` writes
   :data:`KINDS_FILE` in its committed form from every page of the tracker, whose
   items its ``--jq`` filter, run with ``jq``, reads as issues and pull requests,
-  and fails on an error or an empty tracker. The script needs Python 3.7, so these
-  skip below it.
+  and fails on an error or an empty tracker.
 * :class:`RenderedTextTests` -- no ``.rst`` page under :file:`docs/source`, no
   :file:`lorem/` docstring and no ``#:`` doc-comment holds the URL of an issue, a
   pull request or a Discussion of this repository, in a link of any form or on its
@@ -52,7 +51,6 @@ import pathlib
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import tokenize
 import unittest
@@ -61,12 +59,6 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE_DIR = ROOT / 'docs' / 'source'
 PACKAGE = ROOT / 'lorem'
-
-
-def _anycase(text):
-    """A pattern matching ``text`` in any case, as Python 3.5 has no scoped ``(?i:...)`` flag."""
-    return ''.join('[{}{}]'.format(char.lower(), char.upper()) if char.isalpha() else re.escape(char)
-                   for char in text)
 
 
 #: The URL of an issue, a pull request or a Discussion of this repository, which
@@ -78,7 +70,7 @@ def _anycase(text):
 #: such as a comment on an issue, a pull request's files or its ``.diff``, is not
 #: matched: no role can express it.
 HAND_LINK = re.compile(
-    '{}?://(?:{})?{}'.format(_anycase('https'), _anycase('www.'), _anycase('github.com/JarryShaw/lorem'))
+    r'(?i:https?://(?:www\.)?github\.com/JarryShaw/lorem)'
     + r'''/(?:issues|pull|discussions)/\d+/?(?=[.,;:!?)\]'"]*(?:[\s>]|$))''')
 
 #: A bare ``#NNN``. The look-behind leaves out URL fragments (``page#12``),
@@ -142,8 +134,8 @@ FIELD = re.compile(r':(?![: ])(?:[^:\\]|\\.|:(?![ `]|$))*(?<! ):(?: +|$)')
 #: A character opening a quoted literal block, docutils' ``nonalphanum7bit``.
 QUOTE = re.compile(r'[!-/:-@\[-`{-~]')
 
-#: The statements an attribute docstring follows; Python 3.5 has no annotated assignment.
-ASSIGNMENTS = tuple(getattr(ast, name) for name in ('Assign', 'AnnAssign') if hasattr(ast, name))
+#: The statements an attribute docstring follows.
+ASSIGNMENTS = (ast.Assign, ast.AnnAssign)
 
 
 def docs():
@@ -156,10 +148,7 @@ def docs():
 
 
 def kinds_script():
-    """:file:`util/issue_pr_kinds.py`, imported as ``util.issue_pr_kinds``; it needs Python 3.7, so the caller
-    skips below it."""
-    if sys.version_info < (3, 7):
-        raise unittest.SkipTest('util/issue_pr_kinds.py needs Python 3.7')
+    """:file:`util/issue_pr_kinds.py`, imported as ``util.issue_pr_kinds``."""
     return importlib.import_module('util.issue_pr_kinds')
 
 
@@ -302,19 +291,10 @@ def scan_text(text, first_line=1):
 def _string(node):
     """The text of ``node`` where it is a string literal standing as a statement, else :data:`None`.
 
-    Python 3.8 and later parse a literal as ``ast.Constant``, earlier ones as ``ast.Str``, which 3.14 removed,
-    so each is matched by its name. Before 3.8 a string's line number is that of its last line.
-
     """
-    if not isinstance(node, ast.Expr):
+    if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Constant):
         return None
-    kind = type(node.value).__name__
-    if kind == 'Constant':
-        text = node.value.value
-    elif kind == 'Str':
-        text = node.value.s
-    else:
-        return None
+    text = node.value.value
     return text if isinstance(text, str) else None
 
 

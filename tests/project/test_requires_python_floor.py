@@ -1,17 +1,16 @@
 # -*- coding: utf-8 -*-
-"""#130: lorem requires Python 3.5, the floor it keeps for its dependants.
+"""#204, #226: lorem requires Python 3.7, the lowest its grammar allows (#226).
 
-lorem keeps its committed floor, with its shims, and runs the versions past their end
-of life as non-blocking KTLO legs (#132). Pinned here:
+An end-of-life version at or above the floor stays a non-blocking KTLO leg until
+3.0.0, so no version of :file:`.github/python-versions.toml` is below it. Pinned here:
 
-* ``requires-python`` is floored at 3.5, the oldest version of
-  :file:`.github/python-versions.toml`, and at nothing else;
+* ``requires-python`` is floored at 3.7, the oldest version of
+  :file:`.github/python-versions.toml` in either implementation, and at nothing else;
 * the classifiers claim ``3 :: Only`` and both implementations;
 * no requirement carries a ``python_version`` marker that reads the same on every
   version from the floor up;
-* the license is a table with its classifier, as the oldest Pythons' setuptools
-  reads no SPDX expression, and the newest Pythons' setuptools is floored past its
-  advisories, in the conda recipe too;
+* the license is an SPDX expression with its file, and no classifier, under one
+  setuptools floor, past its advisories, in the conda recipe too;
 * :file:`vermin.ini` targets the ``requires-python`` floor with a ``-``, and no
   Makefile recipe running vermin overrides it.
 
@@ -23,7 +22,7 @@ of life as non-blocking KTLO legs (#132). Pinned here:
   and the standard library that floor has;
 * every other :file:`util/` script runs on ubuntu-latest's ``python3``, conda's base
   ``python`` or setup-python's ``latest``, and parses at
-  :data:`SUPPORTED_FLOOR`, whose ``Compat`` leg compiles all of :file:`util/`, as
+  :data:`~tests._util_floors.SUPPORTED_FLOOR`, whose ``Compat`` leg compiles all of :file:`util/`, as
   :mod:`tests.project.test_compat_util_floor` pins; a module every test leg imports
   names one only to read it, or skips below the Python it needs.
 
@@ -41,19 +40,16 @@ __tier__ = 'LATEST'
 
 import ast
 import configparser
-import io
 import itertools
-import operator
 import pathlib
 import re
 import sys
-import tokenize
 import tomllib
 import unittest
 from typing import TYPE_CHECKING
 
 from tests import _tiers, _workflows
-from tests._util_floors import UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
+from tests._util_floors import SUPPORTED_FLOOR, UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
 from tests._workflows import NULL, STATUS, UnsupportedExpression, evaluate_condition, parse_condition
 from tests.project.test_ci_python_versions import expand, live_outputs, matrix, read_tiers, resolve
 
@@ -63,40 +59,38 @@ if TYPE_CHECKING:
 
 ROOT = _workflows.ROOT
 
-#: The floor lorem keeps (#130).
-FLOOR = (3, 5)
+#: The floor of 2.0.0: the lowest the grammar of lorem/ allows, as ``from __future__ import annotations`` needs 3.7
+#: (#226).
+FLOOR = (3, 7)
 
-#: The grammar every :file:`util/` script off :data:`~tests._util_floors.UTIL_FLOOR_SCRIPTS` keeps to: the oldest
-#: supported CPython, whose ``Compat`` leg compiles all of :file:`util/` (#182).
-SUPPORTED_FLOOR = (3, 11)
-
-#: Each top-level standard library module newer than :data:`FLOOR`, with the CPython adding it, which a floor script
-#: may not import: :data:`sys.stdlib_module_names` is the running Python's, never the floor's.
+#: Each top-level standard library module newer than :data:`FLOOR`, private ones too, with the CPython adding it,
+#: which a floor script may not import: :data:`sys.stdlib_module_names` is the running Python's, never the floor's.
 NEWER_THAN_FLOOR = {
-    'secrets': (3, 6), 'contextvars': (3, 7), 'dataclasses': (3, 7), 'graphlib': (3, 9), 'zoneinfo': (3, 9),
-    'tomllib': (3, 11), 'annotationlib': (3, 14), 'compression': (3, 14), 'profiling': (3, 15),
+    '_aix_support': (3, 9), '_android_support': (3, 13), '_apple_support': (3, 13), '_ast_unparse': (3, 14),
+    '_colorize': (3, 13), '_hmac': (3, 14), '_interpchannels': (3, 13), '_interpqueues': (3, 13),
+    '_interpreters': (3, 13), '_ios_support': (3, 13), '_math_integer': (3, 15), '_opcode_metadata': (3, 13),
+    '_posixshmem': (3, 8), '_py_warnings': (3, 14), '_pydatetime': (3, 12), '_pylong': (3, 12), '_pyrepl': (3, 13),
+    '_remote_debugging': (3, 14), '_sha2': (3, 12), '_statistics': (3, 8), '_suggestions': (3, 13),
+    '_sysconfig': (3, 13), '_tokenize': (3, 11), '_types': (3, 14), '_typing': (3, 11), '_wmi': (3, 12),
+    '_zoneinfo': (3, 9), '_zstd': (3, 14), 'annotationlib': (3, 14), 'compression': (3, 14), 'graphlib': (3, 9),
+    'profiling': (3, 15), 'tomllib': (3, 11), 'zoneinfo': (3, 9),
 }
 
 #: A ``python_version`` comparison in a requirement's marker.
 MARKER = re.compile(r'''python_version\s*(<=|>=|==|!=|<|>)\s*['"](\d+)\.(\d+)['"]''')
 
-#: A ``Programming Language :: Python :: 3.N`` classifier.
-VERSION_CLASSIFIER = re.compile(r'^Programming Language :: Python :: (\d+\.\d+)$')
-
 #: The first setuptools on PyPI that reads an SPDX ``license`` string (PEP 639).
 FIRST_WITH_PEP_639 = (77, 0, 1)
 
 #: The first setuptools past every advisory the GitHub Advisory Database lists for it
-#: (GHSA-xmj3-9gf7-h52w's fix): the newest Pythons' build floor, and the conda recipe's.
+#: (GHSA-xmj3-9gf7-h52w's fix): the build floor, and the conda recipe's.
 FIRST_PAST_ADVISORIES = (84, 1, 0)
 
-#: A ``setuptools>=X.Y.Z`` requirement in :file:`pyproject.toml`, for the Pythons its marker names.
-SETUPTOOLS_FLOOR = re.compile(r"^setuptools>=(\d+)\.(\d+)\.(\d+); python_version (<=|>=|==|<|>) '(\d+)\.(\d+)'$")
+#: A ``setuptools>=X.Y.Z`` requirement in :file:`pyproject.toml`, with no marker.
+SETUPTOOLS_FLOOR = re.compile(r'^setuptools>=(\d+)\.(\d+)\.(\d+)$')
 
 #: A ``setuptools>=X.Y.Z`` requirement of the conda recipe.
 RECIPE_SETUPTOOLS = re.compile(r'^\s*(?:-\s*)?setuptools\s*>=\s*(\d+)\.(\d+)\.(\d+)\s*$')
-
-OPERATORS = {'<': operator.lt, '<=': operator.le, '==': operator.eq, '>=': operator.ge, '>': operator.gt}
 
 #: vermin's configuration, which the source distribution leaves out.
 VERMIN_INI = ROOT / 'vermin.ini'
@@ -127,10 +121,6 @@ PYTHON_PATH = re.compile(r'\$\{\{\s*steps\.(?P<id>[\w-]+)\.outputs\.python-path\
 MATRIX_VALUE = re.compile(r"\$\{\{\s*matrix\.(?P<key>[\w-]+)(?:\s*\|\|\s*'(?P<default>[^']*)')?\s*\}\}")
 #: A Python version, CPython's or PyPy's, as a matrix names it.
 VERSION = re.compile(r'(?:pypy)?(\d+)\.(\d+)')
-#: The tokens opening an f-string or a t-string, which :func:`ast.parse` reads at any ``feature_version`` from 3.12
-#: on, and a string prefix holding ``f`` or ``t``, as an older :mod:`tokenize` reads one.
-FORMATTED = frozenset(getattr(tokenize, name) for name in ('FSTRING_START', 'TSTRING_START') if hasattr(tokenize, name))
-FORMATTED_PREFIX = re.compile(r'[a-z]*[ft][a-z]*$', re.IGNORECASE)
 
 #: A :file:`util/` script a ``run:`` runs: an interpreter, its options, then the script by
 #: any path ending in its name, as project-status.yml runs the copy it fetches, or as
@@ -162,8 +152,8 @@ SCRIPT_NAME = re.compile(r'(?<![\w.-])(?P<stem>\w[\w-]*)\.py\b')
 #: The modules every test leg imports that name a script off :data:`UTIL_FLOOR_SCRIPTS` to load or run it, each
 #: skipping below the Python it needs, and how.
 GUARDED = {
-    'tests/project/test_ci_scripts.py': 'needs(), from the Python each script it loads needs',
-    'tests/project/test_test_tiers.py': 'skipIf, below the 3.11 util/python_versions.py needs',
+    'tests/project/test_ci_scripts.py': 'needs(), below SUPPORTED_FLOOR for each script off the floor set',
+    'tests/project/test_test_tiers.py': 'skipIf, below the 3.11 util/python_versions.py needs for tomllib',
 }
 
 #: The modules every test leg imports that name a script off :data:`UTIL_FLOOR_SCRIPTS` and neither load nor run
@@ -407,17 +397,6 @@ def floor_set(documents: dict[str, Any], latest: str) -> set[str]:
     return found
 
 
-def formatted_strings(source: str) -> list[int]:
-    """The line each f-string or t-string of ``source`` opens on: grammar newer than 3.5's."""
-    found = []
-    for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        prefix = re.match(r"[a-zA-Z]*", token.string)
-        if token.type in FORMATTED or (token.type == tokenize.STRING and prefix is not None
-                                       and FORMATTED_PREFIX.match(prefix.group(0))):
-            found.append(token.start[0])
-    return found
-
-
 def workflows() -> dict[str, Any]:
     """Every workflow under :data:`tests._workflows.WORKFLOWS`, parsed, by file name."""
     return {path.name: _workflows.load(path.name) for path in sorted(_workflows.WORKFLOWS.glob('*.yml'))}
@@ -438,15 +417,14 @@ def constant_from_floor(operator_: str, version: tuple[int, int]) -> bool:
     return version < FLOOR
 
 
-def setuptools_floors(pyproject: dict[str, Any]) -> list[tuple[tuple[int, int, int], str, tuple[int, int]]]:
-    """Each setuptools floor of ``pyproject``'s build requirements, with the comparison its marker makes."""
+def setuptools_floors(pyproject: dict[str, Any]) -> list[tuple[int, int, int]]:
+    """Each setuptools floor of ``pyproject``'s build requirements."""
     found = []
     for text in pyproject['build-system']['requires']:
         match = SETUPTOOLS_FLOOR.match(text)
         if match is None:
-            raise AssertionError(f'{text!r} is no setuptools floor for the Pythons its marker names')
-        major, minor, micro, op, python_major, python_minor = match.groups()
-        found.append(((int(major), int(minor), int(micro)), op, (int(python_major), int(python_minor))))
+            raise AssertionError(f'{text!r} is no setuptools floor without a marker')
+        found.append(tuple(map(int, match.groups())))
     return found
 
 
@@ -467,7 +445,7 @@ def named_scripts(path: pathlib.Path, stems: set[str]) -> set[str]:
 
 
 class RequiresPythonFloorTests(unittest.TestCase):
-    """``requires-python``, the classifiers and the requirements agree on 3.5."""
+    """``requires-python``, the classifiers and the requirements agree on 3.7."""
 
     def setUp(self) -> None:
         self.pyproject = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
@@ -481,18 +459,21 @@ class RequiresPythonFloorTests(unittest.TestCase):
             found += [(f'project.optional-dependencies.{extra}', text) for text in texts]
         return found
 
-    def test_requires_python_is_floored_at_3_5(self) -> None:
-        """The oldest CPython of .github/python-versions.toml, a KTLO leg's."""
+    def test_requires_python_is_floored_at_3_7(self) -> None:
+        """The oldest CPython of .github/python-versions.toml, and no version of either implementation is older:
+        an end-of-life version at or above the floor stays KTLO until 3.0.0 (#185)."""
         clauses = [clause.strip() for clause in self.project['requires-python'].split(',')]
         floors = [clause for clause in clauses if clause.startswith('>')]
-        self.assertEqual(floors, ['>=3.5'])
+        self.assertEqual(floors, ['>=3.7'])
         self.assertEqual(requires_python_floor(self.project['requires-python']), f'{FLOOR[0]}.{FLOOR[1]}')
         if not (ROOT / '.github').is_dir():
             self.skipTest('.github/ is not shipped in the source distribution')
-        versions = read_tiers()[1]['cpython']
-        oldest = min(versions, key=version_key)
-        self.assertEqual(version_key(oldest), FLOOR)
-        self.assertEqual(versions[oldest]['tier'], 'ktlo')
+        tiers = read_tiers()[1]
+        self.assertEqual(min(map(version_key, tiers['cpython'])), FLOOR)
+        below = [version for entries in tiers.values() for version in entries if version_key(version) < FLOOR]
+        self.assertEqual(below, [])
+        self.assertEqual({entry['tier'] for entries in tiers.values() for entry in entries.values()},
+                         {'supported', 'ktlo'})
 
     def test_classifiers_claim_python_3_only_on_both_implementations(self) -> None:
         classifiers = set(self.project['classifiers'])
@@ -507,7 +488,6 @@ class RequiresPythonFloorTests(unittest.TestCase):
                     for operator_, major, minor in MARKER.findall(text)
                     if constant_from_floor(operator_, (int(major), int(minor)))]
         self.assertEqual(constant, [])
-        self.assertTrue([text for _, text in self.requirements() if MARKER.search(text)], 'no marker was read')
 
     def test_a_marker_constant_from_the_floor_is_caught(self) -> None:
         """The fault case: a ``python_version`` marker below the floor, or ``<`` or ``>=`` the floor itself, reads
@@ -581,26 +561,18 @@ class LicenseMetadataTests(unittest.TestCase):
     def setUp(self) -> None:
         self.pyproject = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
 
-    def test_the_license_is_a_table_with_its_classifier_while_a_floor_reads_no_spdx_expression(self) -> None:
-        """setuptools reads an SPDX ``license`` string from 77.0.1 alone, and the oldest Pythons' floors predate it,
-        so the license stays a table, with its classifier."""
-        self.assertLess(min(floor for floor, _, _ in setuptools_floors(self.pyproject)), FIRST_WITH_PEP_639)
+    def test_the_license_is_an_spdx_expression_with_its_file_and_no_classifier(self) -> None:
+        """PEP 639's form (#185), which setuptools reads from 77.0.1 on and which the build floor meets."""
+        self.assertGreaterEqual(min(setuptools_floors(self.pyproject)), FIRST_WITH_PEP_639)
         project = self.pyproject['project']
-        self.assertEqual(project['license'], {'text': 'BSD 3-Clause License'})
-        self.assertNotIn('license-files', project)
-        self.assertEqual([text for text in project['classifiers'] if text.startswith('License ::')],
-                         ['License :: OSI Approved :: BSD License'])
+        self.assertEqual(project['license'], 'BSD-3-Clause')
+        self.assertEqual(project['license-files'], ['LICENSE'])
+        self.assertEqual([text for text in project['classifiers'] if text.startswith('License ::')], [])
 
-    def test_setuptools_is_floored_past_its_advisories_on_the_newest_pythons(self) -> None:
-        """The floor the newest version classifier meets, and the conda recipe's, which builds on ``latest``."""
-        self.assertEqual(setuptools_floors(self.pyproject), [
-            ((65, 5, 1), '<', (3, 8)), ((70, 0, 0), '==', (3, 8)), ((78, 1, 1), '==', (3, 9)),
-            (FIRST_PAST_ADVISORIES, '>=', (3, 10))])
+    def test_setuptools_is_floored_once_past_its_advisories(self) -> None:
+        """One floor for every Python, and the conda recipe's, which builds on ``latest``."""
+        self.assertEqual(setuptools_floors(self.pyproject), [FIRST_PAST_ADVISORIES])
         self.assertGreaterEqual(FIRST_PAST_ADVISORIES, FIRST_WITH_PEP_639, 'the floor should still read PEP 639')
-        newest = max(version_key(match.group(1))
-                     for match in map(VERSION_CLASSIFIER.match, self.pyproject['project']['classifiers']) if match)
-        met = [floor for floor, op, python in setuptools_floors(self.pyproject) if OPERATORS[op](newest, python)]
-        self.assertEqual(met, [FIRST_PAST_ADVISORIES])
 
         recipe = ROOT / 'conda' / 'lorem' / 'meta.yaml'
         if not recipe.is_file():
@@ -622,26 +594,24 @@ class UtilFloorTests(unittest.TestCase):
 
     """
 
-    def test_the_floors_are_the_oldest_cpythons_of_their_tiers(self) -> None:
-        """:data:`~tests._util_floors.UTIL_FLOOR` is ``requires-python``'s, and :data:`SUPPORTED_FLOOR` the oldest
-        supported CPython's."""
+    def test_the_floors_are_the_oldest_versions_of_their_tiers(self) -> None:
+        """:data:`~tests._util_floors.UTIL_FLOOR` is ``requires-python``'s, the oldest KTLO version's or below it,
+        and :data:`SUPPORTED_FLOOR` the oldest supported CPython's: the two meet while no CPython is KTLO."""
         self.assertEqual(UTIL_FLOOR, FLOOR)
-        self.assertLess(UTIL_FLOOR, SUPPORTED_FLOOR)
+        self.assertLessEqual(UTIL_FLOOR, SUPPORTED_FLOOR)
         if not (ROOT / '.github').is_dir():
             self.skipTest('.github/ is not shipped in the source distribution')
-        versions = read_tiers()[1]['cpython']
-        supported = [version for version, entry in versions.items() if entry['tier'] == 'supported']
+        tiers = read_tiers()[1]
+        supported = [version for version, entry in tiers['cpython'].items() if entry['tier'] == 'supported']
         self.assertEqual(min(map(version_key, supported)), SUPPORTED_FLOOR)
+        ktlo = [version for entries in tiers.values() for version, entry in entries.items() if entry['tier'] == 'ktlo']
+        self.assertLessEqual(UTIL_FLOOR, min(map(version_key, ktlo)))
 
     def test_the_floor_scripts_parse_at_the_util_floor(self) -> None:
-        """And hold no f-string, a 3.6 form that :func:`ast.parse` reads at any ``feature_version`` from 3.12 on."""
-        self.assertEqual(formatted_strings("x = f'{1}'\ny = rb'x'\nz = (b'a',\n     Rf'a')\n"), [1, 4])
         for name in sorted(UTIL_FLOOR_SCRIPTS):
             with self.subTest(script=name):
                 path = ROOT / name
-                text = path.read_text(encoding='utf-8')
-                ast.parse(text, filename=str(path), feature_version=UTIL_FLOOR)
-                self.assertEqual(formatted_strings(text), [])
+                ast.parse(path.read_text(encoding='utf-8'), filename=str(path), feature_version=UTIL_FLOOR)
 
     def test_every_other_script_parses_at_the_supported_floor(self) -> None:
         """Grammar only: a newer standard library or typing name parses."""
@@ -671,8 +641,9 @@ class UtilFloorTests(unittest.TestCase):
 
     def test_each_module_every_leg_imports_naming_another_script_skips_or_reads_it(self) -> None:
         """A module :func:`tests._tiers.every_leg` lists, naming a script off the floor set other than in a docstring,
-        skips below the Python it needs, :data:`GUARDED`, or only reads it, :data:`READS_ONLY`. A ``LATEST`` module
-        runs on ``latest`` alone, so it may load any."""
+        skips below the Python it needs, :data:`GUARDED`, or only reads it, :data:`READS_ONLY`, once a leg runs older
+        than :data:`SUPPORTED_FLOOR`, which those scripts keep to. A ``LATEST`` module runs on ``latest`` alone, so
+        it may load any."""
         others = {path.stem for path in (ROOT / 'util').glob('*.py')} - {
             pathlib.PurePosixPath(name).stem for name in UTIL_FLOOR_SCRIPTS}
         unguarded, guarded, readers = [], set(), set()
@@ -688,7 +659,8 @@ class UtilFloorTests(unittest.TestCase):
                 self.assertTrue(branches, f'{shown} loads {", ".join(sorted(named))} on every leg')
             elif named:
                 unguarded.append(f'{shown}: {", ".join(sorted(named))}')
-        self.assertEqual(unguarded, [])
+        # Every leg runs UTIL_FLOOR or newer, so none is older than SUPPORTED_FLOOR while the two meet.
+        self.assertEqual(unguarded if UTIL_FLOOR < SUPPORTED_FLOOR else [], [])
         self.assertEqual(sorted(READS_ONLY), sorted(readers), 'a reader listed names no such script')
         self.assertEqual(sorted(GUARDED), sorted(guarded), 'a guarded module listed names no such script')
 

@@ -118,14 +118,15 @@ class TestTheWorkflowShape(unittest.TestCase):
                 self.assertEqual(self.jobs[job_id]['if'], '${{ inputs.gate-only != true }}')
 
     def test_project_tests_runs_what_test_leaves_out(self) -> None:
-        """``test`` installs no PyYAML, so a module reading a workflow skips there; ``project-tests`` installs it
-        and runs :file:`tests/project`, on every diff, and ``gate`` runs the whole suite."""
+        """``test`` installs no PyYAML, so a module reading a workflow skips there; ``project-tests`` installs it,
+        with coverage, and runs :file:`tests/project`, on every diff, and ``gate`` runs the whole suite."""
         self.assertEqual([step['run'] for step in self.jobs['test']['steps'] if 'pip' in step.get('run', '')],
                          ['python -m pip install coverage'])
         project = self.jobs['project-tests']
         self.assertEqual(project['needs'], ['changes'])
         install, tests = project['steps'][-2:]
-        self.assertEqual(install['run'], 'python -m pip install PyYAML packaging isort -r docs/requirements.txt')
+        self.assertEqual(install['run'],
+                         'python -m pip install PyYAML packaging isort coverage -r docs/requirements.txt')
         self.assertEqual(tests['run'],
                          'python util/cap_file_size.py python -m unittest discover -s tests/project -t . -v')
         self.assertEqual(self.jobs['gate']['steps'][-2]['run'], install['run'])
@@ -169,10 +170,11 @@ class TestTheWorkflowShape(unittest.TestCase):
                                                                   "&& steps.checkout.outcome == 'success' "
                                                                   "&& (matrix.container || steps.setup.outcome == "
                                                                   "'success') }}"))
-        self.assertEqual({step['id']: step['if'] for step in chained}, {
+        self.assertEqual({step['id']: step['if'] for step in chained}, dict({
             name: "${{ steps.%s.outcome == 'success' }}" % gate for name, gate in
-            (('download', 'python'), ('pick', 'download'), ('install', 'pick'), ('verify', 'install'),
-             ('compile-util', 'python'))})
+            (('floor', 'python'), ('pick', 'download'), ('install', 'pick'), ('verify', 'install'),
+             ('compile-util', 'python'))},
+            download="${{ steps.python.outcome == 'success' && steps.floor.outputs.below != 'true' }}"))
         self.assertEqual([step['name'] for step in (ktlo, name, upload)], list(REPORTING))
         self.assertEqual(ktlo['if'], '${{ !cancelled() && matrix.ktlo == true }}')
         for step in (name, upload):

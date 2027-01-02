@@ -2,12 +2,14 @@
 # pylint: disable=protected-access, unused-argument
 """Each :mod:`lorem` function, with :mod:`random` and the word pool mocked."""
 
+from __future__ import annotations
+
 #: Test tier (#172): each lorem function, on every Python it supports.
 __tier__ = 'ALL'
 
 import itertools
 import unittest
-from typing import Any, Callable, Iterator, List, Optional, Sequence, TypeVar
+from typing import Callable, Iterator, List, Optional, TypeVar
 from unittest import mock
 
 import lorem
@@ -21,24 +23,9 @@ def islice(iterable: 'Iterator[_T]', stop: 'int') -> 'List[_T]':
     return list(itertools.islice(iterable, stop))
 
 
-def shuffle(x: 'List[Any]',
-            random: 'Optional[Callable[[], float]]' = None) -> 'None':
-    """Mock :func:`random.shuffle`, but actually do nothing."""
-
-
 def randint(a: 'int', b: 'int') -> 'int':
     """Mock :func:`random.randint`, but return the lower boundary."""
     return a
-
-
-def choice_first(seq: 'Sequence[_T]') -> '_T':
-    """Mock :func:`random.choice`, but return the first element."""
-    return seq[0]
-
-
-def choice_last(seq: 'Sequence[_T]') -> '_T':
-    """Mock :func:`random.choice`, but return the last element."""
-    return seq[-1]
 
 
 def pool(self: 'lorem.LoremGenerator', dupe: 'int' = 1) -> 'Iterator[str]':
@@ -49,30 +36,52 @@ def pool(self: 'lorem.LoremGenerator', dupe: 'int' = 1) -> 'Iterator[str]':
 class TestLorem(unittest.TestCase):
     """Unittest case for :mod:`lorem` module."""
 
-    # Mock :func:`random.shuffle`
-    mock_shuffle = mock.patch('random.shuffle', shuffle)
     # Mock :func:`random.randint`
     mock_randint = mock.patch('random.randint', randint)
-    # Mock :func:`random.choice` by choosing the first item.
-    mock_choice_first = mock.patch('random.choice', choice_first)
-    # Mock :func:`random.choice` by choosing the last item.
-    mock_choice_last = mock.patch('random.choice', choice_last)
 
-    # Mock :func:`lorem._gen_pool`.
+    # Mock :meth:`lorem.generator.LoremGenerator._gen_pool`.
     mock_pool = mock.patch('lorem.LoremGenerator._gen_pool', pool)
 
     def test_lorem_init(self) -> 'None':
-        """Test :func:`lorem.__init__`."""
-        iter_pool = ['lorem', 'ipsum']
-        with self.mock_shuffle:
-            inst = lorem.LoremGenerator(pool=iter_pool, dupe=2)
-            with self.assertWarns(DeprecationWarning):  # reading ``pool`` (#187)
-                list_pool = islice(inst.pool, 10)
-        self.assertEqual(list_pool, ['lorem', 'ipsum', 'lorem', 'ipsum', 'lorem',
-                                     'ipsum', 'lorem', 'ipsum', 'lorem', 'ipsum'])
+        """Test :meth:`lorem.generator.LoremGenerator.__init__`: each pass holds ``dupe`` copies of any pool (#223)."""
+        words = ['lorem', 'ipsum']
+        shuffled = []  # type: List[List[str]]
 
-    def test_random_cycle(self) -> 'None':
-        """Test :func:`lorem._random_cycle`: the items as given, then the pool, shuffled before every cycle."""
+        def record(x: 'List[str]', random: 'Optional[Callable[[], float]]' = None) -> 'None':
+            """Mock :func:`random.shuffle`, recording the list and leaving it as given."""
+            shuffled.append(list(x))
+
+        for kind, make in (('list', list), ('iterator', iter)):
+            for dupe in (2, 3):  # above 2 too, so a cap at two copies fails
+                with self.subTest(pool=kind, dupe=dupe):
+                    shuffled.clear()
+                    with mock.patch('random.shuffle', record):
+                        inst = lorem.LoremGenerator(pool=make(words), dupe=dupe)
+                        list_pool = islice(inst._pool, 4 * dupe + 2)  # into a third pass
+                    self.assertEqual(list_pool, words * (2 * dupe + 1))
+                    self.assertEqual(shuffled, [words * dupe] * 3)
+
+        # The pool is read on the first draw, not on construction.
+        unread = iter(words)
+        lorem.LoremGenerator(pool=unread, dupe=2)
+        self.assertEqual(list(unread), words)
+
+    def test_dupe_before_pool(self) -> 'None':
+        """``dupe`` is checked before the pool is read: below 1 draws nothing, a float is refused (#223)."""
+        for dupe in (0, -1):
+            with self.subTest(dupe=dupe):
+                unread = iter(['lorem', 'ipsum'])
+                with self.assertRaisesRegex(ValueError, '^the word pool is empty$'):
+                    lorem.LoremGenerator(pool=unread, dupe=dupe).gen_word()
+                self.assertEqual(next(unread), 'lorem')
+
+        unread = iter(['lorem', 'ipsum'])
+        with self.assertRaisesRegex(TypeError, "^'float' object cannot be interpreted as an integer$"):
+            lorem.LoremGenerator(pool=unread, dupe=2.0).gen_word()  # type: ignore[arg-type]
+        self.assertEqual(next(unread), 'lorem')
+
+    def test_gen_pool(self) -> 'None':
+        """Test :func:`lorem.LoremGenerator._gen_pool`: each pass shuffles a fresh copy of the pool (#205)."""
         shuffled = []  # type: List[List[str]]
 
         def reverse(x: 'List[str]', random: 'Optional[Callable[[], float]]' = None) -> 'None':
@@ -81,9 +90,9 @@ class TestLorem(unittest.TestCase):
             x.reverse()
 
         with mock.patch('random.shuffle', reverse):
-            cycled = islice(lorem._random_cycle(iter(['a', 'b', 'c'])), 10)
-        self.assertEqual(cycled, ['a', 'b', 'c', 'c', 'b', 'a', 'a', 'b', 'c', 'c'])
-        self.assertEqual(shuffled, [['a', 'b', 'c'], ['c', 'b', 'a'], ['a', 'b', 'c']])
+            drawn = islice(lorem.LoremGenerator(pool=iter(['a', 'b', 'c']))._pool, 7)
+        self.assertEqual(drawn, ['c', 'b', 'a', 'c', 'b', 'a', 'c'])
+        self.assertEqual(shuffled, [['a', 'b', 'c']] * 3)
 
     def test_gen_word(self) -> 'None':
         """Test :func:`lorem.LoremGenerator.gen_word`."""
@@ -134,14 +143,13 @@ class TestLorem(unittest.TestCase):
         self.assertEqual(sentence, 'Lorem.')
 
         with self.mock_randint:
-            with self.mock_choice_first:
-                sentence = inst.gen_sentence(comma=(1, 2), word_range=(1, 2))
+            sentence = inst.gen_sentence(comma=(1, 2), word_range=(1, 2))
         self.assertEqual(sentence, 'Ipsum, lorem.')
 
+        # Every comma drawn is placed, each before a clause of its own (#206).
         with self.mock_randint:
-            with self.mock_choice_last:
-                sentence = inst.gen_sentence(comma=(1, 2), word_range=(2, 4))
-        self.assertEqual(sentence, 'Ipsum lorem.')
+            sentence = inst.gen_sentence(comma=(2, 3), word_range=(2, 4))
+        self.assertEqual(sentence, 'Ipsum lorem, ipsum lorem, ipsum lorem.')
 
     def test_gen_paragraph(self) -> 'None':
         """Test :func:`lorem.LoremGenerator.gen_paragraph`."""
@@ -154,14 +162,12 @@ class TestLorem(unittest.TestCase):
         self.assertEqual(paragraph, 'Lorem. Ipsum.')
 
         with self.mock_randint:
-            with self.mock_choice_first:
-                paragraph = inst.gen_paragraph(comma=(1, 2), word_range=(1, 2), sentence_range=(2, 3))
+            paragraph = inst.gen_paragraph(comma=(1, 2), word_range=(1, 2), sentence_range=(2, 3))
         self.assertEqual(paragraph, 'Lorem, ipsum. Lorem, ipsum.')
 
         with self.mock_randint:
-            with self.mock_choice_last:
-                paragraph = inst.gen_paragraph(comma=(1, 2), word_range=(2, 4), sentence_range=(3, 4))
-        self.assertEqual(paragraph, 'Lorem ipsum. Lorem ipsum. Lorem ipsum.')
+            paragraph = inst.gen_paragraph(comma=(1, 2), word_range=(2, 4), sentence_range=(3, 4))
+        self.assertEqual(paragraph, 'Lorem ipsum, lorem ipsum. Lorem ipsum, lorem ipsum. Lorem ipsum, lorem ipsum.')
 
     def test_word(self) -> 'None':
         """Test :func:`lorem.word`."""

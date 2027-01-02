@@ -14,7 +14,7 @@ is ``ALL``, the ``load_tests`` hook of each test package loads the ``ALL`` modul
 empty, discovery runs as it would without the hook.
 
 Run as a script, it prints :func:`every_leg`, the files the Makefile's vermin targets check. Every leg runs this
-module, so it keeps to Python 3.5.
+module, so it keeps to Python 3.7.
 
 """
 
@@ -90,10 +90,11 @@ def _read(path):
 
 
 def _string(node):
-    """The value of the string literal ``node``, or None: an ``ast.Str`` before Python 3.8, an ``ast.Constant``
-    since."""
-    kind = type(node).__name__
-    value = getattr(node, 'value', None) if kind == 'Constant' else getattr(node, 's', None) if kind == 'Str' else None
+    """The value of the string literal ``node``, or None."""
+    if sys.version_info < (3, 8):  # 3.7 parses a string literal as ast.Str
+        value = node.s if isinstance(node, ast.Str) else None
+    else:
+        value = node.value if isinstance(node, ast.Constant) else None
     return value if isinstance(value, str) else None
 
 
@@ -101,8 +102,7 @@ def _assigns_marker(node):
     """Whether the statement ``node`` assigns :data:`MARKER` by name."""
     if isinstance(node, ast.Assign):
         return any(isinstance(target, ast.Name) and target.id == MARKER for target in node.targets)
-    return (isinstance(node, getattr(ast, 'AnnAssign', ())) and isinstance(node.target, ast.Name)
-            and node.target.id == MARKER)
+    return isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == MARKER
 
 
 def _tier_by_text(where, source):

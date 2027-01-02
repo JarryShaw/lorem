@@ -16,9 +16,8 @@ request into ``develop``. Neither ``develop`` nor ``main`` is pushed.
   lease, the recreated branch and the pull request it opens or leaves.
 
 :mod:`tests.project.test_docs_issue_pr_roles_unit` checks the file's form. The
-script needs Python 3.7, so every test here skips below it. The source
-distribution ships neither :file:`.github/` nor the pull request template, so the
-tests reading them skip there. Ported from DictDumper's, itself from PyPCAPKit's.
+source distribution ships neither :file:`.github/` nor the pull request template,
+so the tests reading them skip there. Ported from DictDumper's, itself from PyPCAPKit's.
 
 """
 

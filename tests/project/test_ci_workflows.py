@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """The workflows of #137: their pins, the test command, the gate, the KTLO legs, and the jobs holding a token.
 
+The KTLO legs (#225) gate nothing and stay green, and each job installing or testing on a matrix Python checks the
+tree's floor first, so that a leg below it installs and tests nothing.
+
 The pins on the text need nothing installed; the rest read the workflows with PyYAML,
 and ``Required checks passed``'s step runs under ``bash``. An sdist ships no
 ``.github/``, so every test here skips there.
@@ -17,12 +20,13 @@ import subprocess
 import tempfile
 import unittest
 
+from tests import _workflows
 from tests._bash import bash_argv
 from tests._util_floors import UTIL_FLOOR, UTIL_FLOOR_SCRIPTS
-# The readers, kept to Python 3.5 for the ALL modules, and re-exported for the modules importing them from here.
+# The readers, kept to Python 3.7 for the ALL modules, and re-exported for the modules importing them from here.
 from tests._workflow_files import (ROOT, WORKFLOWS, names, needs_tree, needs_yaml, steps, text,
                                    workflow, yaml)
-from tests.project.test_ci_python_versions import read_tiers
+from tests.project.test_ci_python_versions import expand, matrix, read_tiers
 
 TEST = 'python -m unittest discover -s tests -t . -v'
 COVERAGE = 'python -m coverage run --parallel-mode -m unittest discover -s tests -t .'
@@ -37,16 +41,52 @@ GREEN = dict([('CHANGES', 'success'), ('CODE', 'true'), ('TEST_ONLY', 'false')]
              + [(variable, 'success') for _, variable in GATING])
 #: What continues on error in unit-tests.yml, by job and step name, or id where it has none:
 #: ``python-versions``' first checkout attempt, whose retry fails the job where it fails too; the
-#: KTLO job and each of its steps (#132); the best-effort steps copying ``coverage``'s job summary;
-#: and ``platforms``. No job ``required-checks`` needs continues on error.
-CONTINUING = (('python-versions', 'checkout'), ('test-ktlo', ''), ('test-ktlo', 'checkout'), ('test-ktlo', 'setup'),
-              ('test-ktlo', 'Run unit tests'), ('test-ktlo', 'KTLO summary'), ('test-ktlo', 'Name the job summary'),
+#: KTLO job and each of its steps (#132); the best-effort steps copying ``test``'s and ``coverage``'s
+#: job summaries; and ``platforms``. No job ``required-checks`` needs continues on error.
+CONTINUING = (('python-versions', 'checkout'), ('test', 'Name the job summary'), ('test', 'Upload the job summary'),
+              ('test-ktlo', ''), ('test-ktlo', 'checkout'), ('test-ktlo', 'setup'),
+              ('test-ktlo', "Check the tree's Python floor"), ('test-ktlo', 'Run unit tests'),
+              ('test-ktlo', 'KTLO summary'), ('test-ktlo', 'Name the job summary'),
               ('test-ktlo', 'Upload the job summary'), ('coverage', 'Name the job summary'),
               ('coverage', 'Upload the job summary'), ('platforms', ''))
 
 
+#: The step naming a leg below the tree's floor (#225), and what it runs: on the leg's Python, or, in the jobs of
+#: :data:`CONDA_FLOOR_JOBS`, whose install creates the leg's interpreter, on conda's base Python for the leg's version.
+FLOOR_STEP = "Check the tree's Python floor"
+FLOOR_RUN = 'python util/python_floor.py'
+CONDA_FLOOR_RUN = 'python util/python_floor.py --python-version "$LOREM_PYTHON_VERSION"'
+CONDA_FLOOR_JOBS = {('create-release.yml', 'conda-test'), ('conda-dry-run.yml', 'conda-test')}
+#: A step that installs on a matrix Python, or tests or imports lorem there.
+INSTALLS = re.compile(r'\bpip install\b|\bconda create\b|\bunittest discover\b|\bimport lorem\b')
+#: Each job whose matrix names a Python, by workflow.
+MATRIX_PYTHON = {('unit-tests.yml', 'test'), ('unit-tests.yml', 'test-ktlo'),
+                 ('python-compatibility.yml', 'compatibility'), ('create-release.yml', 'pypi-ktlo'),
+                 ('create-release.yml', 'conda-test'), ('conda-dry-run.yml', 'conda-test')}
+#: The jobs holding KTLO legs alone, by workflow: a job holding supported legs too is Python Compatibility's alone.
+KTLO_JOBS = {('unit-tests.yml', 'test-ktlo'), ('create-release.yml', 'pypi-ktlo')}
+#: Python Compatibility's one step without ``continue-on-error``, which only a light diff's matrix runs.
+NOTICE = 'Skip on a docs-only or test-only diff'
+
+
 def runs(job):
     return '\n'.join(str(step.get('run', '')) for step in steps(job))
+
+
+def walk(job, leg, below):
+    """The steps of ``job`` that run on its matrix leg ``leg``, by name or id, where each step run succeeds and the
+    floor check outputs ``below``, on a push: ``changes`` finds code."""
+    context = {'needs': {'changes': {'outputs': {'light': 'false', 'code': 'true', 'test-only': 'false'}}},
+               'matrix': leg, 'steps': {}, _workflows.STATUS: {'cancelled': False, 'success': True, 'failure': False}}
+    ran = []
+    for step in steps(job):
+        holds = 'if' not in step or _workflows.evaluate_condition(str(step['if']), context)
+        if 'id' in step:
+            outputs = {'below': below} if step['id'] == 'floor' and holds else {}
+            context['steps'][step['id']] = {'outcome': 'success' if holds else 'skipped', 'outputs': outputs}
+        if holds:
+            ran.append(step.get('name') or step.get('id') or step.get('uses'))
+    return ran
 
 
 @needs_tree
@@ -244,7 +284,7 @@ class CompatibilityTest(unittest.TestCase):
         self.assertEqual(self.job['container'], '${{ matrix.container }}')
 
     def test_ktlo_steps(self):
-        ktlo = ('checkout', 'setup', 'python', 'download', 'pick', 'install', 'verify', 'compile-util')
+        ktlo = ('checkout', 'setup', 'python', 'floor', 'download', 'pick', 'install', 'verify', 'compile-util')
         found = [step for step in steps(self.job) if step.get('id') in ktlo]
         # Each once, so a missing or renamed id fails rather than going unchecked.
         self.assertEqual(sorted(step['id'] for step in found), sorted(ktlo))
@@ -274,6 +314,100 @@ class CompatibilityTest(unittest.TestCase):
         """:data:`~tests._util_floors.UTIL_FLOOR` is the oldest CPython of .github/python-versions.toml."""
         oldest = min(tuple(map(int, version.split('.'))) for version in read_tiers()[1]['cpython'])
         self.assertEqual(UTIL_FLOOR, oldest)
+
+
+@needs_tree
+@needs_yaml
+class FloorCheckTest(unittest.TestCase):
+    """#225: each job installing or testing on a matrix Python checks the tree's floor first; a leg below it installs
+    and tests nothing, and one at or above it runs as before."""
+
+    def test_the_matrix_python_jobs_are_known(self):
+        found = {(name, job_id) for name in names() for job_id, job in workflow(name)['jobs'].items()
+                 if 'matrix' in job.get('strategy', {}) and 'matrix.python-version' in str(job)}
+        self.assertEqual(found, MATRIX_PYTHON)
+
+    def test_each_checks_the_floor_before_it_installs(self):
+        for name, job_id in sorted(MATRIX_PYTHON):
+            job = workflow(name)['jobs'][job_id]
+            with self.subTest(workflow=name, job=job_id):
+                found = [step.get('name') for step in steps(job)]
+                self.assertEqual(found.count(FLOOR_STEP), 1)
+                floor = steps(job)[found.index(FLOOR_STEP)]
+                self.assertEqual(floor['id'], 'floor')
+                self.assertIn('LEG', floor['env'])
+                if (name, job_id) in CONDA_FLOOR_JOBS:
+                    self.assertEqual(floor['run'], CONDA_FLOOR_RUN)
+                    self.assertEqual(floor['env'].get('LOREM_PYTHON_VERSION'), '${{ matrix.python-version }}')
+                else:
+                    self.assertEqual(floor['run'], FLOOR_RUN)
+                installs = [index for index, step in enumerate(steps(job)) if INSTALLS.search(str(step.get('run', '')))]
+                self.assertTrue(installs)
+                self.assertLess(found.index(FLOOR_STEP), min(installs))
+
+    def test_a_leg_below_the_floor_installs_and_tests_nothing(self):
+        """Walked on every leg each matrix expands to from the tier file, below the floor and at it."""
+        for name, job_id in sorted(MATRIX_PYTHON):
+            job = workflow(name)['jobs'][job_id]
+            installing = {step.get('name') or step.get('id') for step in steps(job)
+                          if INSTALLS.search(str(step.get('run', '')))}
+            legs = expand(matrix(name, job_id))
+            self.assertTrue(legs, (name, job_id))
+            for leg in legs:
+                with self.subTest(workflow=name, job=job_id, leg=leg):
+                    below, meets = walk(job, leg, 'true'), walk(job, leg, 'false')
+                    self.assertIn(FLOOR_STEP, below)
+                    self.assertEqual(sorted(installing & set(below)), [])
+                    self.assertTrue(installing & set(meets))
+
+    def test_a_dropped_gate_is_caught(self):
+        """The mutant: an install that no longer waits on the floor check runs below it."""
+        job = workflow('python-compatibility.yml')['jobs']['compatibility']
+        leg = {'python-version': '3.7', 'ktlo': True, 'os': 'ubuntu-22.04'}
+        self.assertNotIn('Install the wheel', walk(job, leg, 'true'))
+        download = next(step for step in steps(job) if step.get('id') == 'download')
+        download['if'] = "${{ steps.python.outcome == 'success' }}"
+        self.assertIn('Install the wheel', walk(job, leg, 'true'))
+
+
+@needs_tree
+@needs_yaml
+class KtloTest(unittest.TestCase):
+    """#225, DictDumper#638's option B: the KTLO legs, the end-of-life versions at or above the floor, gate nothing
+    and stay green."""
+
+    def test_the_ktlo_jobs_are_known(self):
+        found = {(name, job_id) for name in names() for job_id, job in workflow(name)['jobs'].items()
+                 if str(job.get('name', '')).endswith('(KTLO)')}
+        self.assertEqual(found, KTLO_JOBS)
+
+    def test_no_job_needs_a_ktlo_job(self):
+        """So neither ``required-checks`` nor any release step waits on one, directly or through another job."""
+        for name in names():
+            jobs = workflow(name)['jobs']
+            ktlo = {job_id for stem, job_id in KTLO_JOBS if stem == name}
+            waiting = {job_id for job_id, job in jobs.items()
+                       if ktlo & set([job['needs']] if isinstance(job.get('needs'), str) else job.get('needs', []))}
+            with self.subTest(workflow=name):
+                self.assertEqual(sorted(waiting), [])
+
+    def test_every_ktlo_leg_continues_on_error(self):
+        """On the job and on each step, so a failed leg is a warning on a green run; in Python Compatibility, each
+        step on a KTLO leg but the light diff's notice, whose matrix holds no KTLO leg."""
+        for name, job_id in sorted(KTLO_JOBS):
+            job = workflow(name)['jobs'][job_id]
+            with self.subTest(workflow=name, job=job_id):
+                self.assertIs(job.get('continue-on-error'), True)
+                self.assertEqual([step.get('name') or step.get('id') for step in steps(job)
+                                  if step.get('continue-on-error') is not True], [])
+        job = workflow('python-compatibility.yml')['jobs']['compatibility']
+        on_ktlo = (True, '${{ matrix.ktlo == true }}')
+        self.assertEqual([step.get('name') or step.get('id') for step in steps(job)
+                          if step.get('continue-on-error') not in on_ktlo], [NOTICE])
+        light = expand(matrix('python-compatibility.yml', 'compatibility', light=True))
+        self.assertEqual([leg for leg in light if leg.get('ktlo')], [])
+        self.assertTrue([leg for leg in expand(matrix('python-compatibility.yml', 'compatibility'))
+                         if leg.get('ktlo')])
 
 
 @needs_tree

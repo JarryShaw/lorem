@@ -1,27 +1,30 @@
 # -*- coding: utf-8 -*-
-"""Output under :func:`random.seed` is a 1.x contract (#132): each call gives what 1.3.0.post3 gave.
+"""Output under :func:`random.seed` is a 2.x contract (#185): each call gives what 2.0.0 gives.
 
-:data:`GOLDEN` holds what ``v1.3.0.post3``'s :file:`lorem.py` returns for each of :data:`CALLS` under each seed,
-with the next :func:`random.getrandbits` after it, so a change to how many draws a call makes fails as well.
+The contract holds on the same Python, with an ordered pool and a deterministic ``func``, as each of :data:`CALLS`
+has. :data:`GOLDEN` holds what each returns under each seed, with the next :func:`random.getrandbits` after it,
+so a change to how many draws a call makes fails as well.
 
 """
 
-#: Test tier (#172): seeded output, a 1.x contract on every Python lorem supports.
+from __future__ import annotations
+
+#: Test tier (#172): seeded output, a 2.x contract on each Python lorem supports.
 __tier__ = 'ALL'
 
 import itertools
 import random
 import unittest
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, Iterable, List
 
 import lorem
 
 islice = itertools.islice
 
 
-def generate() -> List[str]:
-    """Call each :class:`lorem.LoremGenerator` method."""
-    gen = lorem.LoremGenerator(pool=('p', 'q', 'r'), dupe=2)
+def generate(pool: Iterable[str] = ('p', 'q', 'r')) -> List[str]:
+    """Call each :class:`lorem.LoremGenerator` method, with ``dupe=2``."""
+    gen = lorem.LoremGenerator(pool=pool, dupe=2)
     return [gen.gen_word(), gen.gen_sentence(comma=(0, 1), word_range=(2, 3)),
             gen.gen_paragraph(comma=(0, 1), word_range=(1, 2), sentence_range=(2, 2))]
 
@@ -29,6 +32,7 @@ def generate() -> List[str]:
 #: Representative calls of every public function.
 CALLS = {
     'generator': generate,
+    'generator_iter': lambda: generate(iter(('p', 'q', 'r'))),
     'word': lambda: list(islice(lorem.word(count=3), 7)),
     'word_func': lambda: list(islice(lorem.word(count=2, func='replace', args=('i', 'I')), 3)),
     'word_pool': lambda: list(islice(lorem.word(count=4, pool=('a', 'b', 'c')), 5)),
@@ -51,67 +55,89 @@ CALLS = {
 #: What each call gives, and the next ``random.getrandbits(32)``, by seed.
 GOLDEN = {
     0: {
-        'generator': (['q', 'R q p.', 'R p. P, r.'], 3860481052),
-        'get_paragraph': ('Consectetur ex, officia sed. Tempor./Velit.', 560468097),
+        'generator': (['q', 'R q p, r p p.', 'P r. Q q.'], 1332073689),
+        'generator_iter': (['q', 'R q p, r p p.', 'P r. Q q.'], 1332073689),
+        'get_paragraph': ('Sed. Mollit./Aliquip velit, ipsum ullamco, excepteur. Anim cillum, nostrud, '
+                          'proident exercitation.', 3498108526),
         'get_sentence': ('Sed mollit aliquip velit ipsum.', 3449629565),
-        'get_sentence_range': ('Occaecat nisi velit.|Ex reprehenderit.', 69617246),
-        'get_word': ('in-ipsum-qui-proident-mollit', 430272795),
-        'get_word_func': ('Ab Ab Cd', 1739178872),
+        'get_sentence_range': ('Fugiat exercitation et, ipsum labore velit, est minim.|Culpa excepteur veniam, '
+                               'aliquip anim cillum, nisi nulla.', 2351240810),
+        'get_word': ('fugiat-exercitation-et-ipsum-labore', 4265854110),
+        'get_word_func': ('Ab Cd Ab', 173879092),
         'get_word_iter': ('a c b', 173879092),
-        'paragraph': ('Ex adipiscing. Enim pariatur duis. Quis qui ea, sint ullamco.', 1765833703),
-        'paragraph_default': ('Laborum velit enim fugiat velit magna. Sit nulla aute irure nulla in. '
-                              'Reprehenderit veniam labore ullamco elit incididunt duis. Ut ad minim eu '
-                              'labore deserunt reprehenderit enim, culpa ad ipsum et voluptate excepteur do '
-                              'cillum. Lorem qui sit id nostrud in dolor, ex labore labore cillum. Aute ex '
-                              'quis esse laborum. Irure cillum irure ea, tempor ad consequat mollit enim '
-                              'laboris excepteur. Nostrud esse sit quis sunt sunt, est duis aliquip ut '
-                              'fugiat aliquip.', 3347335581),
-        'paragraph_pool': (['Y.', 'Y. X.', 'Y.'], 1358054485),
-        'sentence': (['Occaecat mollit ullamco.', 'Ex nisi.', 'Ex nisi.'], 3141722290),
-        'sentence_comma': ('Sed.', 391769539),
+        'paragraph': ('Sed mollit. Aliquip velit. Ipsum ullamco excepteur, anim cillum nostrud, proident '
+                      'exercitation.', 1294704107),
+        'paragraph_default': ('Sed mollit aliquip velit ipsum. Ullamco excepteur anim cillum nostrud proident '
+                              'exercitation. Est fugiat occaecat cupidatat, tempor ad veniam adipiscing non '
+                              'minim do dolor. Duis voluptate elit laboris consequat officia culpa. Labore '
+                              'reprehenderit enim amet nisi quis, consectetur lorem irure ut magna aute, nulla '
+                              'ea commodo sit. Deserunt laborum esse id eiusmod qui eu in, incididunt dolore '
+                              'aliqua ex sunt pariatur et sint. Esse est ipsum fugiat. Reprehenderit cillum '
+                              'nulla adipiscing nisi, ad eiusmod mollit irure incididunt, proident minim '
+                              'aliquip consequat. Ullamco nostrud qui in do tempor ex voluptate, officia enim '
+                              'sit aute excepteur pariatur duis eu, sed non consectetur commodo sint amet id '
+                              'dolore.', 2923108076),
+        'paragraph_pool': (['X y. X y.', 'X y.', 'X. Y.'], 424185324),
+        'sentence': ([
+                         'Sed mollit.',
+                         'Aliquip velit ipsum ullamco, excepteur anim.',
+                         'Cillum nostrud, proident exercitation est fugiat.',
+                     ], 4286255502),
+        'sentence_comma': ('Sed, mollit aliquip velit.', 1924014660),
         'sentence_default': ('Sed mollit aliquip velit ipsum.', 3449629565),
-        'word': (['minim', 'quis', 'id', 'minim', 'quis', 'id', 'minim'], 1539983294),
-        'word_func': (['occaecat', 'mollIt', 'occaecat'], 2089261940),
-        'word_iter': (['a', 'c', 'b', 'a', 'c', 'b'], 173879092),
-        'word_pool': (['b', 'a', 'c', 'c', 'b'], 2167613558),
+        'word': (['sed', 'mollit', 'aliquip', 'velit', 'ipsum', 'ullamco', 'excepteur'], 1024847607),
+        'word_func': (['sed', 'mollIt', 'alIquIp'], 1024847607),
+        'word_iter': (['a', 'c', 'b', 'c', 'b', 'a'], 4146640122),
+        'word_pool': (['a', 'c', 'b', 'c', 'b'], 4146640122),
     },
     1: {
-        'generator': (['r', 'P r p.', 'Q q. R q, p.'], 3871601465),
-        'get_paragraph': ('Do occaecat. Culpa laboris, laboris officia./Excepteur duis.', 2312748802),
-        'get_sentence': ('Eu voluptate labore consectetur aliqua anim esse incididunt, ex nostrud '
-                         'tempor eiusmod fugiat aliquip.', 1220455187),
-        'get_sentence_range': ('Esse cupidatat reprehenderit.', 3634390239),
-        'get_word': ('deserunt-nostrud-tempor', 1474644684),
-        'get_word_func': ('Ab Cd Cd', 2127877499),
+        'generator': (['r', 'P r p, q q r.', 'Q, p q. P r, q.'], 109289145),
+        'generator_iter': (['r', 'P r p, q q r.', 'Q, p q. P r, q.'], 109289145),
+        'get_paragraph': ('Eu voluptate, labore, consectetur aliqua. Anim esse, incididunt ex, nostrud./Tempor '
+                          'eiusmod. Fugiat aliquip, consequat, ea culpa.', 2357072719),
+        'get_sentence': ('Eu voluptate labore consectetur aliqua anim esse incididunt, ex nostrud tempor '
+                         'eiusmod fugiat aliquip consequat ea.', 3564976141),
+        'get_sentence_range': ('Esse cupidatat reprehenderit, aliquip eiusmod anim.', 3634390239),
+        'get_word': ('esse-cupidatat-reprehenderit', 1302957853),
+        'get_word_func': ('Cd Ab Cd', 1095513148),
         'get_word_iter': ('b c a', 1095513148),
-        'paragraph': ('Occaecat eiusmod aliquip. Voluptate dolor pariatur, officia ex sunt, laboris '
-                      'quis irure.', 1271622434),
-        'paragraph_default': ('Nostrud amet anim ex minim ad, in ut quis enim ad culpa. Occaecat sed commodo '
-                              'duis cillum aute. Consequat aliquip amet anim nulla, pariatur cupidatat '
-                              'deserunt minim magna elit. Laboris eiusmod nostrud duis ex consectetur amet. '
-                              'Est voluptate cupidatat officia deserunt. Proident eu culpa consectetur culpa '
-                              'anim ad. Officia officia aliquip deserunt quis sit officia adipiscing, '
-                              'aliquip ea ipsum sit reprehenderit, voluptate occaecat deserunt laborum '
-                              'exercitation ex adipiscing culpa.', 1375470614),
-        'paragraph_pool': (['Y y. X.', 'X x. X y.', 'X x. X y.'], 3871601465),
+        'paragraph': ('Eu voluptate labore, consectetur aliqua, anim esse incididunt. Ex nostrud tempor, '
+                      'eiusmod fugiat aliquip, consequat ea. Culpa non magna.', 3194298828),
+        'paragraph_default': ('Eu voluptate labore consectetur aliqua anim esse incididunt, ex nostrud tempor '
+                              'eiusmod fugiat aliquip consequat ea. Culpa non magna dolor nisi, sit sunt '
+                              'occaecat est sed veniam. Enim cupidatat minim ut qui ipsum irure nulla, elit '
+                              'officia laborum do duis reprehenderit ad lorem. Excepteur proident adipiscing '
+                              'velit aute deserunt et, mollit id exercitation ullamco, in cillum dolore amet '
+                              'pariatur quis sint. Laboris commodo magna sed amet, reprehenderit pariatur '
+                              'mollit sit aliquip consectetur laboris, laborum enim elit deserunt dolor fugiat '
+                              'lorem. Ut commodo minim esse ea tempor, dolore cupidatat cillum excepteur duis '
+                              'nulla. Et ad do occaecat, irure sint veniam eiusmod aliqua id adipiscing in, '
+                              'qui velit ipsum consequat aute incididunt ullamco exercitation. Anim sunt '
+                              'voluptate non proident nostrud labore est, culpa nisi ex eu quis officia '
+                              'proident. Laboris incididunt occaecat voluptate, eiusmod magna aute id fugiat, '
+                              'eu nulla reprehenderit nostrud ullamco deserunt est. Cupidatat ex pariatur '
+                              'aliquip et mollit in excepteur, ut consectetur sit elit commodo enim ipsum, qui '
+                              'irure consequat officia ea esse sint cillum.', 3574464663),
+        'paragraph_pool': (['Y.', 'X x. Y.', 'X. Y.'], 1143881027),
         'sentence': ([
-                         'Voluptate lorem enim, mollit qui amet nulla, ut non laboris.',
-                         'Id do.',
-                         'Id do.',
-                     ], 4041622260),
-        'sentence_comma': ('Eu voluptate labore.', 2180628982),
+                         'Eu voluptate labore consectetur, aliqua anim esse incididunt, ex nostrud tempor.',
+                         'Eiusmod fugiat aliquip consequat, ea culpa, non magna dolor.',
+                         'Nisi sit sunt, occaecat est sed, veniam enim cupidatat minim.',
+                     ], 1689440956),
+        'sentence_comma': ('Eu voluptate labore, consectetur aliqua anim, esse incididunt, ex nostrud '
+                           'tempor.', 3564976141),
         'sentence_default': ('Eu voluptate labore consectetur aliqua anim esse incididunt, ex nostrud tempor '
-                             'eiusmod fugiat aliquip.', 1220455187),
-        'word': (['nisi', 'laboris', 'labore', 'nisi', 'laboris', 'labore', 'nisi'], 1340050970),
-        'word_func': (['voluptate', 'lorem', 'voluptate'], 1647934407),
-        'word_iter': (['b', 'c', 'a', 'b', 'c', 'a'], 1095513148),
-        'word_pool': (['b', 'c', 'a', 'c', 'b'], 2095328386),
+                             'eiusmod fugiat aliquip consequat ea.', 3564976141),
+        'word': (['eu', 'voluptate', 'labore', 'consectetur', 'aliqua', 'anim', 'esse'], 3846467028),
+        'word_func': (['eu', 'voluptate', 'labore'], 3846467028),
+        'word_iter': (['b', 'c', 'a', 'c', 'a', 'b'], 2127877499),
+        'word_pool': (['b', 'c', 'a', 'c', 'a'], 2127877499),
     },
 }
 
 
 class TestSeededOutput(unittest.TestCase):
-    """Seeded output is reproducible, and is 1.3.0.post3's."""
+    """Seeded output is reproducible, and is 2.0.0's."""
 
     def test_golden(self) -> None:
         for seed, calls in GOLDEN.items():

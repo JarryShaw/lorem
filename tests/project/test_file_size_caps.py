@@ -11,7 +11,7 @@ Ported from DictDumper#435.
 * :class:`TestTheScript`: :file:`util/cap_file_size.py` caps the soft and hard
   limits at its ``LIMIT``, keeps a lower hard one, and execs the command, whose
   exit status is the step's, and which ``SIGXFSZ`` kills unless it is Python. The
-  KTLO legs run the script, so it keeps to 3.5 and these run on every leg.
+  KTLO legs run the script, so it keeps to the floor and these run on every leg.
 
 The source distribution does not ship :file:`.github/`, so :class:`TestTheSteps`
 skips there, as it does without PyYAML, and :class:`TestTheScript` skips where
@@ -45,7 +45,7 @@ CAPPED = re.compile(r'(?:if ! )?(?:[A-Z_]+=\S+ )*python util/cap_file_size\.py \
 #: The branch of the job below that runs where the cap cannot.
 WINDOWS = 'if [ "$RUNNER_OS" = "Windows" ]; then'
 UNCAPPED_JOB = ('unit-tests.yml', 'platforms')
-#: The suite, as every leg runs it.
+#: The suite's plain command, which the coverage leg runs under coverage instead.
 SUITE = 'python -m unittest discover -s tests -t . -v'
 #: A hard limit well under the script's, for a child to write past.
 SMALL = 1 << 20

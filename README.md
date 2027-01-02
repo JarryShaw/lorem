@@ -9,18 +9,19 @@ lorem is an open-source Python library that generates *lorem ipsum* placeholder 
 sentences and paragraphs -- from the words of the original passage, or from a word pool of your own.
 It installs as `python-lorem`, imports as `lorem`, and needs nothing outside the standard library.
 
-Requires **Python 3.5** or later. CI blocks on the Pythons that are not end-of-life, and tests the
-end-of-life ones without letting a failure block anything.
+Requires **Python 3.7** or later. CI blocks on the Pythons that are not end-of-life, and tests the
+end-of-life ones without letting a failure block anything. A source build needs Python 3.10 or
+later, so 3.7 to 3.9 install the wheel.
 
 ## Features
 
 | Feature | What it does |
 |---|---|
-| 📝 **Text as a string** | [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word), [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) and [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) return a number of random words, sentences or paragraphs, joined by `sep`. |
-| 🔁 **Endless generators** | [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word), [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) and [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) yield their `count` texts over and over, or a fresh one on every `next()` with `count=None`, so a caller takes as many as it needs. |
-| 🎲 **Random shapes** | A `get_*` function's `count` is a number or a `(low, high)` range to draw one from, and `comma`, `word_range` and `sentence_range` are `(low, high)` ranges for the most commas a sentence takes, the words in each of its clauses, and the sentences in a paragraph. |
+| 📝 **Text as a string** | [`get_word()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_word), [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_sentence) and [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_paragraph) return a number of random words, sentences or paragraphs, joined by `sep`. |
+| 🔁 **Endless generators** | [`word()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.word), [`sentence()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.sentence) and [`paragraph()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.paragraph) yield a fresh text on every `next()`, so a caller takes as many as it needs. |
+| 🎲 **Random shapes** | A `get_*` function's `count` is a number or a `(low, high)` range to draw one from, and `comma`, `word_range` and `sentence_range` are `(low, high)` ranges for the commas in a sentence, the words in each of its clauses, and the sentences in a paragraph. |
 | 📚 **Your own words** | `pool` takes words of your own in place of the original passage's, and the `func` of `word()` and `get_word()` transforms each word, as the name of a `str` method or a function. |
-| 🌱 **Seeded output** | What a call returns under a given `random.seed()` is part of the 1.x contract, so a test or a fixture can rely on it. |
+| 🌱 **Seeded output** | What a call returns under a given `random.seed()` is part of the 2.x contract, on the same Python with an ordered `pool` and a deterministic `func`, so a test or a fixture can rely on it. |
 
 ## Installation
 
@@ -49,6 +50,13 @@ From conda:
 conda install -c jarryshaw lorem
 ```
 
+On a Python older than 3.7, pin the 1.x line, whose 1.4.x releases get security fixes only, as
+[SECURITY.md](https://github.com/JarryShaw/lorem/blob/main/SECURITY.md) says:
+
+```shell
+pip install "python-lorem<2"
+```
+
 ## Usage
 
 A call seeded with `random.seed()` returns the same text on every run:
@@ -64,9 +72,8 @@ print(lorem.get_sentence())
 
 > Sed mollit aliquip velit ipsum.
 
-A `get_*` function takes its `count` as a number or as a range, and a generator yields its
-`count` texts without end, or fresh ones with `count=None`, so `itertools.islice` takes as many
-as are needed:
+A `get_*` function takes its `count` as a number or as a range, and a generator yields fresh
+text without end, so `itertools.islice` takes as many as are needed:
 
 ```python
 import itertools
@@ -75,8 +82,7 @@ import lorem
 
 print(lorem.get_paragraph(count=(2, 4)))  # two to four paragraphs, one to a line
 print(lorem.get_word(count=4, func='upper', pool=['spam', 'ham', 'eggs']))  # words of your own
-print(list(itertools.islice(lorem.sentence(count=2), 4)))  # the same two sentences, twice over
-print(list(itertools.islice(lorem.sentence(count=None), 4)))  # four sentences, each drawn afresh
+print(list(itertools.islice(lorem.sentence(), 4)))  # four sentences, each drawn afresh
 ```
 
 ## Troubleshooting
@@ -107,18 +113,18 @@ loads another file, such as a `lorem.py` of your own next to your script.
 ## Documentation
 
 The [official documentation](https://jarryshaw.github.io/lorem/) has the
-[API reference](https://jarryshaw.github.io/lorem/lorem.html), which draws how the functions call
-each other and has an entry for each name:
+[API reference](https://jarryshaw.github.io/lorem/lorem/index.html), which draws how the functions call
+each other and lists the page of each module, where each name has its entry:
 
 | Name | Gives | Parameters |
 |---|---|---|
-| [`get_word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_word) | random words, joined by `sep` | `count, sep, func, args, kwargs, pool` |
-| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_sentence) | random sentences, joined by `sep` | `count, sep, comma, word_range, *, pool` |
-| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.get_paragraph) | random paragraphs, joined by `sep` | `count, sep, comma, word_range, sentence_range, *, pool` |
-| [`word()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.word) | `count` random words, repeated in order without end, or each drawn afresh with `count=None` | `count, func, args, kwargs, *, pool` |
-| [`sentence()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.sentence) | `count` random sentences, repeated in random order without end, or each drawn afresh with `count=None` | `count, comma, word_range, *, pool` |
-| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem.html#lorem.paragraph) | `count` random paragraphs, repeated in random order without end, or each drawn afresh with `count=None` | `count, comma, word_range, sentence_range, *, pool` |
-| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem.html#lorem.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, dupe` |
+| [`get_word()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_word) | random words, joined by `sep` | `count, *, sep, func, args, kwargs, pool` |
+| [`get_sentence()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_sentence) | random sentences, joined by `sep` | `count, *, sep, comma, word_range, pool` |
+| [`get_paragraph()`](https://jarryshaw.github.io/lorem/lorem/strings.html#lorem.strings.get_paragraph) | random paragraphs, joined by `sep` | `count, *, sep, comma, word_range, sentence_range, pool` |
+| [`word()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.word) | random words without end, each drawn afresh | `count, *, func, args, kwargs, pool` |
+| [`sentence()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.sentence) | random sentences without end, each drawn afresh | `count, *, comma, word_range, pool` |
+| [`paragraph()`](https://jarryshaw.github.io/lorem/lorem/iterators.html#lorem.iterators.paragraph) | random paragraphs without end, each drawn afresh | `count, *, comma, word_range, sentence_range, pool` |
+| [`LoremGenerator`](https://jarryshaw.github.io/lorem/lorem/generator.html#lorem.generator.LoremGenerator) | the word pool the generators draw from, and the methods building each text | `pool, *, dupe` |
 
 Release notes are in the [changelog](https://jarryshaw.github.io/lorem/changelog.html);
 contribution guidelines are in

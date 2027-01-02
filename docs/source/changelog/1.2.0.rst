@@ -4,21 +4,22 @@
 *Reconstructed from the git history and the GitHub Release.*
 
 A word pool per call, which replaces the module-wide one, and the
-:class:`~lorem.LoremGenerator` class the functions build on.
+:class:`~lorem.generator.LoremGenerator` class the functions build on.
 
 * **Added** -- Each function takes the word pool it draws from as ``pool``,
   defaulting to the words of the original passage (:issue:`53`). It is the first
   parameter, so a positional ``count``, as in ``get_word(3)``, is taken as the pool;
   1.3.0 moves it last.
 
-* **Added** -- :class:`~lorem.LoremGenerator`, which generates words, sentences and
-  paragraphs from one pool.
+* **Added** -- :class:`~lorem.generator.LoremGenerator`, which generates words,
+  sentences and paragraphs from one pool.
 
 * **Changed** -- ``set_pool()`` is removed; pass ``pool`` instead.
 
-* **Changed** -- :func:`~lorem.sentence` and :func:`~lorem.paragraph` shuffle their
-  ``count`` items again on each pass after the first, where they repeated them in
-  order. :func:`~lorem.word` still repeats its words in order.
+* **Changed** -- :func:`~lorem.iterators.sentence` and
+  :func:`~lorem.iterators.paragraph` shuffle their ``count`` items again on each pass
+  after the first, where they repeated them in order. :func:`~lorem.iterators.word`
+  still repeats its words in order.
 
 * **Fixed** -- A range parameter, such as ``comma`` or a ``count`` range, is
   annotated as a tuple of two numbers, where it was annotated as a tuple of one
