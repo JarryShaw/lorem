@@ -1,4 +1,4 @@
-"""The last step of every KTLO matrix job: one warning per failed step (#137, PyPCAPKit#1672).
+"""The KTLO summary step of every KTLO matrix job: one warning per failed step (#137, PyPCAPKit#1672).
 
 Each step that can fail on a KTLO leg carries an ``id`` and a
 ``continue-on-error`` that holds on that leg, so its failure leaves the job, and

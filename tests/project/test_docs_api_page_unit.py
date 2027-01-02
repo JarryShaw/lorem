@@ -3,11 +3,13 @@
 defines them.
 
 * :class:`TestTheSource` -- :file:`lorem/generator.py` binds ``_TEXT`` with an assignment under a ``#:`` comment,
-  which Sphinx reads as its description, where it reads none for an import.
+  which Sphinx reads as its description, where it reads none for an import; its ``versionadded`` names 1.0.0, the
+  release that first shipped ``lorem._TEXT``.
 * :class:`TestTheBuild` -- a scratch Sphinx project holding :file:`docs/source/lorem/generator.rst`'s module
   directive and its ``_TEXT`` and ``LoremGenerator`` entries, with :file:`docs/source/conf.py`'s autodoc options,
-  shows ``_TEXT``'s own description, not :class:`tuple`'s, and the class's members in source order, which
-  ``member-order: bysource`` reads from the file of the class's ``__module__``. It skips without Sphinx.
+  shows ``_TEXT``'s own description and version note, not :class:`tuple`'s, and the class's members in source
+  order, which ``member-order: bysource`` reads from the file of the class's ``__module__``. It skips without
+  Sphinx.
 
 The source distribution ships neither :file:`docs/source/lorem/generator.rst` nor :file:`docs/source/conf.py`, so
 each skips there, and a checkout without them fails.
@@ -37,12 +39,21 @@ MEMBERS = ('gen_word', 'gen_sentence', 'gen_paragraph')
 
 
 def comment(name: str) -> str | None:
-    """The ``#:`` comment directly above the module-level assignment binding ``name`` in :data:`MODULE`, if any."""
+    """The ``#:`` block directly above the module-level assignment binding ``name`` in :data:`MODULE`, if any.
+
+    Each line loses its ``#:`` and one space after it, as Sphinx reads the block.
+    """
     lines = MODULE.read_text(encoding='utf-8').splitlines()
     for node in ast.parse('\n'.join(lines)).body:
         if isinstance(node, ast.Assign) and [getattr(target, 'id', None) for target in node.targets] == [name]:
-            above = lines[node.lineno - 2].strip()
-            return above[2:].strip() if above.startswith('#:') else None
+            block: list[str] = []
+            for line in reversed(lines[:node.lineno - 1]):
+                stripped = line.strip()
+                if not stripped.startswith('#:'):
+                    break
+                text = stripped[2:]
+                block.insert(0, text[1:] if text.startswith(' ') else text)
+            return '\n'.join(block) if block else None
     return None
 
 
@@ -51,7 +62,10 @@ class TestTheSource(unittest.TestCase):
     def test_text_is_assigned_under_its_description(self) -> None:
         shipped(PAGE)
         self.assertRegex(PAGE.read_text(encoding='utf-8'), r'(?m)^\.\. autodata:: _TEXT$')
-        self.assertEqual(comment('_TEXT'), 'The original lorem ipsum text pool.')
+        description, _, notes = (comment('_TEXT') or '').partition('\n\n')
+        self.assertEqual(description, 'The original lorem ipsum text pool.')
+        # lorem._TEXT first shipped in 1.0.0, a release it keeps wherever it has moved (#220).
+        self.assertEqual(notes, '.. versionadded:: 1.0.0')
 
 
 @unittest.skipUnless(HAS_SPHINX, 'Sphinx is not installed')
@@ -90,6 +104,7 @@ class TestTheBuild(unittest.TestCase):
     def test_text_shows_its_own_description(self) -> None:
         built = self.build()
         self.assertIn('The original lorem ipsum text pool.', built)
+        self.assertIn('Added in version 1.0.0.', built)
         self.assertNotIn('Built-in immutable sequence', built)
 
     def test_the_members_render_in_source_order(self) -> None:

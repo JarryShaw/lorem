@@ -52,9 +52,10 @@ ordered pool and a deterministic `func`, so a change must not alter what a seede
 Entries live in `docs/source/changelog/<version>.rst`, one page per final release, a pre- or
 post-release folding into the next final one's, listed newest first in the toctree of
 `docs/source/changelog.rst`. A page groups its entries in sections by kind, *Added*, *Changed*,
-*Deprecated*, *Fixed* and the rest, each entry a bullet citing its issue as `` :issue:`NNN` ``; a
-small page may keep flat bullets led by their kind, `* **Fixed** -- …` (*Changelog Entry
-Granularity* in `docs/source/contributing/conventions/process.rst`).
+*Deprecated*, *Fixed* and the rest, each entry a bullet citing its issue and its pull request,
+`` (:issue:`NNN`, :pr:`NNN`) ``, or the pull request alone where no issue holds the change; a small
+page may keep flat bullets led by their kind, `* **Fixed** -- …` (*Changelog Entry Granularity* in
+`docs/source/contributing/conventions/process.rst`).
 
 **Pull requests add no changelog entry of their own.** The maintainer writes a release's entries in
 one changelog pull request, because pull requests that each edit the same file conflict on every

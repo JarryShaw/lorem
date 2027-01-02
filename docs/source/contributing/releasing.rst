@@ -43,6 +43,9 @@ A final release runs these steps in order (:issue:`130`):
    :file:`docs/source/changelog/<version>.rst`, with :file:`CHANGELOG.md` regenerated
    from the newest by ``python util/changelog_md.py``: feature pull requests carry
    none (``CONTRIBUTING.md``), and each one's entry is folded into it once it merges.
+   Work that merges after it has merged takes its entries in a follow-up changelog
+   pull request, as 2.0.0's for :issue:`225` and :issue:`226` did, never in its own
+   pull request.
 #. **A docs sweep** runs once they have closed and before the bump: the documentation
    re-checked against the code and the rules on :ref:`documentation`.
 
