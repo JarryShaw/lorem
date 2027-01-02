@@ -64,9 +64,9 @@ Actors and Roles
        worktree, ending in one commit pushed to its own branch, its pull request
        opened, and a report; a direct change stops at its local commits.
      - Pushes anywhere but its own branch, labels, links, comments, edits the
-       changelog outside the release's central changelog pull request or
-       :ref:`a direct change <maintenance-direct-changes>` fixing a nit in it, or
-       spawns agents of its own.
+       changelog outside the release's central changelog pull request, a follow-up
+       one once that has merged, or :ref:`a direct change
+       <maintenance-direct-changes>` fixing a nit in it, or spawns agents of its own.
    * - Reviewer
      - A cross-review of one head on a model other than the author's, read-only,
        returning a verdict.
@@ -127,11 +127,12 @@ only once that sweep's enumeration has returned.
    review never read, so the next wave reviews the head; a fix round's delta verdict
    that lands before the round's squashed push is held for that push. **Read the
    head's checks at job level before calling it ready**: a red job means it is not,
-   whatever the verdict, but for Unit Tests' ``test-ktlo`` and ``platforms`` legs,
-   which are non-blocking (:doc:`workflows`): a red one holds no pull request, and is
-   named and fixed in a change of its own. A failed ``test-ktlo`` step leaves its leg
-   green, so read the ``KTLO summary`` warnings too. A leg skipped below the tree's
-   floor, with its notice, holds nothing (:ref:`ktlo-tier`).
+   whatever the verdict, but for Unit Tests' ``test-ktlo`` and ``platforms`` legs and
+   Python Compatibility's (KTLO) legs, which are non-blocking (:doc:`workflows`): a
+   red one holds no pull request, and is named and fixed in a change of its own. A
+   failed step of a ``test-ktlo`` or Compat (KTLO) leg leaves the leg green, so read
+   their ``KTLO summary`` warnings too. A leg skipped below the tree's floor, with its
+   notice, holds nothing (:ref:`ktlo-tier`).
    A ``NEEDS CHANGES`` that takes ``review: needs-changes`` goes back to the original
    worker, which holds its context, and the pull request's CI runs are cancelled
    (`After a Merge`_); one on a stack the pushed patch does not match only takes
@@ -284,8 +285,9 @@ already has, its wording or a claim the entry gets wrong, with :file:`CHANGELOG.
 regenerated from the page, and nothing but comments in :file:`.github/`, packaging or
 configuration, is a *direct change* unless it needs the owner's review, as a rule the
 owner has not ruled on does. An entry added to the changelog, or moved between kinds
-or sections, goes through the release's central changelog pull request
-(:ref:`release-lines`). A change to comments qualifies where only comment lines change
+or sections, goes through the release's central changelog pull request, or a
+follow-up one once that has merged (:ref:`release-lines`). A change to comments
+qualifies where only comment lines change
 and the file parses the same, a workflow's ``run:`` script compared without its
 comment lines. A direct change needs no issue and no pull request: the coordinator
 alone pushes it straight to the branch it targets, ``main`` for a fix to the released
@@ -421,7 +423,8 @@ After a Merge
    nor updated: it merges with a merge commit, never a squash, so ``develop`` keeps
    ``main``'s history (:doc:`workflows`).
 #. **The changelog fold**: the merged pull request's entry, or each issue's for a
-   pair, goes into the release's central changelog pull request (:ref:`release-lines`).
+   pair, goes into the release's central changelog pull request, or a follow-up one
+   once that has merged (:ref:`release-lines`).
 #. **Worktrees and branches**: the merged pull request's worktree is removed, and its
    local branch deleted. The repository deletes a merged pull request's head branch
    itself, ``develop`` included, so ``develop`` is never a pull request's head: a
@@ -498,7 +501,8 @@ push and the pull request from the template into ``main`` for a fix to the relea
 line or ``main``'s CI and release upkeep, or into ``develop`` for a minor or major
 release (a direct change stops at its local commits), and no label, link, comment or
 sub-agent, and no changelog edit outside the release's central changelog pull
-request or a direct change fixing a nit in it; the files each parallel worker owns,
+request, a follow-up one once that has merged, or a direct change fixing a nit in it;
+the files each parallel worker owns,
 which are off limits; and what to report: each commit's sha as soon as it exists, so
 the cross-review starts on it while the worker finishes verifying, then the report,
 once the work is checked against the reviewer's checklist the brief carries.
