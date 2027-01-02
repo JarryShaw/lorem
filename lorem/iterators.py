@@ -127,7 +127,7 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         count: :obj:`None`, or an integer of one or more, which draws the same.
         comma: Random range for the number of commas in a sentence. The function will use
             :func:`random.randint` to choose that number, and place that many commas, each before a
-            clause of its own.
+            clause of its own. Its low bound must be at least 0.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
@@ -138,7 +138,8 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
-        ValueError: If ``count`` is below one, ``word_range``'s low bound is below 1, or ``pool`` holds no words.
+        ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s low bound is
+            below 1, or ``pool`` holds no words.
 
     .. versionadded:: 1.0.0
 
@@ -183,6 +184,7 @@ def sentence(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     """
     if count is not None:
         count = _count(count, 1)
+    _check_range('comma', comma, 0)
     _check_range('word_range', word_range)
     _refuse_str(pool)
     sentences = _sentence(comma, word_range, pool)
@@ -223,7 +225,7 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
         count: :obj:`None`, or an integer of one or more, which draws the same.
         comma: Random range for the number of commas in a sentence. The function will use
             :func:`random.randint` to choose that number, and place that many commas, each before a
-            clause of its own.
+            clause of its own. Its low bound must be at least 0.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
@@ -237,8 +239,8 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
 
     Raises:
         TypeError: If ``count`` is neither an integer nor :obj:`None`, or ``pool`` is a :obj:`str`.
-        ValueError: If ``count`` is below one, ``word_range``'s or ``sentence_range``'s low bound is below 1,
-            or ``pool`` holds no words.
+        ValueError: If ``count`` is below one, ``comma``'s low bound is below 0, ``word_range``'s or
+            ``sentence_range``'s low bound is below 1, or ``pool`` holds no words.
 
     .. versionadded:: 1.0.0
 
@@ -284,6 +286,7 @@ def paragraph(count: int | None = None, *, comma: tuple[int, int] = (0, 2),
     """
     if count is not None:
         count = _count(count, 1)
+    _check_range('comma', comma, 0)
     _check_range('word_range', word_range)
     _check_range('sentence_range', sentence_range)
     _refuse_str(pool)

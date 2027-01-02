@@ -124,7 +124,7 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
         sep: Separator between each sentence.
         comma: Random range for the number of commas in a sentence. The function will use
             :func:`random.randint` to choose that number, and place that many commas, each before a
-            clause of its own.
+            clause of its own. Its low bound must be at least 0.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
@@ -139,8 +139,8 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
             :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s low
-            bound is below 1.
+            no words, or ``count`` is a tuple whose high bound is below its low one, or ``comma``'s low bound is
+            below 0, or ``word_range``'s low bound is below 1.
 
     .. versionadded:: 1.0.0
 
@@ -176,6 +176,7 @@ def get_sentence(count: int | tuple[int, int] = 1, *,
 
     """
     count = _draw_count(count)
+    _check_range('comma', comma, 0)
     _check_range('word_range', word_range)
     _refuse_str(pool)
     if count:
@@ -214,7 +215,7 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
             (``\r\n`` on Windows, ``\n`` on POSIX).
         comma: Random range for the number of commas in a sentence. The function will use
             :func:`random.randint` to choose that number, and place that many commas, each before a
-            clause of its own.
+            clause of its own. Its low bound must be at least 0.
         word_range: Random range for number of words in each comma-separated clause of a sentence. The
             function will use :func:`random.randint` to choose a random integer as the number of words. Its
             low bound must be at least 1.
@@ -232,8 +233,8 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
             :exc:`TypeError` or :exc:`ValueError` by Python version; before 3.12, an integral float such as
             ``2.0`` draws.
         ValueError: If ``count`` is, or draws, a number below zero, or one above zero and ``pool`` holds
-            no words, or ``count`` is a tuple whose high bound is below its low one, or ``word_range``'s or
-            ``sentence_range``'s low bound is below 1.
+            no words, or ``count`` is a tuple whose high bound is below its low one, or ``comma``'s low bound is
+            below 0, or ``word_range``'s or ``sentence_range``'s low bound is below 1.
 
     .. versionadded:: 1.0.0
 
@@ -271,6 +272,7 @@ def get_paragraph(count: int | tuple[int, int] = 1, *,
 
     """
     count = _draw_count(count)
+    _check_range('comma', comma, 0)
     _check_range('word_range', word_range)
     _check_range('sentence_range', sentence_range)
     _refuse_str(pool)
