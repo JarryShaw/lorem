@@ -49,14 +49,20 @@ Breaking Changes
   changes for a ``dupe`` above 1 (:issue:`223`, :pr:`224`).
 
 * A sentence takes exactly the number of commas ``comma`` draws, where each went in
-  with even odds until one did not, and a ``word_range`` or ``sentence_range`` whose
-  low bound is below 1 raises :exc:`ValueError`, where 1.4.0 warned, as does a
-  ``comma`` whose low bound is below 0, which 1.4.0 accepted without a warning
-  (:issue:`206`, :pr:`215`, :issue:`237`, :pr:`239`).
+  with even odds until one did not, and a ``word_range`` or ``sentence_range`` of two
+  integers whose low bound is below 1 raises :exc:`ValueError`, where 1.4.0 warned, as
+  does a ``comma`` of two integers whose low bound is below 0, which 1.4.0 accepted
+  without a warning (:issue:`206`, :pr:`215`, :issue:`237`, :pr:`239`).
 
 * A :class:`str` ``pool`` raises :exc:`TypeError` wherever a pool is taken, before any
   word is drawn, where 1.x drew its letters as words and 1.4.0 warned
   (:issue:`207`, :pr:`216`).
+
+* A ``pool`` entry that is empty or whitespace only raises :exc:`ValueError` wherever
+  an empty pool does, on the call for a sequence, set, mapping or mapping view and on
+  the first draw for any other iterable or a
+  :class:`~lorem.generator.LoremGenerator`'s pool, where 1.4.0 accepted it without a
+  warning and drew it as a word (:issue:`238`, :pr:`251`).
 
 * ``LoremGenerator.pool``, which warned on reading in 1.4.0, is removed and the word
   pool is private, so :meth:`~lorem.generator.LoremGenerator.gen_word` no longer draws
