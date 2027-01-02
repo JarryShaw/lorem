@@ -4,6 +4,18 @@
 Ports of what :mod:`lorem` relies on from a Python newer than its floor, each behind a
 :data:`sys.version_info` branch, so the code keeps the newer grammar.
 
+.. list-table::
+   :header-rows: 1
+
+   * - Name
+     - Below
+     - Supplied By
+     - On Newer Interpreters
+   * - :func:`resolve_annotations`
+     - Python 3.10
+     - evaluates each string hint into its :mod:`typing` equivalent
+     - a no-op
+
 :func:`resolve_annotations` ports the evaluation of annotations. :mod:`lorem` writes its hints as
 ``int | None`` (:pep:`604`, 3.10) and ``list[str]`` (:pep:`585`, 3.9), which ``from __future__ import
 annotations`` keeps as strings. Before 3.10, :func:`typing.get_type_hints` cannot evaluate them, so there
@@ -15,7 +27,10 @@ from __future__ import annotations
 import sys
 import types
 
-__all__ = ['resolve_annotations']
+__all__ = [
+    # functions
+    'resolve_annotations',
+]
 
 
 def _functions(module: types.ModuleType) -> list[types.FunctionType]:
@@ -35,22 +50,20 @@ def _functions(module: types.ModuleType) -> list[types.FunctionType]:
     return found
 
 
-if sys.version_info >= (3, 10):
-    def resolve_annotations(*modules: types.ModuleType) -> None:
-        """Leave each annotation of ``modules`` a string, which :func:`typing.get_type_hints` evaluates."""
-        del modules
-else:  # pragma: no cover
+# typing.get_type_hints evaluates PEP 585's generics from 3.9 and PEP 604's unions from 3.10, so the hints
+# ``from __future__ import annotations`` keeps as strings all evaluate from 3.10 (#226).
+if sys.version_info < (3, 10):  # pragma: no cover
     import builtins
     import collections.abc
     import typing
     from typing import Any
 
-    #: Each generic a Python before 3.9 cannot subscript, by its :mod:`typing` alias.
+    #: Generics a Python before 3.9 cannot subscript, each by its :mod:`typing` alias.
     _GENERICS = {list: typing.List, tuple: typing.Tuple, dict: typing.Dict, set: typing.Set,
                  frozenset: typing.FrozenSet, type: typing.Type,
                  collections.abc.Callable: typing.Callable, collections.abc.Iterable: typing.Iterable,
                  collections.abc.Iterator: typing.Iterator, collections.abc.Sequence: typing.Sequence,
-                 collections.abc.Sized: typing.Sized, collections.abc.Mapping: typing.Mapping}
+                 collections.abc.Mapping: typing.Mapping}
 
     class _Hint:
         """A value an annotation names, taking ``|`` as :data:`typing.Union` and ``[]`` as its alias's."""
@@ -98,3 +111,7 @@ else:  # pragma: no cover
                 for name, hint in list(annotations.items()):
                     if isinstance(hint, str):
                         annotations[name] = _evaluate(hint, function.__globals__)
+else:
+    def resolve_annotations(*modules: types.ModuleType) -> None:
+        """Leave each annotation of ``modules`` a string, which :func:`typing.get_type_hints` evaluates."""
+        del modules
