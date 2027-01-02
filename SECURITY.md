@@ -14,7 +14,7 @@ lorem requires Python 3.7 or later. CI blocks on CPython 3.11 through 3.15 and P
 tests CPython 3.7 through 3.10 and PyPy 3.8 through 3.11 without blocking. Those are best-effort,
 and a report that only reproduces on another interpreter is still welcome.
 
-On a Python older than 3.7, pin `python-lorem<2`: the 1.x line runs there.
+On a Python older than 3.7, pin `python-lorem<2`: the 1.x line runs on 3.5 and later.
 
 ## Reporting a Vulnerability
 
