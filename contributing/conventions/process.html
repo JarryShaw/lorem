@@ -526,7 +526,10 @@ direct push; <strong>everything else, a feature included, targets</strong> <code
 next minor, <code class="docutils literal notranslate"><span class="pre">X.Y.0</span></code>, or major, <code class="docutils literal notranslate"><span class="pre">N.0.0</span></code>, release. <code class="docutils literal notranslate"><span class="pre">develop</span></code> merges into <code class="docutils literal notranslate"><span class="pre">main</span></code>
 only at a minor or major release (<a class="reference internal" href="../releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>), and Sync Develop merges
 <code class="docutils literal notranslate"><span class="pre">main</span></code> into <code class="docutils literal notranslate"><span class="pre">develop</span></code> after every push to <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/137">#137</a>,
-<a class="reference internal" href="../workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p>
+<a class="reference internal" href="../workflows.html"><span class="doc">GitHub Actions Workflows</span></a>). <strong>A fix to 2.0.0 targets</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code> <strong>after</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code>
+<strong>has merged into it for that release</strong>, a docs sweep’s or test-suite audit’s
+included, so it ships in 2.0.0, and Sync Develop carries it to <code class="docutils literal notranslate"><span class="pre">develop</span></code>. Ruled on
+<a class="extlink-pr reference external" href="https://github.com/JarryShaw/lorem/pull/235">#235</a>; no issue holds the ruling.</p>
 <p><strong>A pull request into</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code> <strong>is linked to its issues, and they are closed,
 by hand.</strong> GitHub acts on a closing keyword only in a pull request into the default
 branch, so one into <code class="docutils literal notranslate"><span class="pre">develop</span></code> creates no link and closes nothing. Each issue is

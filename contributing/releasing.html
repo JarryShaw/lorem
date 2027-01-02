@@ -304,9 +304,9 @@
 <p class="admonition-title">Important</p>
 <p>The <strong>operational contract</strong> for cutting a release: what a maintainer touches by
 hand, and what is left to Create Release, <code class="file docutils literal notranslate"><span class="pre">.github/workflows/create-release.yml</span></code>.</p>
-<p><strong>The manual steps are the central changelog pull request, the docs sweep, the
-version bump, the release’s approval and, at a minor or major release, the
-test-suite audit and merging</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code> <strong>into</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code> <strong>from a</strong>
+<p><strong>The manual steps are the central changelog pull request and any follow-up one,
+the docs sweep, the version bump, the release’s approval and, at a minor or major
+release, the test-suite audit and merging</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code> <strong>into</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code> <strong>from a</strong>
 <code class="docutils literal notranslate"><span class="pre">merge/develop-X.Y.0</span></code> <strong>copy</strong>, with the milestones opened and closed around
 them. A patch release adds turning <code class="docutils literal notranslate"><span class="pre">PATCH_PLANNED</span></code> on as its scope issue is filed
 and off once it is published, unless another is planned. Create Release publishes
@@ -343,20 +343,22 @@ pull request.</p></li>
 <li><p><strong>A docs sweep</strong> runs once they have closed and before the bump: the documentation
 re-checked against the code and the rules on <a class="reference internal" href="conventions/documentation.html#documentation"><span class="std std-ref">Writing the Documentation</span></a>.</p>
 <p id="sweep-rounds">It runs in rounds over the scope the release’s scope issue sets, each on
-<code class="docutils literal notranslate"><span class="pre">develop</span></code>’s tip, <code class="docutils literal notranslate"><span class="pre">main</span></code>’s for a patch release, once the previous round’s fixes
-have landed, and each reviewing those fixes too. The rounds end at the first one
-that finds nothing, or once two rounds in a row find only nits, whose nits are
-fixed before the release goes on. A finding is <strong>substantive</strong> when the package,
-CI, a workflow, a bot or the release does the wrong thing; when a user page,
-docstring or changelog entry states wrongly what a typical call does; when it is a
-security exposure; or when its fix needs the owner’s decision or a change to the
-repository’s settings. Any other finding, such as an edge case worded loosely, a
-comment, help text or a missing test pin, is a <strong>nit</strong>.</p>
+<code class="docutils literal notranslate"><span class="pre">develop</span></code>’s tip, <code class="docutils literal notranslate"><span class="pre">main</span></code>’s for a patch release and for 2.0.0 from <code class="docutils literal notranslate"><span class="pre">develop</span></code>’s
+merge into <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), once the previous round’s fixes have landed,
+and each reviewing those fixes too. The rounds end at the first one that finds
+nothing, or once two rounds in a row find only nits, whose nits are fixed before the
+release goes on. A finding is <strong>substantive</strong> when the package, CI, a workflow, a
+bot or the release does the wrong thing; when a user page, docstring or changelog
+entry states wrongly what a typical call does; when it is a security exposure; or
+when its fix needs the owner’s decision or a change to the repository’s settings.
+Any other finding, such as an edge case worded loosely, a comment, help text or a
+missing test pin, is a <strong>nit</strong>.</p>
 </li>
 <li><p><strong>At a minor or major release, a test-suite audit</strong> runs beside the docs sweep.
-Its changes land in <code class="docutils literal notranslate"><span class="pre">develop</span></code> before <code class="docutils literal notranslate"><span class="pre">develop</span></code> merges into <code class="docutils literal notranslate"><span class="pre">main</span></code>, each
-keeping the coverage of what it touches, and drop a test only where a named
-mutation shows another still catches what it guarded (<a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a>).</p></li>
+Its changes land in <code class="docutils literal notranslate"><span class="pre">develop</span></code> before <code class="docutils literal notranslate"><span class="pre">develop</span></code> merges into <code class="docutils literal notranslate"><span class="pre">main</span></code>, or in
+<code class="docutils literal notranslate"><span class="pre">main</span></code> after it for 2.0.0 (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), each keeping the coverage of what it
+touches, and drop a test only where a named mutation shows another still catches
+what it guarded (<a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a>).</p></li>
 <li><p><strong>At a minor or major release,</strong> <code class="docutils literal notranslate"><span class="pre">develop</span></code> <strong>merges into</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code>, once
 everything the scope issue lists as holding before that merge does. The merge’s
 pull request is opened from <code class="docutils literal notranslate"><span class="pre">merge/develop-X.Y.0</span></code>, a copy of <code class="docutils literal notranslate"><span class="pre">develop</span></code> kept at
@@ -365,12 +367,12 @@ its tip until the merge, so that deleting the merged head branch leaves
 <li><p><strong>At a minor or major release, the next line’s milestone opens</strong> unless it is open
 already, with that line’s scope issue in it.</p></li>
 <li><p><strong>The version-bump push, which dates the release’s changelog entry</strong>
-(<a class="reference internal" href="#the-version-bump">The Version Bump</a>), with the changelog pull request merged no later, <strong>which
-starts Create Release once it passes Unit Tests on</strong> <code class="docutils literal notranslate"><span class="pre">main</span></code>, <strong>then the
-approval</strong>, which the run asks for once its Conda Dry Run of that commit has
-passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). Pushing the <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag on that commit, or
-dispatching Create Release on <code class="docutils literal notranslate"><span class="pre">main</span></code>, starts Create Release by hand. A Unit
-Tests start whose <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> is tagged already, at any commit, releases
+(<a class="reference internal" href="#the-version-bump">The Version Bump</a>), with the changelog pull requests, a follow-up’s included,
+merged no later, <strong>which starts Create Release once it passes Unit Tests on</strong>
+<code class="docutils literal notranslate"><span class="pre">main</span></code>, <strong>then the approval</strong>, which the run asks for once its Conda Dry Run of
+that commit has passed (<a class="extlink-issue reference external" href="https://github.com/JarryShaw/lorem/issues/203">#203</a>). Pushing the <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> tag on that
+commit, or dispatching Create Release on <code class="docutils literal notranslate"><span class="pre">main</span></code>, starts Create Release by hand. A
+Unit Tests start whose <code class="docutils literal notranslate"><span class="pre">v&lt;version&gt;</span></code> is tagged already, at any commit, releases
 nothing.</p>
 <p id="release-freeze"><strong>The release freeze</strong> holds <code class="docutils literal notranslate"><span class="pre">main</span></code> from the bump until the release has started:
 nothing else lands on it, so the release ships the commit the docs sweep checked.

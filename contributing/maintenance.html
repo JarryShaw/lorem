@@ -412,12 +412,13 @@ with none is a gap to close. Re-check each <code class="docutils literal notrans
 sweep it clears, swap the label and dispatch. Strip state and <code class="docutils literal notranslate"><span class="pre">review:</span></code> labels
 from closed items.</p></li>
 <li><p><strong>A new pull request</strong>: the coordinator gives it its type label (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>)
-once it opens, whoever opened it – Sync Develop from <code class="docutils literal notranslate"><span class="pre">sync/main</span></code> and Python
-Versions from <code class="docutils literal notranslate"><span class="pre">bot/python-versions</span></code> included – except Dependabot’s, which take
-no type label, only the labels Dependabot puts on them. <strong>A worker’s</strong>: check its
-base is <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release
-upkeep, and <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), its head
-sha, and that its diff touches only the files its brief gave it; set its
+once it opens, whoever opened it – Sync Develop from <code class="docutils literal notranslate"><span class="pre">sync/main</span></code>, Python
+Versions from <code class="docutils literal notranslate"><span class="pre">bot/python-versions</span></code> and Issue and PR Kinds from
+<code class="docutils literal notranslate"><span class="pre">bot/issue-pr-kinds</span></code> included – except Dependabot’s, which take no type label,
+only the labels Dependabot puts on them. <strong>A worker’s</strong>: check its base is <code class="docutils literal notranslate"><span class="pre">main</span></code>
+for a fix to the released line or to 2.0.0 after its merge, or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and
+release upkeep, and <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), its
+head sha, and that its diff touches only the files its brief gave it; set its
 milestone; link each issue it closes (<a class="reference internal" href="#label-state-machines">Label State Machines</a>); set
 <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">running</span></code> for the cross-review begun on the worker’s first sha,
 dispatching one on its head where none was begun. <strong>A fix round’s squashed push</strong>,
@@ -527,14 +528,14 @@ where it drifts, the coordinator dispatches Project Status rather than correctin
 <pre  class="mermaid">
         flowchart TD
     accTitle: Pull request lifecycle, issue to cross-review or direct push
-    accDescr: Flowchart: from a pending issue, a dispatched worker's commits go on top in its own worktree, each sha sent before its report. A change that may go straight to main or develop goes to the coordinator, which verifies it and either pushes it straight to the branch it targets, closing any issue, or sends it back to the worker. For any other change, once the Actions queue is under 20, the coordinator checks merge-tree, rebasing only on a conflict, and the worker squashes its commits, pushes its branch and opens a pull request into main for a fix to the released line or main's CI and release upkeep, or into develop for a minor or major release, where CI runs. The coordinator verifies it, then labels and links the pull request, whose cross-review began on the first sha, unless new tests that neither fail on the base nor, where the behaviour already holds, catch a named mutation send it back to the original worker, which adds commits on top in its kept worktree. The cross-review, CI and that fix round continue in the next flowchart.
+    accDescr: Flowchart: from a pending issue, a dispatched worker's commits go on top in its own worktree, each sha sent before its report. A change that may go straight to main or develop goes to the coordinator, which verifies it and either pushes it straight to the branch it targets, closing any issue, or sends it back to the worker. For any other change, once the Actions queue is under 20, the coordinator checks merge-tree, rebasing only on a conflict, and the worker squashes its commits, pushes its branch and opens a pull request into main for a fix to the released line or to 2.0.0 after its merge, or main's CI and release upkeep, or into develop for a minor or major release, where CI runs. The coordinator verifies it, then labels and links the pull request, whose cross-review began on the first sha, unless new tests that neither fail on the base nor, where the behaviour already holds, catch a named mutation send it back to the original worker, which adds commits on top in its kept worktree. The cross-review, CI and that fix round continue in the next flowchart.
 
     I[&quot;Issue labelled pending&quot;] --&gt; D[&quot;Dispatch a worker&lt;br/&gt;issue becomes wip&quot;]
     D --&gt; W[&quot;Worker: commits on&lt;br/&gt;top in its worktree,&lt;br/&gt;new tests, each sha&lt;br/&gt;sent, then a report&quot;]
     W --&gt; K{&quot;May it go straight&lt;br/&gt;to main or develop?&quot;}
     K --&gt;|no| Q{&quot;Actions queue&lt;br/&gt;under 20?&quot;}
     Q --&gt;|no| H[&quot;Worker reports held&quot;] --&gt; Q
-    Q --&gt;|yes| P[&quot;Coordinator checks&lt;br/&gt;merge-tree, rebasing&lt;br/&gt;only on a conflict;&lt;br/&gt;worker squashes, pushes&lt;br/&gt;its branch and opens&lt;br/&gt;the pull request&lt;br/&gt;into main for a fix&lt;br/&gt;to the released line&lt;br/&gt;or main's CI and&lt;br/&gt;release upkeep, or&lt;br/&gt;into develop for a&lt;br/&gt;minor or major release,&lt;br/&gt;from the repository&lt;br/&gt;template&quot;]
+    Q --&gt;|yes| P[&quot;Coordinator checks&lt;br/&gt;merge-tree, rebasing&lt;br/&gt;only on a conflict;&lt;br/&gt;worker squashes, pushes&lt;br/&gt;its branch and opens&lt;br/&gt;the pull request&lt;br/&gt;into main for a fix&lt;br/&gt;to the released line&lt;br/&gt;or to 2.0.0 after&lt;br/&gt;its merge, or main's&lt;br/&gt;CI and release upkeep,&lt;br/&gt;or into develop for a&lt;br/&gt;minor or major release,&lt;br/&gt;from the repository&lt;br/&gt;template&quot;]
     P --&gt; V{&quot;Coordinator verifies&lt;br/&gt;the diff and the tests;&lt;br/&gt;do the new tests fail&lt;br/&gt;on the base, or catch&lt;br/&gt;a named mutation&lt;br/&gt;where the behaviour&lt;br/&gt;already holds?&quot;}
     K --&gt;|yes| V
     V --&gt;|&quot;no, a pull request&quot;| FX[&quot;The original worker&lt;br/&gt;adds commits on top&lt;br/&gt;in its kept worktree&quot;]
@@ -546,7 +547,7 @@ where it drifts, the coordinator dispatches Project Status rather than correctin
 <pre  class="mermaid">
         flowchart TD
     accTitle: Pull request lifecycle, cross-review to merge
-    accDescr: Flowchart, continuing the previous one from its cross-review, CI and fix round: a NEEDS CHANGES verdict on the pushed patch, which labels the pull request review: needs-changes and cancels its CI runs, or a red job other than a test-ktlo or platforms leg sends it back to the original worker, which adds commits on top in its kept worktree. A delta review by the resumed previous reviewer, of 12 to 15 min, begins on the round's first sha and returns the next verdict, while the commits are squashed, pushed under a queue of 40 and verified by the coordinator. A delta verdict that lands before the push is held for it, the label staying the round's verdict until then. Where a delta verdict is held for the push's patch, its git patch-id --stable matching, the label goes straight to it. Otherwise the push puts the pull request at review: running to wait on the delta review's verdict while that review is still running, and at review: pending once it has ended, so the next wave reviews the head. Either verdict landing on a pushed head, on a stack the pushed patch does not match, puts it at review: pending too. GOOD TO GO on the pushed patch with every job but the test-ktlo and platforms legs green is reported ready, the owner merges and the steps after a merge follow.
+    accDescr: Flowchart, continuing the previous one from its cross-review, CI and fix round: a NEEDS CHANGES verdict on the pushed patch, which labels the pull request review: needs-changes and cancels its CI runs, or a red job other than a test-ktlo, platforms or Compat (KTLO) leg sends it back to the original worker, which adds commits on top in its kept worktree. A delta review by the resumed previous reviewer, of 12 to 15 min, begins on the round's first sha and returns the next verdict, while the commits are squashed, pushed under a queue of 40 and verified by the coordinator. A delta verdict that lands before the push is held for it, the label staying the round's verdict until then. Where a delta verdict is held for the push's patch, its git patch-id --stable matching, the label goes straight to it. Otherwise the push puts the pull request at review: running to wait on the delta review's verdict while that review is still running, and at review: pending once it has ended, so the next wave reviews the head. Either verdict landing on a pushed head, on a stack the pushed patch does not match, puts it at review: pending too. GOOD TO GO on the pushed patch with every job but the test-ktlo, platforms and Compat (KTLO) legs green is reported ready, the owner merges and the steps after a merge follow.
 
     R[&quot;Labels, milestone,&lt;br/&gt;issue links, then&lt;br/&gt;review: running for&lt;br/&gt;the cross-review on&lt;br/&gt;another model, begun&lt;br/&gt;on the first sha&quot;] --&gt; VD{&quot;Verdict&quot;}
     VD --&gt;|&quot;NEEDS CHANGES&lt;br/&gt;on the pushed patch&quot;| NC[&quot;review: needs-changes,&lt;br/&gt;its CI runs cancelled&quot;]
@@ -563,7 +564,7 @@ where it drifts, the coordinator dispatches Project Status rather than correctin
     PE --&gt; VD
     VD --&gt;|&quot;either verdict landing&lt;br/&gt;on a pushed head, on&lt;br/&gt;a stack the pushed&lt;br/&gt;patch does not match&quot;| PE
     VD --&gt;|&quot;GOOD TO GO&lt;br/&gt;on the pushed patch&quot;| GG[&quot;review: good-to-go&quot;]
-    GG --&gt; RDY{&quot;Every job but the&lt;br/&gt;test-ktlo and&lt;br/&gt;platforms legs&lt;br/&gt;green at the head?&quot;}
+    GG --&gt; RDY{&quot;Every job but the&lt;br/&gt;test-ktlo, platforms&lt;br/&gt;and Compat (KTLO)&lt;br/&gt;legs green at the head?&quot;}
     CI[&quot;CI runs&quot;] --&gt; RDY
     RDY --&gt;|no| FX
     RDY --&gt;|yes| M[&quot;Reported ready;&lt;br/&gt;the owner merges&quot;]
@@ -577,42 +578,42 @@ under <code class="file docutils literal notranslate"><span class="pre">util/</s
 already has, its wording or a claim the entry gets wrong, with <code class="file docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>
 regenerated from the page, and nothing but comments in <code class="file docutils literal notranslate"><span class="pre">.github/</span></code>, packaging or
 configuration, is a <em>direct change</em> unless it needs the owner’s review, as a rule the
-owner has not ruled on does. An entry added to the changelog, or moved between kinds
-or sections, goes through the release’s central changelog pull request, or a
-follow-up one once that has merged (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>). A change to comments
-qualifies where only comment lines change
-and the file parses the same, a workflow’s <code class="docutils literal notranslate"><span class="pre">run:</span></code> script compared without its
+owner has not ruled on does. An entry added to the changelog for a change it does not
+yet record, or moved between kinds or sections, goes through the release’s central
+changelog pull request, or a follow-up one once that has merged (<a class="reference internal" href="releasing.html#release-lines"><span class="std std-ref">Release Lines</span></a>);
+splitting an entry into bullets in its own section, or adding a citation it lacks,
+fixes its wording. A change to comments qualifies where only comment lines change and
+the file parses the same, a workflow’s <code class="docutils literal notranslate"><span class="pre">run:</span></code> script compared without its
 comment lines. A direct change needs no issue and no pull request: the coordinator
 alone pushes it straight to the branch it targets, <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released
-line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release,
-first checking that no open pull request edits the same hunk, and closes any issue it
-covers; every other change goes through a pull request. Sync Develop carries a push to
-<code class="docutils literal notranslate"><span class="pre">main</span></code> into <code class="docutils literal notranslate"><span class="pre">develop</span></code> (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>). A red <code class="docutils literal notranslate"><span class="pre">main</span></code> is fixed on the same sweep
-(<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>): straight to it where the fix is a direct change, freeze or not,
-and through a pull request otherwise. Every other direct push to <code class="docutils literal notranslate"><span class="pre">main</span></code> waits out
-<a class="reference internal" href="releasing.html#release-freeze"><span class="std std-ref">the release freeze</span></a>, which does not hold <code class="docutils literal notranslate"><span class="pre">develop</span></code>. A direct
-push lands as one commit per logical change, never a stack of worker or fix commits,
-its squashed tree checked against the verified tree. All of <code class="docutils literal notranslate"><span class="pre">tests/project/</span></code> runs
-first, with what <code class="docutils literal notranslate"><span class="pre">project-tests</span></code> installs, not only the docs tests, and the Docs
-build (<a class="reference internal" href="testing.html"><span class="doc">Testing</span></a>) where Sphinx renders the change. Where it touches
-<code class="file docutils literal notranslate"><span class="pre">lorem/</span></code>, <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">pycodestyle</span></code> runs
-too, with <code class="docutils literal notranslate"><span class="pre">RUN=</span></code> outside pipenv, and where it touches a workflow, <code class="docutils literal notranslate"><span class="pre">actionlint</span></code>, as
-Lint runs it, since a comment in a <code class="docutils literal notranslate"><span class="pre">run:</span></code> script can hold a shellcheck directive:
-each is a blocking step of Lint, and no push runs Lint, so a finding of either would
-turn the next pull request’s <code class="docutils literal notranslate"><span class="pre">Lint</span></code> red. Lint lints nothing under <code class="file docutils literal notranslate"><span class="pre">util/</span></code>, so
-before the push a script there is checked by its tests in <code class="docutils literal notranslate"><span class="pre">tests/project/</span></code> alone.
-For a direct change that adds a test, the proof that it fails without its fix, or
-catches a named mutation (<a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a>), goes in its worker’s report, since no
-pull request carries it.</p>
+line or to 2.0.0 after its merge, or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, <code class="docutils literal notranslate"><span class="pre">develop</span></code> for
+a minor or major release, first checking that no open pull request edits the same
+hunk, and closes any issue it covers; every other change goes through a pull request.
+Sync Develop carries a push to <code class="docutils literal notranslate"><span class="pre">main</span></code> into <code class="docutils literal notranslate"><span class="pre">develop</span></code> (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>). A red
+<code class="docutils literal notranslate"><span class="pre">main</span></code> is fixed on the same sweep (<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>): straight to it where the fix
+is a direct change, freeze or not, and through a pull request otherwise. Every other
+direct push to <code class="docutils literal notranslate"><span class="pre">main</span></code> waits out <a class="reference internal" href="releasing.html#release-freeze"><span class="std std-ref">the release freeze</span></a>, which
+does not hold <code class="docutils literal notranslate"><span class="pre">develop</span></code>. A direct push lands as one commit per logical change, never
+a stack of worker or fix commits, its squashed tree checked against the verified tree.
+All of <code class="docutils literal notranslate"><span class="pre">tests/project/</span></code> runs first, with what <code class="docutils literal notranslate"><span class="pre">project-tests</span></code> installs, not only
+the docs tests, and the Docs build (<a class="reference internal" href="testing.html"><span class="doc">Testing</span></a>) where Sphinx renders the change.
+Where it touches <code class="file docutils literal notranslate"><span class="pre">lorem/</span></code>, <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">pycodestyle</span></code> runs too, with <code class="docutils literal notranslate"><span class="pre">RUN=</span></code> outside
+pipenv, and where it touches a workflow, <code class="docutils literal notranslate"><span class="pre">actionlint</span></code>, as Lint runs it, since a
+comment in a <code class="docutils literal notranslate"><span class="pre">run:</span></code> script can hold a shellcheck directive: each is a blocking step
+of Lint, and no push runs Lint, so a finding of either would turn the next pull
+request’s <code class="docutils literal notranslate"><span class="pre">Lint</span></code> red. Lint lints nothing under <code class="file docutils literal notranslate"><span class="pre">util/</span></code>, so before the push a
+script there is checked by its tests in <code class="docutils literal notranslate"><span class="pre">tests/project/</span></code> alone. For a direct change
+that adds a test, the proof that it fails without its fix, or catches a named mutation
+(<a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a>), goes in its worker’s report, since no pull request carries it.</p>
 <ul class="simple">
 <li><p><strong>Verifying a worker</strong> means reading its diff with three dots against the merge
 base, re-running its tests from inside its tree, and watching the new tests fail
 on the base, or catch a named mutation where the behaviour already holds, as
 <a class="reference internal" href="conventions/test-coverage.html#test-coverage"><span class="std std-ref">Testing a Change</span></a> asks.</p></li>
-<li><p><strong>The pull request</strong> targets <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s
-CI and release upkeep, and <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release
-(<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), follows <code class="file docutils literal notranslate"><span class="pre">.github/PULL_REQUEST_TEMPLATE.md</span></code> verbatim,
-ticking only what holds and exactly one commit type, and ends with a
+<li><p><strong>The pull request</strong> targets <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released line or to 2.0.0
+after its merge, or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, and <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or
+major release (<a class="reference internal" href="conventions/process.html#process"><span class="std std-ref">Running the Repository</span></a>), follows <code class="file docutils literal notranslate"><span class="pre">.github/PULL_REQUEST_TEMPLATE.md</span></code>
+verbatim, ticking only what holds and exactly one commit type, and ends with a
 <code class="docutils literal notranslate"><span class="pre">Closes</span> <span class="pre">#N</span></code> line per issue, which a pull request into <code class="docutils literal notranslate"><span class="pre">develop</span></code> keeps for the
 reader rather than for GitHub.</p></li>
 <li><p><strong>At push time the work is checked against its base branch’s head</strong> with
@@ -724,8 +725,9 @@ minor or major release merges a copy of it into <code class="docutils literal no
 The branch of one closed unmerged is deleted through the REST API, one branch per
 call. <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">develop</span></code>, <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code>, <code class="docutils literal notranslate"><span class="pre">stable</span></code> and <code class="docutils literal notranslate"><span class="pre">rtd/*</span></code> are never
 deleted, nor a branch an open pull request heads, which deleting it closes, such as
-<code class="docutils literal notranslate"><span class="pre">sync/main</span></code>, or <code class="docutils literal notranslate"><span class="pre">bot/python-versions</span></code> once its workflow has opened a pull
-request from the branch of one closed unmerged (<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p></li>
+<code class="docutils literal notranslate"><span class="pre">sync/main</span></code>, or <code class="docutils literal notranslate"><span class="pre">bot/issue-pr-kinds</span></code> or <code class="docutils literal notranslate"><span class="pre">bot/python-versions</span></code> once its
+workflow has opened a pull request from the branch of one closed unmerged
+(<a class="reference internal" href="workflows.html"><span class="doc">GitHub Actions Workflows</span></a>).</p></li>
 </ol>
 <p><strong>The coordinator cancels no run on a pull request</strong>, as a cancelled run leaves a red
 mark on its commit. <strong>A</strong> <code class="docutils literal notranslate"><span class="pre">review:</span> <span class="pre">needs-changes</span></code> <strong>pull request is the exception</strong>,
@@ -806,14 +808,14 @@ subject ending <code class="docutils literal notranslate"><span class="pre">(#N)
 included, going on top until whoever pushes squashes them into it just before the
 push, so a delta review reads a fix round’s alone, the queue threshold before the
 push and the pull request from the template into <code class="docutils literal notranslate"><span class="pre">main</span></code> for a fix to the released
-line or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, or into <code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major
-release (a direct change stops at its local commits), and no label, link, comment or
-sub-agent, and no changelog edit outside the release’s central changelog pull
-request, a follow-up one once that has merged, or a direct change fixing a nit in it;
-the files each parallel worker owns,
-which are off limits; and what to report: each commit’s sha as soon as it exists, so
-the cross-review starts on it while the worker finishes verifying, then the report,
-once the work is checked against the reviewer’s checklist the brief carries.</p>
+line or to 2.0.0 after its merge, or <code class="docutils literal notranslate"><span class="pre">main</span></code>’s CI and release upkeep, or into
+<code class="docutils literal notranslate"><span class="pre">develop</span></code> for a minor or major release (a direct change stops at its local
+commits), and no label, link, comment or sub-agent, and no changelog edit outside the
+release’s central changelog pull request, a follow-up one once that has merged, or a
+direct change fixing a nit in it; the files each parallel worker owns, which are off
+limits; and what to report: each commit’s sha as soon as it exists, so the cross-review
+starts on it while the worker finishes verifying, then the report, once the work is
+checked against the reviewer’s checklist the brief carries.</p>
 <p><strong>A reviewer brief carries</strong>: the head sha and the tree to read, read-only; a model
 other than the author’s; the load-bearing claims, ranked, with an instruction to
 falsify rather than bless; and a report that opens with <code class="docutils literal notranslate"><span class="pre">GOOD</span> <span class="pre">TO</span> <span class="pre">GO</span></code> or
@@ -858,8 +860,8 @@ ported gets an issue and a pull request.</p>
 <td><p>per-comment handled ids (<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>)</p></td>
 </tr>
 <tr class="row-odd"><td><p>A pull request merged with a red job</p></td>
-<td><p>job-level checks before ready, a red <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code> or <code class="docutils literal notranslate"><span class="pre">platforms</span></code> leg fixed
-in a change of its own (<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>)</p></td>
+<td><p>job-level checks before ready, a red <code class="docutils literal notranslate"><span class="pre">test-ktlo</span></code>, <code class="docutils literal notranslate"><span class="pre">platforms</span></code> or Compat
+(KTLO) leg fixed in a change of its own (<a class="reference internal" href="#the-board-sweep">The Board Sweep</a>)</p></td>
 </tr>
 <tr class="row-even"><td><p>Cancelled Project Status runs left the board stale</p></td>
 <td><p>never-cancelled list (<a class="reference internal" href="#after-a-merge">After a Merge</a>)</p></td>
