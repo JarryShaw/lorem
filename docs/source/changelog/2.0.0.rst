@@ -9,7 +9,7 @@ what a call returns under a given :func:`random.seed` then holds across 2.x, on 
 same Python with an ordered pool and a deterministic ``func``. :mod:`lorem` still
 exports :class:`~lorem.generator.LoremGenerator` and the functions, which now live in
 the public modules :mod:`lorem.generator`, :mod:`lorem.iterators` and
-:mod:`lorem.strings`, and requires Python 3.11 or later.
+:mod:`lorem.strings`, and requires Python 3.7 or later.
 
 Breaking Changes
 ----------------
@@ -22,8 +22,8 @@ Breaking Changes
   in ``get_word(3, '-')`` or ``LoremGenerator(words, 2)``, raises :exc:`TypeError`,
   where 1.4.0 warned (:issue:`180`).
 
-* lorem requires Python 3.11 or later, where 1.4.0 allowed 3.5; an older Python keeps
-  ``python-lorem<2`` (:issue:`204`).
+* lorem requires Python 3.7 or later, where 1.4.0 allowed 3.5; an older Python keeps
+  ``python-lorem<2`` (:issue:`204`, :issue:`226`).
 
 * :func:`~lorem.iterators.word`, :func:`~lorem.iterators.sentence` and
   :func:`~lorem.iterators.paragraph` draw a fresh word, sentence or paragraph on every
@@ -79,6 +79,16 @@ Added
   :mod:`lorem` re-exports every public name, and a pickle naming one on :mod:`lorem`
   still loads (:issue:`220`).
 
+Changed
+-------
+
+* On Python 3.10 and later, the ``__annotations__`` and :func:`inspect.signature` of
+  lorem's functions and methods show their hints as strings, as
+  ``from __future__ import annotations`` (PEP 563) keeps them, while
+  :func:`typing.get_type_hints` still returns the objects. Before 3.10, :mod:`lorem`
+  resolves them at import into their :mod:`typing` equivalents, so
+  :func:`typing.get_type_hints` works there too (:issue:`226`).
+
 Documentation
 -------------
 
@@ -98,6 +108,6 @@ Project Infrastructure
   of the commit it releases, have passed, where a maintainer dispatched a dry run on
   ``main`` by hand before approving (:issue:`203`).
 
-* CI blocks on Python 3.11 to 3.15 and PyPy 3.12, and tests PyPy 3.11 without
-  blocking, where it tested Python 3.5 to 3.10 and PyPy 3.8 to 3.10 too
-  (:issue:`204`).
+* CI blocks on Python 3.11 to 3.15 and PyPy 3.12, and tests Python 3.7 to 3.10 and
+  PyPy 3.8 to 3.11 without blocking, where it tested Python 3.5 and 3.6 too
+  (:issue:`204`, :issue:`226`).
