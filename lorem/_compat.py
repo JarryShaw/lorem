@@ -13,13 +13,12 @@ Ports of what :mod:`lorem` relies on from a Python newer than its floor, each be
      - On Newer Interpreters
    * - :func:`resolve_annotations`
      - Python 3.10
-     - evaluates each string hint into its :mod:`typing` equivalent
-     - a no-op
+     - a port that evaluates each string hint, once at import, into its :mod:`typing` equivalent
+     - a no-op, as :func:`typing.get_type_hints` evaluates the strings
 
-:func:`resolve_annotations` ports the evaluation of annotations. :mod:`lorem` writes its hints as
-``int | None`` (:pep:`604`, 3.10) and ``list[str]`` (:pep:`585`, 3.9), which ``from __future__ import
-annotations`` keeps as strings. Before 3.10, :func:`typing.get_type_hints` cannot evaluate them, so there
-each string is evaluated here once, at import, into its :mod:`typing` equivalent.
+:mod:`lorem` writes its hints as ``int | None`` (:pep:`604`, 3.10) and ``list[str]`` (:pep:`585`, 3.9), which
+``from __future__ import annotations`` keeps as strings. Before 3.10, :func:`typing.get_type_hints` cannot
+evaluate them.
 
 """
 from __future__ import annotations
